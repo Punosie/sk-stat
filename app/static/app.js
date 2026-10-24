@@ -296,7 +296,7 @@ function showHome() {
   state.page = null;
   state.lastResult = null;
   document.body.classList.add('home');
-  document.title = 'SK Stat — Statistics for Agricultural Research';
+  document.title = 'SK Stat — Free Agricultural Statistics: ANOVA, RBD, C.D.';
   $('#formCard').hidden = true;
   $('#out').hidden = true;
   openNav(false);

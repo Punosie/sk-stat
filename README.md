@@ -134,6 +134,8 @@ the same variables on Vercel.
 | `FEEDBACK_TO` | Where feedback goes (default: shubhankar.kaushik2003@gmail.com) |
 | `FEEDBACK_FROM` | Sender (default: `SK Stat <onboarding@resend.dev>`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | SMTP fallback instead of Resend |
+| `SITE_URL` | Public address for canonical links, `sitemap.xml` and social previews (default: https://sk-stat.vercel.app) |
+| `GOOGLE_SITE_VERIFICATION` | Google Search Console *HTML tag* verification code (optional) |
 
 ## 🧪 Tests
 

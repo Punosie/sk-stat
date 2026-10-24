@@ -4,9 +4,47 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>SK Stat — Statistics for Agricultural Research</title>
-<meta name="author" content="Shubhankar &amp; Shashank">
-<meta name="description" content="SK Stat — free statistical analysis for agricultural research: ANOVA, SE(m), SE(d), C.D., breeding analyses, publication graphs and 3D response surfaces. Created by Shubhankar &amp; Shashank.">
+<title>SK Stat — Free Agricultural Statistics: ANOVA, RBD, C.D.</title>
+<meta name="author" content="Shubhankar Kaushik &amp; Shashank Kaushik">
+<meta name="description" content="Free online statistics for agricultural research: CRD, RBD, factorial and split plot ANOVA with SE(m), SE(d), C.D. and C.V., breeding and genetics analyses, and thesis-ready tables. No login.">
+<meta name="keywords" content="agricultural statistics, OPSTAT, ANOVA, RBD, CRD, factorial design, split plot, critical difference, C.D., SE(m), heritability, path analysis, line x tester, diallel, statistics for thesis">
+<meta name="robots" content="index, follow, max-image-preview:large">
+<link rel="canonical" href="{{site}}/">
+{{gsv}}
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SK Stat">
+<meta property="og:title" content="SK Stat — Free statistics for agricultural research">
+<meta property="og:description" content="ANOVA, C.D. and thesis-ready tables for every common field design — CRD, RBD, factorial, split plot, breeding and genetics. Free, no login, nothing stored.">
+<meta property="og:url" content="{{site}}/">
+<meta property="og:image" content="{{site}}/static/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SK Stat home page with a 3D response surface">
+<meta property="og:locale" content="en_IN">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="SK Stat — Free statistics for agricultural research">
+<meta name="twitter:description" content="ANOVA, C.D. and thesis-ready tables for every common field design. Free, no login.">
+<meta name="twitter:image" content="{{site}}/static/og-image.png">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "SK Stat",
+  "url": "{{site}}/",
+  "description": "Free statistical analysis for agricultural research: experimental designs (CRD, RBD, Latin square, factorial, split plot), ANOVA with SE(m), SE(d), C.D. and C.V., plant breeding and genetics analyses, non-parametric tests and publication graphs.",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Any (web browser)",
+  "inLanguage": "en",
+  "isAccessibleForFree": true,
+  "offers": { "@type": "Offer", "price": "0", "priceCurrency": "INR" },
+  "image": "{{site}}/static/og-image.png",
+  "author": [
+    { "@type": "Person", "name": "Shubhankar Kaushik" },
+    { "@type": "Person", "name": "Shashank Kaushik" }
+  ],
+  "featureList": ["CRD and RBD ANOVA", "Factorial, split plot and strip plot designs", "Critical difference (C.D.) and letter groupings", "Heritability, path analysis, line x tester and diallel", "Excel template and export"]
+}
+</script>
 <meta name="theme-color" content="#2e6b3f">
 <link rel="icon" href="/static/logo.svg?v={{v}}" type="image/svg+xml">
 <link rel="icon" href="/static/icons/favicon-32.png?v={{v}}" sizes="32x32" type="image/png">
@@ -65,6 +103,16 @@
   <div class="scrim" id="scrim" hidden></div>
 
   <main id="main" tabindex="-1">
+    <noscript>
+      <section class="card">
+        <h1>SK Stat — free statistics for agricultural research</h1>
+        <p>ANOVA, SE(m), SE(d), C.D. and C.V. with thesis-ready tables for CRD, RBD, Latin square, factorial, split
+          plot, strip plot and pooled designs; plant breeding and genetics analyses (heritability, genetic advance,
+          correlation, path analysis, line × tester, diallel, stability, D²); non-parametric tests, PCA, probit, dose-response
+          and survival curves, response surfaces and trial planning. Free, no login, nothing stored.</p>
+        <p>SK Stat needs JavaScript. Please enable it in your browser to use the app.</p>
+      </section>
+    </noscript>
     <section id="home" class="home" hidden aria-label="Home"></section>
     <section class="card form-card" id="formCard" aria-live="polite"><p class="muted">Loading analyses…</p></section>
     <section class="card results" id="out" hidden aria-live="polite" aria-label="Results"></section>

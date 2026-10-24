@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import html
+from html import escape as html_escape
 import json
 import logging
 import os
@@ -83,9 +84,32 @@ async def security_headers(request: Request, call_next):
     return response
 
 
+# ---- search engines: the public address, robots.txt and sitemap.xml
+SITE_URL = os.environ.get("SITE_URL", "https://sk-stat.vercel.app").rstrip("/")
+# Google Search Console "HTML tag" verification: set GOOGLE_SITE_VERIFICATION to the content="…" value it gives you
+GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
-    return Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /feedback\n", media_type="text/plain")
+    return Response(f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /feedback\n\nSitemap: {SITE_URL}/sitemap.xml\n",
+                    media_type="text/plain")
+
+
+@app.get("/sitemap.xml", include_in_schema=False)
+def sitemap():
+    """The pages a search engine should index. Analyses live behind #fragments on the home page, so they are part
+    of '/' rather than separate entries."""
+    static = ROOT / "static"
+    pages = [("/", static / "index.html", "weekly", "1.0")] + \
+            [(f"/{slug}", static / "legal" / f"{slug}.html", "yearly", "0.3") for slug in LEGAL]
+    urls = "".join(
+        f"  <url><loc>{SITE_URL}{path}</loc>"
+        f"<lastmod>{datetime.fromtimestamp(src.stat().st_mtime, timezone.utc).date().isoformat()}</lastmod>"
+        f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>\n"
+        for path, src, freq, prio in pages)
+    xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
+    return Response(xml, media_type="application/xml")
 
 
 class AnalyzeRequest(BaseModel):
@@ -319,7 +343,9 @@ def favicon():
 def index():
     # stamp asset URLs with the version so browsers never run a stale app.js after an update
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
-    return html.replace("{{v}}", __version__)
+    gsv = f'<meta name="google-site-verification" content="{html_escape(GOOGLE_SITE_VERIFICATION)}">' \
+        if GOOGLE_SITE_VERIFICATION else ""
+    return html.replace("{{v}}", __version__).replace("{{site}}", SITE_URL).replace("{{gsv}}", gsv)
 
 
 # ---- legal pages: one shell, one body file per page in static/legal/
@@ -335,7 +361,8 @@ def _legal_page(slug: str) -> str:
     page = (folder / "shell.html").read_text(encoding="utf-8")
     for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
                        "{{nav}}": nav, "{{footnav}}": footnav, "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
-                       "{{year}}": str(datetime.now().year), "{{v}}": __version__}.items():
+                       "{{year}}": str(datetime.now().year), "{{v}}": __version__,
+                       "{{canonical}}": f"{SITE_URL}/{slug}"}.items():
         page = page.replace(key, value)
     return page
 

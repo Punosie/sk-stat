@@ -21,3 +21,8 @@
 .seo-fields dd ul { margin: 6px 0 0; padding-left: 18px; }
 .seo-fields dd li { font-size: 14px; }
 @media (max-width: 720px) { .seo-fields { grid-template-columns: minmax(0, 1fr); gap: 2px; } .seo-fields dd { margin-bottom: 10px; } }
+.seo-aka { font-size: 14px; color: var(--muted); max-width: 100ch; }
+.seo-aka b { color: var(--ink); font-weight: 650; }
+.seo-qa { padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
+.seo-qa:last-of-type { border-bottom: 0; }
+.seo-qa h2 { margin-top: 18px; }

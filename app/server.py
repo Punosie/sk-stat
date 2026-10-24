@@ -92,10 +92,34 @@ GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip(
 SEO = Pages(ROOT, SITE_URL, __version__)
 
 
+# search engines and AI assistants that may read the site (listed so their operators see an explicit welcome)
+CRAWLERS = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot", "GPTBot", "OAI-SearchBot", "ChatGPT-User", "ClaudeBot",
+            "Claude-SearchBot", "Claude-User", "PerplexityBot", "Perplexity-User", "Google-Extended", "Applebot-Extended",
+            "CCBot", "Meta-ExternalAgent", "Amazonbot", "cohere-ai", "MistralAI-User"]
+
+
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
-    return Response(f"User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /feedback\n\nSitemap: {SITE_URL}/sitemap.xml\n",
+    rules = "Allow: /\nDisallow: /api/\nDisallow: /feedback\n"
+    named = "".join(f"User-agent: {bot}\n" for bot in CRAWLERS)
+    return Response(f"{named}{rules}\nUser-agent: *\n{rules}\nSitemap: {SITE_URL}/sitemap.xml\n",
                     media_type="text/plain")
+
+
+@app.get("/llms.txt", include_in_schema=False)
+def llms_txt():
+    """Short guide to the site for AI assistants (llmstxt.org convention)."""
+    return Response(SEO.llms(), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/llms-full.txt", include_in_schema=False)
+def llms_full_txt():
+    return Response(SEO.llms(full=True), media_type="text/plain; charset=utf-8")
+
+
+@app.get("/faq", response_class=HTMLResponse, include_in_schema=False)
+def faq_page():
+    return HTMLResponse(SEO.faq())
 
 
 # old or alternative addresses that should send visitors (and search engines) to the canonical site
@@ -113,6 +137,15 @@ async def canonical_host(request: Request, call_next):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if "v=" in request.url.query \
             else "public, max-age=3600"
     return response
+
+
+@app.get("/{key}.txt", include_in_schema=False)
+def indexnow_key(key: str):
+    """IndexNow key file (tells Bing, Yandex and others that we own the site); the key is public by design."""
+    path = ROOT / "static" / "verify" / f"{key}.txt"
+    if not re.fullmatch(r"[0-9a-f]{32}", key) or not path.is_file():
+        raise HTTPException(404, "Not found")
+    return Response(path.read_text(encoding="utf-8").strip(), media_type="text/plain")
 
 
 @app.get("/google{token}.html", include_in_schema=False)
@@ -407,7 +440,7 @@ CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
 def _legal_page(slug: str) -> str:
     folder = ROOT / "static" / "legal"
     nav = "".join(f'<a href="/{s}"{" aria-current=\"page\"" if s == slug else ""}>{t}</a>' for s, t in LEGAL.items())
-    footnav = '<a href="/analyses">Analyses</a>' + "".join(
+    footnav = '<a href="/analyses">Analyses</a><a href="/faq">FAQ</a>' + "".join(
         f'<a href="/{s}">{t.split()[0] if s != "licenses" else "Licenses"}</a>' for s, t in LEGAL.items())
     page = (folder / "shell.html").read_text(encoding="utf-8")
     for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],

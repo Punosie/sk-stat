@@ -1,0 +1,26 @@
+name: IndexNow
+
+# After a change to the app reaches main (Vercel deploys it in about a minute), ask Bing and the other IndexNow
+# search engines to re-crawl the pages in the sitemap.
+on:
+  push:
+    branches: [main]
+    paths: ["app/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Wait for the Vercel deployment
+        run: sleep 120
+      - name: Submit sitemap URLs
+        run: python app/tools/indexnow.py

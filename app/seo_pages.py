@@ -9,6 +9,7 @@ from html import escape
 from pathlib import Path
 
 from modules import catalog
+from seo_content import ALSO_CALLED, FAQ
 
 GROUP_DESC = {
     "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from OPSTAT grids, Prism "
@@ -50,7 +51,7 @@ class Pages:
 
     # ---- URLs, for the sitemap
     def urls(self) -> list[str]:
-        return (["/analyses"] + [f"/analyses/section/{group_slug(g)}" for g in self.groups]
+        return (["/analyses", "/faq"] + [f"/analyses/section/{group_slug(g)}" for g in self.groups]
                 + [f"/analyses/{m['id']}" for m in self.mods])
 
     # ---- page assembly
@@ -98,6 +99,50 @@ class Pages:
         return self._page(f"/analyses/section/{slug}", f"{g} — free online analysis", GROUP_DESC.get(g, g), body,
                           [("Home", "/"), ("Analyses", "/analyses"), (g, None)], g)
 
+    def faq(self) -> str:
+        qa = "".join(f'<section class="seo-qa"><h2>{escape(q)}</h2><p>{escape(a)}</p></section>' for q, a in FAQ)
+        body = ('<h1>Frequently asked questions</h1><p class="seo-lead">About SK Stat, the free statistics app for '
+                f'agricultural research.</p>{qa}<p><a class="btn" href="/">Open SK Stat →</a> '
+                '<a href="/analyses">Browse all analyses</a></p>')
+        page = self._page("/faq", "FAQ — free agricultural statistics, OPSTAT alternative",
+                          "Answers about SK Stat: free ANOVA, critical difference (C.D.) in RBD, split plot, many "
+                          "characters at once, plant breeding analyses, data formats and thesis export.",
+                          body, [("Home", "/"), ("FAQ", None)], "")
+        ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
+        return page.replace("</head>", '<script type="application/ld+json">'
+                            + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1)
+
+    def llms(self, full: bool = False) -> str:
+        """Markdown guide for AI assistants (the llms.txt convention): what the site is and where everything is."""
+        out = [f"# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
+               "experimental designs (CRD, RBD, Latin square, factorial, split plot, strip plot), ANOVA with SE(m), "
+               "SE(d), critical difference (C.D.) and C.V., plant breeding and genetics, non-parametric tests, "
+               "multivariate methods and publication graphs. No login, nothing stored. A personal, non-commercial "
+               "project by Shubhankar Kaushik and Shashank Kaushik; not intended for professional use.\n",
+               f"App: {self.site}/ (each analysis opens at {self.site}/#<id>)\n",
+               "## Key pages\n",
+               f"- [All analyses]({self.site}/analyses): every analysis with what it needs and what it gives",
+               f"- [FAQ]({self.site}/faq): common questions (critical difference in RBD, OPSTAT alternative, ...)",
+               f"- [Data template]({self.site}/#template): one row per plot — factor columns, Replication, characters",
+               f"- [Disclaimer]({self.site}/disclaimer), [Privacy]({self.site}/privacy), [Terms]({self.site}/terms)\n"]
+        for g in self.groups:
+            out.append(f"## {g}\n")
+            if full:
+                out.append(GROUP_DESC.get(g, "") + "\n")
+            for m in self.mods:
+                if m["group"] != g:
+                    continue
+                line = f"- [{m['name']}]({self.site}/analyses/{m['id']}): {m['desc']}"
+                if full and ALSO_CALLED.get(m["id"]):
+                    line += f" Also called: {', '.join(ALSO_CALLED[m['id']])}."
+                out.append(line)
+            out.append("")
+        if full:
+            out.append("## FAQ\n")
+            out += [f"### {q}\n\n{a}\n" for q, a in FAQ]
+        return "\n".join(out) + "\n"
+
     def analysis(self, mid: str) -> str | None:
         m = self.by_id.get(mid)
         if not m:
@@ -117,6 +162,8 @@ class Pages:
         related = [x for x in self.mods if x["group"] == g and x["id"] != mid]
         body = [f'<p class="seo-kicker">{escape(g)}</p><h1>{escape(m["name"])}</h1>',
                 f'<p class="seo-lead">{escape(m["desc"])}</p>',
+                (f'<p class="seo-aka"><b>Also called / searched as:</b> {escape(", ".join(ALSO_CALLED[mid]))}</p>'
+                 if mid in ALSO_CALLED else ""),
                 f'<p><a class="btn" href="/#{escape(mid)}">Open {escape(m["name"])} in SK Stat →</a> '
                 f'<span class="seo-free">Free · no login · nothing stored</span></p>']
         if m.get("help"):
@@ -130,7 +177,9 @@ class Pages:
                     'Results are checked against R, statsmodels, SciPy and published examples.</p>')
         if related:
             body.append(f'<h2>Related analyses</h2><div class="seo-grid">{"".join(map(self._card, related[:9]))}</div>')
+        aka = ALSO_CALLED.get(mid, [])
         return self._page(f"/analyses/{mid}", f"{m['name']} — free online calculator",
-                          f"{m['name']} online, free: {m['desc']}", "\n".join(body),
+                          f"{m['name']} online, free: {m['desc']}" + (f" Also: {', '.join(aka[:3])}." if aka else ""),
+                          "\n".join(body),
                           [("Home", "/"), ("Analyses", "/analyses"), (g, f"/analyses/section/{group_slug(g)}"),
                            (m["name"], None)], g)

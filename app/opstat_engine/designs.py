@@ -30,10 +30,12 @@ def natural_key(s: str):
 def _require_error(mse, dfe):
     """F, SE and C.D. need a positive error mean square."""
     if dfe < 1:
-        raise ValueError("No error degrees of freedom: at least one treatment needs two or more replications.")
+        raise ValueError("There is nothing left to estimate the experimental error from: each treatment has only one "
+                         "value. At least one treatment needs two or more replications.")
     if mse <= 0:
-        raise ValueError("The error sum of squares is zero (the replications agree perfectly after removing the "
-                         "design effects), so F, SE and C.D. cannot be computed. Check the data.")
+        raise ValueError("The replications agree perfectly (the error variation is zero), so F, SE and C.D. cannot "
+                         "be calculated. This usually means the same numbers were pasted twice or a column was copied; "
+                         "check the data.")
 
 
 def _anova_rows(entries, error_key="Error"):
@@ -173,10 +175,12 @@ def latin_square(values: list[list[float]], treatments: list[list[str]], method:
     Y = np.asarray(values, float)
     m = Y.shape[0]
     if Y.shape != (m, m) or len(treatments) != m or any(len(r) != m for r in treatments):
-        raise ValueError("Latin square needs an m x m value grid and an m x m treatment-label grid.")
+        raise ValueError("A Latin square has as many rows as columns (e.g. 4 × 4). Paste a square grid of values, and "
+                         "a grid of treatment letters of the same size in the second box.")
     labs = sorted({str(x).strip() for row in treatments for x in row}, key=natural_key)
     if len(labs) != m:
-        raise ValueError(f"Expected {m} distinct treatment labels, found {len(labs)}.")
+        raise ValueError(f"A {m} × {m} Latin square has {m} treatments, but the treatment grid has {len(labs)} "
+                         f"different letters ({', '.join(labs[:8])}). Check the treatment letters.")
     GT = Y.sum()
     CF = GT ** 2 / m ** 2
     tss = (Y ** 2).sum() - CF
@@ -228,16 +232,20 @@ def _factorial_ss(arr: np.ndarray, nfac: int):
 
 
 def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[str] | None = None,
-              design: str = "rbd", method: str = "lsd") -> Result:
+              design: str = "rbd", method: str = "lsd", level_names: list[list[str]] | None = None) -> Result:
     """matrix rows = treatment combinations with the FIRST factor varying slowest
-    (A1B1, A1B2, ..., A2B1, ...); columns = replications."""
+    (A1B1, A1B2, ..., A2B1, ...); columns = replications. level_names labels each factor's levels."""
     Y = np.asarray(matrix, float)
     nfac = len(levels)
     if nfac < 2:
-        raise ValueError("Factorial analysis needs at least two factors.")
+        raise ValueError("A factorial needs at least two factors. Enter the levels of each factor separated by a "
+                         "comma, e.g. 3, 4 for 3 levels of the first factor and 4 of the second.")
     if int(np.prod(levels)) != Y.shape[0]:
-        raise ValueError(f"Rows ({Y.shape[0]}) must equal product of factor levels ({int(np.prod(levels))}).")
+        raise ValueError(f"The data has {Y.shape[0]} rows, but {' × '.join(map(str, levels))} levels give "
+                         f"{int(np.prod(levels))} treatment combinations. Paste one row per combination (first factor "
+                         "changing slowest), or correct the levels entered.")
     fn = factor_names if factor_names and len(factor_names) == nfac else [chr(65 + i) for i in range(nfac)]
+    lv = (lambda i, k: level_names[i][k]) if level_names else (lambda i, k: f"{fn[i]}{k + 1}")
     r = Y.shape[1]
     arr = Y.reshape(*levels, r)
     ss, CF = _factorial_ss(arr, nfac)
@@ -278,19 +286,19 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
     for i in range(nfac):
         other = tuple(a for a in range(arr.ndim) if a != i)
         m = arr.mean(axis=other)
-        res.table(f"Means of {fn[i]}", [fn[i], "Mean"], [[f"{fn[i]}{k + 1}", v] for k, v in enumerate(m)])
+        res.table(f"Means of {fn[i]}", [fn[i], "Mean"], [[lv(i, k), v] for k, v in enumerate(m)])
     for i, j in itertools.combinations(range(nfac), 2):
         other = tuple(a for a in range(arr.ndim) if a not in (i, j))
         m = arr.mean(axis=other)
-        res.table(f"Two-way means {fn[i]} x {fn[j]}", [f"{fn[i]} \\ {fn[j]}"] + [f"{fn[j]}{k + 1}" for k in range(levels[j])],
-                  [[f"{fn[i]}{a + 1}"] + list(m[a]) for a in range(levels[i])])
+        res.table(f"Two-way means {fn[i]} x {fn[j]}", [f"{fn[i]} \\ {fn[j]}"] + [lv(j, k) for k in range(levels[j])],
+                  [[lv(i, a)] + list(m[a]) for a in range(levels[i])])
     gm = Y.mean()
     res.table("General", ["Grand mean", "C.V. (%)", "Error MSS"], [[gm, math.sqrt(mse) / gm * 100, mse]])
     if method and method != "none":
         for i in range(nfac):
             other = tuple(a for a in range(arr.ndim) if a != i)
             m = arr.mean(axis=other)
-            rows, _ = compare_means([f"{fn[i]}{k + 1}" for k in range(levels[i])], list(m), mse, dfe, N / levels[i], method)
+            rows, _ = compare_means([lv(i, k) for k in range(levels[i])], list(m), mse, dfe, N / levels[i], method)
             res.table(f"{METHOD_LABEL[method]} — {fn[i]}", [fn[i], "Mean", "Group"], rows)
         # interaction (cell) means: every combination compared against the common error
         for k in range(2, nfac + 1):
@@ -298,7 +306,7 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
                 other = tuple(a for a in range(arr.ndim) if a not in S)
                 m = arr.mean(axis=other)
                 cells = list(itertools.product(*[range(levels[i]) for i in S]))
-                labels_ = [" ".join(f"{fn[i]}{c[n] + 1}" for n, i in enumerate(S)) for c in cells]
+                labels_ = [" ".join(lv(i, c[n]) for n, i in enumerate(S)) for c in cells]
                 n_cell = N / int(np.prod([levels[i] for i in S]))
                 rows, _ = compare_means(labels_, [m[c] for c in cells], mse, dfe, n_cell, method)
                 res.table(f"{METHOD_LABEL[method]} — {' x '.join(fn[i] for i in S)} (combination means)",
@@ -326,7 +334,8 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     (A1B1, A1B2, ..., A1Bb, A2B1, ...); columns = replications."""
     Y = np.asarray(matrix, float)
     if Y.shape[0] != a * b:
-        raise ValueError(f"Rows ({Y.shape[0]}) must equal a x b = {a * b}.")
+        raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} levels need {a * b} rows (one row per "
+                         "combination: A1B1, A1B2, …, A2B1 …). Correct the levels or the data.")
     r = Y.shape[1]
     arr = Y.reshape(a, b, r)
     N = Y.size
@@ -395,7 +404,8 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     """Strip plot (split block) in RBD. Same layout as split plot: rows A1B1..A1Bb, A2B1...; cols reps."""
     Y = np.asarray(matrix, float)
     if Y.shape[0] != a * b:
-        raise ValueError(f"Rows ({Y.shape[0]}) must equal a x b = {a * b}.")
+        raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} levels need {a * b} rows (one row per "
+                         "combination: A1B1, A1B2, …, A2B1 …). Correct the levels or the data.")
     r = Y.shape[1]
     arr = Y.reshape(a, b, r)
     N = Y.size
@@ -470,9 +480,10 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
     columns = replications."""
     Y = np.asarray(matrix, float)
     if Y.shape[0] != a * b * c:
-        raise ValueError(f"Rows ({Y.shape[0]}) must equal a x b x c = {a * b * c}.")
+        raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} × {c} levels need {a * b * c} rows (one row "
+                         "per combination, first factor changing slowest). Correct the levels or the data.")
     if min(a, b, c) < 2 or Y.shape[1] < 2:
-        raise ValueError("Each factor needs at least 2 levels and at least 2 replications are required.")
+        raise ValueError("Each factor needs at least 2 levels, and the data needs at least 2 replications (columns).")
     r = Y.shape[1]
     arr = Y.reshape(a, b, c, r)
     N = Y.size
@@ -567,7 +578,9 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
     e = len(mats)
     t, r = mats[0].shape
     if any(m.shape != (t, r) for m in mats):
-        raise ValueError("All environments must have the same number of treatments and replications.")
+        raise ValueError("Every environment (block of rows) must have the same treatments and the same number of "
+                         "replications. Separate environments with one empty row and check that each block has the same "
+                         "size.")
     names = labels("T", t, names)
     cores = [rbd_core(m) for m in mats]
     res = Result(f"Pooled analysis of RBD over {e} environments")
@@ -638,7 +651,7 @@ def augmented_rbd(records: list[tuple[str, str, float]]) -> Result:
             entries.append(ent)
     b = len(blocks)
     if b < 2:
-        raise ValueError("Need at least two blocks.")
+        raise ValueError("An augmented design needs at least two blocks. Check the first column (block name).")
     where = {e: [blk for blk in blocks if (blk, e) in cells] for e in entries}
     checks = [e for e in entries if len(where[e]) > 1]
     tests = [e for e in entries if len(where[e]) == 1]
@@ -648,9 +661,10 @@ def augmented_rbd(records: list[tuple[str, str, float]]) -> Result:
                          f"occur(s) in only some of the {b} blocks.")
     c, n = len(checks), len(tests)
     if c < 2:
-        raise ValueError("Need at least two check entries (entries repeated in every block) to estimate error.")
+        raise ValueError("At least two check varieties are needed (entries that appear in every block); they are used "
+                         "to estimate the error.")
     if n < 1:
-        raise ValueError("No test entries found (entries that occur in exactly one block).")
+        raise ValueError("No test entries were found: test entries are the ones that appear in only one block.")
     y = np.array([cells[k] for k in cells])
     N = len(y)
     CF = y.sum() ** 2 / N
@@ -750,7 +764,8 @@ def _iterate_missing(Y: np.ndarray, miss: list[tuple[int, int]], formula):
             change = max(change, abs(Y[i, j] - old))
         if change < 1e-12 * scale:
             return Y, it
-    raise ValueError("Estimation of the missing values did not converge.")
+    raise ValueError("The missing values could not be estimated (too many are missing, or they sit in the same "
+                     "treatment and replication). Check the marked cells.")
 
 
 def _missing_cells(Y: np.ndarray, what_rows: str, what_cols: str):
@@ -799,12 +814,13 @@ def missing_rbd(matrix: np.ndarray, names: list[str] | None = None) -> Result:
     Y0 = np.asarray(matrix, float)
     t, r = Y0.shape
     if t < 2 or r < 2:
-        raise ValueError("Need at least 2 treatments (rows) and 2 replications (columns).")
+        raise ValueError("Paste at least 2 treatments (rows) and 2 replications (columns).")
     miss = _missing_cells(Y0, "treatment", "replication")
     k = len(miss)
     dfe = (t - 1) * (r - 1) - k
     if dfe < 1:
-        raise ValueError(f"{k} missing values leave no error degrees of freedom.")
+        raise ValueError(f"{k} missing values are too many for this table: nothing is left to estimate the error. "
+                         "Fewer missing plots, or more replications, are needed.")
     names = labels("T", t, names)
 
     def yates(Y, i, j):
@@ -862,10 +878,12 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
     Y0 = np.asarray(values, float)
     m = Y0.shape[0]
     if Y0.shape != (m, m) or len(treatments) != m or any(len(row) != m for row in treatments):
-        raise ValueError("Latin square needs an m x m value grid and an m x m treatment-label grid.")
+        raise ValueError("A Latin square has as many rows as columns (e.g. 4 × 4). Paste a square grid of values, and "
+                         "a grid of treatment letters of the same size in the second box.")
     labs = sorted({str(x).strip() for row in treatments for x in row}, key=natural_key)
     if len(labs) != m:
-        raise ValueError(f"Expected {m} distinct treatment labels, found {len(labs)}.")
+        raise ValueError(f"A {m} × {m} Latin square has {m} treatments, but the treatment grid has {len(labs)} "
+                         f"different letters ({', '.join(labs[:8])}). Check the treatment letters.")
     T = np.array([[labs.index(str(x).strip()) for x in row] for row in treatments])
     if any(sorted(T[i]) != list(range(m)) or sorted(T[:, i]) != list(range(m)) for i in range(m)):
         raise ValueError("Each treatment label must occur exactly once in every row and every column.")
@@ -876,7 +894,8 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
     k = len(miss)
     dfe = (m - 1) * (m - 2) - k
     if dfe < 1:
-        raise ValueError(f"{k} missing values leave no error degrees of freedom.")
+        raise ValueError(f"{k} missing values are too many for this table: nothing is left to estimate the error. "
+                         "Fewer missing plots, or more replications, are needed.")
 
     def yates(Y, i, j):
         tt = Y[T == T[i, j]].sum()

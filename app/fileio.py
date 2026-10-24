@@ -7,6 +7,8 @@ import io
 import math
 from datetime import date, datetime
 
+from opstat_engine import longform
+
 MAX_BYTES = 5 * 1024 * 1024
 TEXT_EXT = {"csv", "tsv", "txt", "tab", "dat"}
 EXCEL_EXT = {"xlsx", "xlsm"}
@@ -121,6 +123,11 @@ def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> d
     body = rest if header else filled
     label_col = bool(body) and sum(1 for r in body if r and r[0] and not _is_number(r[0])) >= 0.6 * len(body) \
         and any(len(r) > 1 for r in body)
+    try:
+        plots = longform.parse("\n".join("\t".join(r) for r in rows))
+        long_ = plots is not None and not plots.side     # a labelled grid keeps the usual import
+    except ValueError:
+        long_ = False
     return {
         "sheets": sheets,
         "sheet": sheet,
@@ -129,6 +136,7 @@ def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> d
         "n_cols": max(len(r) for r in filled),
         "header_guess": header,
         "label_col_guess": label_col,
+        "long_guess": long_,
     }
 
 
@@ -325,3 +333,110 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
+
+
+# ---------------------------------------------------------------- standard data sheet (template)
+TEMPLATE_EXAMPLE = (["Nitrogen", "Variety", "Replication", "Yield", "Plant height"],
+                    [["N0", "V1", 1, 20, 85], ["N0", "V1", 2, 22, 88], ["N0", "V1", 3, 21, 86],
+                     ["N0", "V2", 1, 24, 90], ["N0", "V2", 2, 25, 92], ["N0", "V2", 3, 23, 89],
+                     ["N0", "V3", 1, 27, 95], ["N0", "V3", 2, 26, 94], ["N0", "V3", 3, 28, 97],
+                     ["N60", "V1", 1, 22, 91], ["N60", "V1", 2, 23, 93], ["N60", "V1", 3, 21, 90],
+                     ["N60", "V2", 1, 29, 99], ["N60", "V2", 2, 30, 101], ["N60", "V2", 3, 28, 98],
+                     ["N60", "V3", 1, 33, 104], ["N60", "V3", 2, 31, 102], ["N60", "V3", 3, 32, 105]])
+TEMPLATE_RULES = [
+    "One row per plot (experimental unit).",
+    "Columns from left to right: the factor columns (one 'Treatment' column for a single-factor trial, up to three "
+    "factors), then the Replication column, then one column per character.",
+    "Head the replication column Replication (Rep, Block or Replica also work): every column to its left is a label, "
+    "every column to its right is a character.",
+    "Factor levels may be words or numbers (V1, N0, 40 ...). They appear in the results in the order they first "
+    "appear in the sheet.",
+    "A label may be written only on the first row of its group (or in merged cells): the blank cells below it take "
+    "the label above.",
+    "Missing plot: leave the character cell blank or type *.",
+    "Keep the heading row: the headings become the factor and character names in the results.",
+    "Split plot designs: main-plot factor first, then sub-plot factor, then sub-sub-plot factor.",
+    "Several characters: add one column per character; every analysis reports each character in turn.",
+    "Data in another layout (OPSTAT treatments × replications grid, Prism grouped table, characters side by side)? "
+    "Use 'Convert data to template' in SK Stat to turn it into this sheet.",
+]
+TEMPLATE_DESIGNS = [
+    ["CRD (one factor)", "Treatment", "Repeat number 1, 2, 3 ...", "CRD, One-way ANOVA, Kruskal-Wallis, quick paste"],
+    ["RBD (one factor)", "Treatment", "Block number", "RBD, RBD with missing plots, quick paste"],
+    ["Factorial in CRD / RBD", "Factor A, Factor B (, Factor C)", "Repeat / block number", "Factorial, quick paste"],
+    ["Two-way ANOVA (Prism)", "Row factor, Column factor", "Replicate number", "Two-way ANOVA"],
+    ["Split plot", "Main plot factor, Sub plot factor", "Block number", "Split Plot Design"],
+    ["Strip plot", "Horizontal factor, Vertical factor", "Block number", "Strip Plot Design"],
+    ["Split-split plot", "Main, Sub, Sub-sub plot factors", "Block number", "Split-Split Plot Design"],
+]
+
+
+TEMPLATE_BLANK = ["Factor A", "Factor B", "Replication", "Character 1", "Character 2"]
+
+
+def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = None, blank: bool = False) -> bytes:
+    """The standard data sheet as a workbook: 'Data' (ready to upload) and 'How to fill'. Without data it holds
+    a worked example to overwrite, or only the headings when blank."""
+    from openpyxl import Workbook
+    from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+
+    columns, rows = (columns, rows) if columns else (TEMPLATE_BLANK, []) if blank else TEMPLATE_EXAMPLE
+    rep = next((j for j, c in enumerate(columns) if str(c).strip().lower().startswith(("rep", "block", "replica"))),
+               len(columns) - 2)
+    wb = Workbook()
+    wb.properties.title = "SK Stat data sheet"
+    wb.properties.creator = "SK Stat"
+    ws = wb.active
+    ws.title = "Data"
+    thin = Side(style="thin", color=LINE)
+    box = Border(left=thin, right=thin, top=thin, bottom=thin)
+    label_fill, value_fill = PatternFill("solid", fgColor=GREEN), PatternFill("solid", fgColor="4F7F5A")
+    for j, col in enumerate(columns, 1):
+        c = ws.cell(row=1, column=j, value=col)
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = label_fill if j - 1 <= rep else value_fill
+        c.border = box
+        c.alignment = Alignment(horizontal="center", vertical="center")
+        ws.column_dimensions[c.column_letter].width = max(12, min(30, len(str(col)) * 1.2 + 4))
+    for i, r in enumerate(rows, 2):
+        for j, v in enumerate(r, 1):
+            c = ws.cell(row=i, column=j, value=_as_number(v) if v not in ("", None) else None)
+            c.border = box
+            if j - 1 <= rep:
+                c.fill = PatternFill("solid", fgColor=BAND)
+    ws.freeze_panes = "A2"
+
+    how = wb.create_sheet("How to fill")
+    how.sheet_view.showGridLines = False
+    how.column_dimensions["A"].width = 4
+    for col, w in zip("BCDE", (26, 34, 26, 44)):
+        how.column_dimensions[col].width = w
+    how["B1"] = "SK Stat standard data sheet"
+    how["B1"].font = Font(size=16, bold=True, color=GREEN)
+    how["B2"] = "Fill the 'Data' sheet, then upload it (or copy and paste it) into any analysis in SK Stat."
+    how["B2"].font = Font(italic=True, color=MUTED)
+    row = 4
+    for n, rule in enumerate(TEMPLATE_RULES, 1):
+        how.cell(row=row, column=1, value=n).font = Font(bold=True, color=GREEN)
+        how.merge_cells(start_row=row, start_column=2, end_row=row, end_column=5)
+        c = how.cell(row=row, column=2, value=rule)
+        c.alignment = Alignment(wrap_text=True, vertical="top")
+        how.row_dimensions[row].height = 15 * (1 + len(rule) // 120)
+        row += 1
+    row += 1
+    how.cell(row=row, column=2, value="Which columns for which design").font = Font(size=12, bold=True, color=INK)
+    row += 1
+    for j, h in enumerate(["Design", "Factor columns (in this order)", "Replication column holds", "SK Stat analysis"], 2):
+        c = how.cell(row=row, column=j, value=h)
+        c.font = Font(bold=True, color="FFFFFF")
+        c.fill = label_fill
+        c.border = box
+    for d in TEMPLATE_DESIGNS:
+        row += 1
+        for j, v in enumerate(d, 2):
+            c = how.cell(row=row, column=j, value=v)
+            c.border = box
+            c.alignment = Alignment(wrap_text=True, vertical="top")
+    out = io.BytesIO()
+    wb.save(out)
+    return out.getvalue()

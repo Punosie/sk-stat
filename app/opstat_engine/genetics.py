@@ -151,8 +151,9 @@ def path_analysis(R: list[list[float]], names: list[str] | None = None, title_ki
     Rxx = R[:-1, :-1]
     rxy = R[:-1, -1]
     if np.linalg.matrix_rank(Rxx) < k - 1:
-        raise ValueError("The correlation matrix of the independent characters is singular (perfect "
-                         "multicollinearity, or more characters than genotypes allow). Drop a character.")
+        raise ValueError("Two or more of the independent characters carry the same information (one can be calculated "
+                         "exactly from the others), or there are more characters than the genotypes allow. Drop one "
+                         "character and try again.")
     cond = np.linalg.cond(Rxx)
     min_eig = float(np.linalg.eigvalsh(Rxx).min())
     P = np.linalg.solve(Rxx, rxy)
@@ -191,7 +192,8 @@ def line_tester(crosses: list[list[float]], l: int, t: int, parents: list[list[f
     parents (optional): (l + t) x r matrix, lines first then testers."""
     C = np.asarray(crosses, float)
     if C.shape[0] != l * t:
-        raise ValueError(f"Crosses rows ({C.shape[0]}) must equal l x t = {l * t}.")
+        raise ValueError(f"The crosses box has {C.shape[0]} rows, but {l} lines × {t} testers make {l * t} crosses. "
+                         "Paste one row per cross (L1×T1, L1×T2, …) or correct the numbers of lines and testers.")
     r = C.shape[1]
     LN = labels("L", l, line_names)
     TN = labels("T", t, tester_names)
@@ -201,7 +203,8 @@ def line_tester(crosses: list[list[float]], l: int, t: int, parents: list[list[f
     if parents is not None:
         Pm = np.asarray(parents, float)
         if Pm.shape != (l + t, r):
-            raise ValueError(f"Parents matrix must be {(l + t)} x {r}.")
+            raise ValueError(f"The parents box needs {l + t} rows (the {l} lines, then the {t} testers) and {r} "
+                             "replication columns, like the crosses box.")
         allG = np.vstack([Pm, C])
         core = rbd_core(allG)
         mse, dfe = core["mse"], core["dfe"]

@@ -40,7 +40,8 @@ def eberhart_russell(envs: list[list[list[float]]], names: list[str] | None = No
         df_err = None
         if r is not None and mse is not None:
             if r < 2 or mse <= 0:
-                raise ValueError("Replications must be at least 2 and the pooled error MS must be positive.")
+                raise ValueError("For a table of means, enter the replications per environment (at least 2) and the "
+                                 "pooled error mean square (a positive number).")
             df_err = Y.shape[1] * (r - 1) * (t - 1)
         source = f"matrix of means: {t} genotypes x {Y.shape[1]} environments"
     g, e = Y.shape
@@ -52,7 +53,8 @@ def eberhart_russell(envs: list[list[list[float]]], names: list[str] | None = No
     I = Y.mean(axis=0) - Y.mean()                    # environmental index
     sI2 = float((I ** 2).sum())
     if sI2 <= 0:
-        raise ValueError("All environments have the same mean; the environmental index is zero.")
+        raise ValueError("Every environment has the same mean, so the environments cannot be ranked (the "
+                         "environmental index is zero). Check the data.")
     CF = Y.sum() ** 2 / (g * e)
     tss = (Y ** 2).sum() - CF
     gss = (Y.sum(axis=1) ** 2).sum() / e - CF

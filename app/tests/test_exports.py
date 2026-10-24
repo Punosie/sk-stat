@@ -41,10 +41,12 @@ def test_workbook_layout_formats_images_and_inputs():
     cells = {c.value: c for row in ws.iter_rows() for c in row if c.value is not None}
     head = cells["Source of variation"]
     assert head.fill.fgColor.rgb.endswith("2E6B3F") and head.font.color.rgb.endswith("FFFFFF") and head.font.bold
-    p_cell = next(c for row in ws.iter_rows() for c in row if isinstance(c.value, float) and 0 < c.value < 1e-4)
-    assert p_cell.number_format == "0.00E+00"                         # tiny p-value is a number, not text
-    sig = next(c for row in ws.iter_rows() for c in row if c.value == "**")
-    assert sig.alignment.horizontal == "center" and sig.font.bold
+    # p values read '< 0.001' or carry four decimals; no significance marks
+    assert any(c.value == "< 0.001" for row in ws.iter_rows() for c in row)
+    p_head = next(c for row in ws.iter_rows() for c in row if c.value == "p-value")
+    p_vals = [ws.cell(row=r, column=p_head.column).value for r in range(p_head.row + 1, p_head.row + 3)]
+    assert all(v == "< 0.001" or (isinstance(v, float) and v == round(v, 4)) for v in p_vals if v is not None)
+    assert not any(c.value in ("**", "*", "NS") for row in ws.iter_rows() for c in row)
     assert len(ws._images) == 1
     assert int(ws.page_setup.paperSize) == int(ws.PAPERSIZE_A4) and ws.sheet_properties.pageSetUpPr.fitToPage
     assert "&P" in ws.oddFooter.right.text

@@ -9,7 +9,7 @@ import math
 import numpy as np
 from scipy import optimize, stats
 
-from .common import Result, labels
+from .common import Result, Sig, labels
 from .compare import srange_cdf, srange_ppf
 
 POSTHOC = {"tukey": "Tukey", "bonferroni": "Bonferroni", "sidak": "Šidák", "holm": "Holm-Šidák",
@@ -20,7 +20,8 @@ def stars(p) -> str:
     """Significance summary: ns, *, **, ***, ****."""
     if p is None or (isinstance(p, float) and math.isnan(p)):
         return ""
-    return "****" if p <= 1e-4 else "***" if p <= 1e-3 else "**" if p <= 0.01 else "*" if p <= 0.05 else "ns"
+    mark = "****" if p <= 1e-4 else "***" if p <= 1e-3 else "**" if p <= 0.01 else "*" if p <= 0.05 else "ns"
+    return Sig(mark, float(p))
 
 
 def _clean_groups(groups, names, min_n=2):
@@ -214,7 +215,8 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
     ssw = float(sum(((g - g.mean()) ** 2).sum() for g in gs))
     dfb, dfw = k - 1, int(N - k)
     if dfw < 1:
-        raise ValueError("Not enough replicates to estimate the residual variance.")
+        raise ValueError("Each group has only one value, so the variation within groups cannot be estimated. "
+                         "Add replicate values (more rows in each column).")
     msb, msw = ssb / dfb, ssw / dfw
     F = msb / msw if msw > 0 else float("inf")
     p = float(stats.f.sf(F, dfb, dfw)) if msw > 0 else 0.0
@@ -264,8 +266,7 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
         res.table(title, ["Comparison", "Mean diff.", "95% CI lower", "95% CI upper", stat_lab, "Adjusted P value",
                           "Summary", "Significant?"], rows)
         res.note("P values are adjusted for multiple comparisons (family-wise α = 0.05) and use the pooled residual "
-                 "SD from the ANOVA. Tukey uses Tukey-Kramer for unequal n; Holm-Šidák gives no confidence intervals. "
-                 "Summary: ns P > 0.05, * P ≤ 0.05, ** P ≤ 0.01, *** P ≤ 0.001, **** P ≤ 0.0001.")
+                 "SD from the ANOVA. Tukey uses Tukey-Kramer for unequal n; Holm-Šidák gives no confidence intervals.")
     _bars_chart(res, "Group means", names, gs, err)
     res.data("anova", {"ssb": ssb, "ssw": ssw, "F": F, "p": p, "dfb": dfb, "dfw": dfw})
     if rows_v:
@@ -295,7 +296,9 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
     G = np.asarray(grid, float)
     a = G.shape[0]
     if reps < 1 or G.shape[1] % reps:
-        raise ValueError(f"The number of data columns ({G.shape[1]}) must be a multiple of the replicates per cell ({reps}).")
+        raise ValueError(f"The data has {G.shape[1]} value columns, which cannot be split into groups of {reps} "
+                         f"replicates. Check 'Replicates per cell': each level of the column factor needs exactly {reps} "
+                         "side-by-side columns.")
     b = G.shape[1] // reps
     if a < 2 or b < 2:
         raise ValueError("Two-way ANOVA needs at least 2 rows (levels of the row factor) and 2 column groups.")
@@ -308,7 +311,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
         for j in range(b):
             vals = [v for v in G[i, j * reps:(j + 1) * reps] if not math.isnan(v)]
             if not vals:
-                raise ValueError(f"Cell {rn[i]} / {cn[j]} has no values.")
+                raise ValueError(f"{rn[i]} with {cn[j]} has no values; every combination needs at least one.")
             cells[(i, j)] = np.asarray(vals)
             ia += [i] * len(vals)
             ib += [j] * len(vals)
@@ -323,7 +326,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
     sse = _sse(full, y)
     dfe = N - full.shape[1]
     if dfe < 1:
-        raise ValueError("No residual degrees of freedom: add replicates.")
+        raise ValueError("Each combination has only one value, so the error cannot be estimated. Add replicates.")
     mse = sse / dfe
     sst = float(((y - y.mean()) ** 2).sum())
     if interaction:
@@ -368,7 +371,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
                   ["Family", "Comparison", "Mean diff.", "95% CI lower", "95% CI upper", "q" if posthoc == "tukey" else "t",
                    "Adjusted P value", "Summary", "Significant?"], out)
         res.note("Comparisons use the pooled residual MS of the two-way ANOVA; P values are adjusted within each "
-                 "family. Summary: ns P > 0.05, * ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001.")
+                 "family.")
     res.chart("grouped", "Cell means", {
         "err_label": ERR_LABEL[err], "categories": rn,
         "series": [{"name": cn[j], "means": [float(cells[(i, j)].mean()) for i in range(a)],

@@ -181,7 +181,7 @@ def test_perfectly_additive_data_gives_clear_errors_not_crashes():
     from opstat_engine import multichar
     # treatment + replication effects only: error SS is 0 up to rounding (-2e-13)
     Y = [[50 + 3 * t + 0.7 * r for r in range(1, 4)] for t in range(1, 5)]
-    with pytest.raises(ValueError, match="error sum of squares is zero"):
+    with pytest.raises(ValueError, match="error variation is zero"):
         designs.rbd(Y)
     rows = ["Treatment\tRep\tHeight"] + [f"T{t}\t{r}\t{Y[t - 1][r - 1]}" for r in range(1, 4) for t in range(1, 5)]
     res = multichar.multi_character("\n".join(rows), 4, 3, 1, "rbd")

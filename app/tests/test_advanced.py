@@ -301,5 +301,5 @@ def test_multichar_numeric_codes_and_clear_errors():
     res = multichar.multi_character(text, 6, 8, 1, "rbd")
     a = sm.stats.anova_lm(smf.ols("grain ~ C(block) + C(trt)", df).fit(), typ=1)
     assert res.raw("summary")[0][2] == pytest.approx(a.loc["C(trt)", "F"], rel=1e-9)
-    with pytest.raises(ValueError, match="Could not match"):
+    with pytest.raises(ValueError, match="does not fit"):
         multichar.multi_character(text, 7, 8, 1, "rbd")

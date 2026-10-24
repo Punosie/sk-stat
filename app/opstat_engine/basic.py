@@ -6,7 +6,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, labels, sig_mark
+from .common import Result, fmt_p, labels, sig_mark
 
 
 # ---------------------------------------------------------------- descriptive
@@ -115,20 +115,24 @@ def correlation(columns: list[list[float]], names: list[str] | None = None) -> R
     k, n = X.shape
     R = np.corrcoef(X)
     res = Result("Correlation matrix (Pearson)")
-    rows = []
+    rows, prows = [], []
     for i in range(k):
-        row = [names[i]]
+        row, prow = [names[i]], [names[i]]
         for j in range(k):
             if i == j:
                 row.append("1")
+                prow.append("")
             else:
                 r = R[i, j]
                 t = r * math.sqrt((n - 2) / max(1e-15, 1 - r * r))
-                p = 2 * stats.t.sf(abs(t), n - 2)
-                row.append(f"{r:.4f}{'' if sig_mark(p) == 'NS' else sig_mark(p)}")
+                row.append(float(r))
+                prow.append(fmt_p(2 * stats.t.sf(abs(t), n - 2)))
         rows.append(row)
-    res.table("r (with significance)", [""] + names, rows)
-    res.note(f"n = {n}; df = {n - 2}. r at 5% = {_r_crit(0.05, n):.4f}, r at 1% = {_r_crit(0.01, n):.4f}. * p<0.05, ** p<0.01")
+        prows.append(prow)
+    res.table("Correlation coefficients (r)", [""] + names, rows)
+    res.table("p values of r (two-tailed)", [""] + names, prows)
+    res.note(f"n = {n}; df = {n - 2}. r at 5% = {_r_crit(0.05, n):.4f}, r at 1% = {_r_crit(0.01, n):.4f}; "
+             "an r is significant when its p value is below 0.05 (5%) or 0.01 (1%).")
     res.data("R", R.tolist())
     return res
 

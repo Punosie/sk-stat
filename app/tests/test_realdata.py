@@ -50,7 +50,7 @@ def test_regression_correlation_descriptive(analyze):
     assert table(res, "Fit")["rows"][0][0] == approx(fit.rsquared)
     assert cell(res, "ANOVA", "Regression", "F") == approx(fit.fvalue)
     res = analyze("corr", data=tsv(mb[cols].values), names=", ".join(cols))
-    assert float(str(cell(res, "r (with", "yield", "heads")).rstrip("*")) == approx(mb[cols].corr().values[0, 3])
+    assert float(cell(res, "Correlation coefficients", "yield", "heads")) == pytest.approx(mb[cols].corr().values[0, 3], abs=1e-4)
     res = analyze("descriptive", data=tsv(mb[cols].values), names=", ".join(cols))
     assert cell(res, "Summary", "tillers", "Skewness") == approx(stats.skew(mb.tillers, bias=False))
     assert cell(res, "Summary", "grains", "Kurtosis") == approx(stats.kurtosis(mb.grains, bias=False))

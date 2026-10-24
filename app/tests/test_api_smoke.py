@@ -11,6 +11,7 @@ IDS = [m["id"] for m in MODULES]
 DATA_DEPENDENT = {("diallel", "method=1"), ("diallel", "method=3"), ("diallel", "method=4"),
                   # forcing a layout that does not match the example's long-format sheet must give a clear 400
                   ("multichar", "layout=wide"), ("multichar", "layout=wide_rep"), ("multichar", "layout=stacked"),
+                  ("convert", "layout=grid"), ("convert", "layout=grouped"), ("convert", "layout=side"),
                   # a field layout needs at least two treatment names
                   ("layout", "names blank"), ("layout", "one name")}
 
@@ -62,7 +63,7 @@ def test_module_variants(client, mid):
 
 
 @pytest.mark.parametrize("mid", IDS)
-@pytest.mark.parametrize("data", ["abc\tdef", "", "Trt\tR1\n1\t2"])
+@pytest.mark.parametrize("data", ["abc\tdef", "", "1\t2\n3\tabc\n5\t6"])   # text inside the numbers
 def test_bad_input_is_a_clean_400(client, mid, data):
     m = next(x for x in MODULES if x["id"] == mid)
     if not any(f["name"] == "data" for f in m["fields"]):

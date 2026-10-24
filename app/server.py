@@ -14,13 +14,15 @@ import traceback
 from datetime import datetime, timezone
 from pathlib import Path
 
+import numpy as np
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from fileio import export_xlsx, parse_upload
-from modules import BY_ID, catalog
+from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx,
+                    parse_upload)
+from modules import BY_ID, catalog, explain_error
 from opstat_engine import __version__
 
 ROOT = Path(__file__).parent
@@ -200,6 +202,39 @@ def export(req: ExportRequest):
                     headers={"Content-Disposition": f'attachment; filename="{name}.xlsx"'})
 
 
+class SheetRequest(BaseModel):
+    data: str = ""
+
+
+XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+
+
+@app.get("/api/template")
+def template(blank: bool = False):
+    """The standard data sheet with a worked example (or headings only) and the filling rules."""
+    name = "SK_Stat_blank_template.xlsx" if blank else "SK_Stat_data_template.xlsx"
+    return Response(data_sheet_xlsx(blank=blank), media_type=XLSX,
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@app.get("/api/template/info")
+def template_info():
+    """What the template page shows: the example sheet, the filling rules and the columns each design needs."""
+    cols, rows = TEMPLATE_EXAMPLE
+    return {"columns": cols, "rows": rows, "rules": TEMPLATE_RULES, "designs": TEMPLATE_DESIGNS,
+            "blank": TEMPLATE_BLANK}
+
+
+@app.post("/api/template")
+def filled_sheet(req: SheetRequest):
+    """A converted standard sheet (tab-separated, heading first) as a workbook ready to upload again."""
+    lines = [l.split("\t") for l in req.data.splitlines() if l.strip()]
+    if len(lines) < 2 or len(req.data) > 5_000_000:
+        raise HTTPException(400, "No data sheet to export.")
+    return Response(data_sheet_xlsx(lines[0], lines[1:]), media_type=XLSX,
+                    headers={"Content-Disposition": 'attachment; filename="SK_Stat_data_sheet.xlsx"'})
+
+
 @app.post("/api/analyze/{module_id}")
 def analyze(module_id: str, req: AnalyzeRequest):
     mod = BY_ID.get(module_id)
@@ -207,8 +242,9 @@ def analyze(module_id: str, req: AnalyzeRequest):
         raise HTTPException(404, f"Unknown module {module_id}")
     try:
         return mod["run"](req.fields).to_dict()
-    except (ValueError, IndexError, KeyError, ZeroDivisionError) as e:
-        raise HTTPException(400, f"Input problem: {e}")
+    except (ValueError, IndexError, KeyError, ZeroDivisionError, np.linalg.LinAlgError) as e:
+        # the "Input problem:" tag marks a data problem for API callers; the page shows only the explanation
+        raise HTTPException(400, f"Input problem: {explain_error(mod, req.fields, e)}")
     except Exception as e:  # pragma: no cover
         traceback.print_exc()
         raise HTTPException(500, f"Analysis failed: {e}")

@@ -12,7 +12,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, labels, sig_mark
+from .common import Result, fmt_p, labels, sig_mark
 from .genetics import _components
 
 
@@ -24,12 +24,10 @@ def _check_columns(X: np.ndarray, names: list[str], min_n: int):
         raise ValueError(f"Need at least {min_n} observations (rows) for {k} variables.")
     const = [names[i] for i in range(k) if np.ptp(X[i]) == 0]
     if const:
-        raise ValueError(f"Variable(s) {', '.join(const)} have the same value in every row (zero variance).")
+        raise ValueError(f"{', '.join(const)} {'has' if len(const) == 1 else 'have'} the same value in every row, so "
+                         "it carries no information. Remove that column.")
 
 
-def _star(r: float, p: float) -> str:
-    s = sig_mark(p)
-    return f"{r:.4f}{'' if s == 'NS' else s}"
 
 
 # ---------------------------------------------------------------- partial correlation
@@ -40,8 +38,8 @@ def partial_correlation(columns: list[list[float]], names: list[str] | None = No
     _check_columns(X, names, k + 1)
     R = np.corrcoef(X)
     if np.linalg.matrix_rank(R) < k:
-        raise ValueError("The correlation matrix is singular (a variable is an exact linear combination of "
-                         "others). Drop one of the variables.")
+        raise ValueError("One variable can be calculated exactly from the others (for example a total of other "
+                         "columns), so partial correlations are not defined. Drop that variable and try again.")
     Pinv = np.linalg.inv(R)
     d = np.sqrt(np.diag(Pinv))
     PR = -Pinv / np.outer(d, d)
@@ -49,22 +47,25 @@ def partial_correlation(columns: list[list[float]], names: list[str] | None = No
     df = n - 2 - (k - 2)
     res = Result("Partial Correlation Matrix")
     pairs, mat = [], [[names[i]] + [""] * k for i in range(k)]
+    pmat = [[names[i]] + [""] * k for i in range(k)]
     for i in range(k):
         mat[i][i + 1] = "1"
         for j in range(i + 1, k):
             r = float(np.clip(PR[i, j], -1, 1))
             t = r * math.sqrt(df / max(1e-15, 1 - r * r))
             p = float(2 * stats.t.sf(abs(t), df))
-            mat[i][j + 1] = mat[j][i + 1] = _star(r, p)
+            mat[i][j + 1] = mat[j][i + 1] = r
+            pmat[i][j + 1] = pmat[j][i + 1] = fmt_p(p)
             rs = R[i, j]
             ps = float(2 * stats.t.sf(abs(rs * math.sqrt((n - 2) / max(1e-15, 1 - rs * rs))), n - 2))
             pairs.append([f"{names[i]} – {names[j]}", rs, sig_mark(ps), r, t, p, sig_mark(p)])
-    res.table("Partial correlation coefficients (with significance)", [""] + names, mat)
+    res.table("Partial correlation coefficients", [""] + names, mat)
+    res.table("p values of the partial correlations", [""] + names, pmat)
     res.table("Pairwise: simple vs partial correlation",
               ["Pair", "Simple r", "Sig.", "Partial r", "t", "p-value", "Sig. (partial)"], pairs)
     res.note(f"Each partial r measures the association of a pair after removing the linear effect of the other "
              f"{k - 2} variable(s): r_ij·rest = −Pᵢⱼ/√(PᵢᵢPⱼⱼ), where P is the inverse of the correlation matrix. "
-             f"t = r√(df/(1 − r²)) with df = n − 2 − (k − 2) = {df} (n = {n}, k = {k}). * p<0.05, ** p<0.01.")
+             f"t = r√(df/(1 − r²)) with df = n − 2 − (k − 2) = {df} (n = {n}, k = {k}).")
     res.data("PR", PR.tolist())
     res.data("df", df)
     return res
@@ -172,14 +173,15 @@ def mahalanobis_d2(traits: list[list[list[float]]], names: list[str] | None = No
         raise ValueError("Need at least 3 genotypes and 2 replications.")
     dfe = (t - 1) * (r - 1)
     if dfe <= k:
-        raise ValueError(f"Error df ({dfe}) must exceed the number of characters ({k}) for the error "
-                         "variance-covariance matrix to be invertible.")
+        raise ValueError(f"Too few genotypes or replications for {k} characters: D² needs (genotypes − 1) × "
+                         f"(replications − 1) = {dfe} to be larger than the number of characters. Add genotypes or "
+                         "replications, or use fewer characters.")
     names = labels("X", k, names)
     gnames = labels("G", t, genotype_names)
     _, _, E = _components(mats)
     if np.linalg.eigvalsh(E).min() <= 1e-12 * max(1.0, np.abs(E).max()):
-        raise ValueError("The error variance-covariance matrix is singular (a character has no error "
-                         "variation or is a linear combination of others).")
+        raise ValueError("A character has no variation between replications, or can be calculated exactly from the "
+                         "other characters. Drop that character and try again.")
     M = np.column_stack([m.mean(axis=1) for m in mats])       # t x k genotype means
     L = np.linalg.cholesky(E)                                  # pivotal condensation: E = L L'
     Y = np.linalg.solve(L, M.T).T                              # uncorrelated (transformed) means

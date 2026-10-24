@@ -9,6 +9,7 @@ import re
 import numpy as np
 from scipy import stats
 
+from . import longform
 from .common import Result, clean_ss, labels, sig_mark, t_crit
 from .compare import METHOD_LABEL, compare_means
 
@@ -16,11 +17,11 @@ TRT_WORDS = ("treat", "trt", "variety", "varieties", "genotype", "entry", "entri
              "accession", "germplasm")
 REP_WORDS = ("rep", "replication", "replicate", "block", "blk")
 MISSING = {"", "*", "na", "nan", "-", ".", "?"}
-LAYOUTS = {"auto": "Identify automatically", "long": "One row per plot (treatment-wise or with labels)",
-           "long_rep": "One row per plot, replication-wise order (R1T1, R1T2, ...)",
-           "wide": "One row per treatment, characters side by side (C1R1..C1Rr, C2R1..)",
-           "wide_rep": "One row per treatment, replications side by side (R1C1..R1Ck, R2C1..)",
-           "stacked": "One block per character, one under the other"}
+LAYOUTS = {"auto": "Identify automatically", "long": "One row per plot",
+           "long_rep": "One row per plot, replication by replication",
+           "wide": "One row per treatment, characters side by side",
+           "wide_rep": "One row per treatment, replications side by side",
+           "stacked": "One block per character"}
 
 
 def _num(s: str):
@@ -57,7 +58,19 @@ def _natural(s):
 def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
     """Return (Y with shape k x t x r, character names, treatment names, description)."""
     if t < 2 or r < 1 or k < 1:
-        raise ValueError("Enter at least 2 treatments, 1 replication and 1 character.")
+        raise ValueError("Enter the number of treatments (at least 2), replications (at least 1) and characters (at "
+                         "least 1).")
+    # one row per plot with blank (merged) label cells or several factor columns: treatments = factor combinations
+    plots = longform.parse(text) if layout in ("auto", "long") else None
+    if plots is not None and len(plots.value_names) == k:
+        n_t, n_r = plots.Y.shape[1:]
+        if (n_t, n_r) != (t, r) and (plots.filled or len(plots.factor_names) > 1):
+            raise ValueError(f"The sheet has {n_t} treatments ({' × '.join(str(len(l)) for l in plots.levels)} "
+                             f"combinations of {', '.join(plots.factor_names)}) and {n_r} replications, but {t} "
+                             f"treatments and {r} replications were entered. Correct the numbers, or leave them "
+                             "blank to take them from the sheet.")
+        if (n_t, n_r) == (t, r):
+            return plots.Y, plots.value_names, plots.combos, plots.describe()
     lines = text.replace("\r", "").split("\n")
     raw = [_split(l) if l.strip() else [] for l in lines]
     while raw and not raw[0]:
@@ -65,7 +78,7 @@ def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
     while raw and not raw[-1]:
         raw.pop()
     if not raw:
-        raise ValueError("No data found. Paste the sheet copied from Excel.")
+        raise ValueError("The data box is empty. Paste the sheet copied from Excel, or use Upload file.")
     blank_blocks = sum(1 for i, row in enumerate(raw) if not row and i and raw[i - 1]) + 1
     rows = [row for row in raw if row]
     width = max(len(row) for row in rows)
@@ -123,16 +136,22 @@ def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
         else:
             layout = next((s for s in ("long", "wide", "stacked") if shapes[s]), None)
         if layout is None:
+            found = f"{m} rows of data with {c} number column{'s' if c != 1 else ''}"
+            if label_cols:
+                found += f" (plus {len(label_cols)} label column{'s' if len(label_cols) > 1 else ''})"
             raise ValueError(
-                f"Could not match the data ({m} data rows × {c} numeric columns"
-                f"{', after a heading row' if header else ''}{f' and {len(label_cols)} label column(s)' if label_cols else ''}) "
-                f"to {t} treatments × {r} replications × {k} characters. Expected one of: {t * r} rows × {k} columns "
-                f"(one row per plot), {t} rows × {r * k} columns (one row per treatment), or {t * k} rows × {r} columns "
-                "(one block per character). Check the numbers entered above.")
+                f"The data does not fit {t} treatments × {r} replications × {k} character{'s' if k > 1 else ''}: "
+                f"it has {found}. For these numbers the data should be one of: "
+                f"(1) one row per plot — {t * r} rows, {k} number column{'s' if k > 1 else ''}; "
+                f"(2) one row per treatment — {t} rows, {r * k} number columns; "
+                f"(3) one block per character — {t * k} rows, {r} number columns. "
+                "Check the numbers of treatments, replications and characters (or leave them blank for a sheet with a "
+                "Replication column), or use 'Convert data to template'.")
     base = "long" if layout in ("long", "long_rep") else "wide" if layout in ("wide", "wide_rep") else "stacked"
     if not shapes[base]:
-        raise ValueError(f"The chosen layout needs {dict(long=f'{t * r} rows × {k}', wide=f'{t} rows × {r * k}', stacked=f'{t * k} rows × {r}')[base]} "
-                         f"numeric columns, but the data has {m} rows × {c} columns.")
+        need = dict(long=f"{t * r} rows and {k}", wide=f"{t} rows and {r * k}", stacked=f"{t * k} rows and {r}")[base]
+        raise ValueError(f"The data layout chosen needs {need} number columns, but the data has {m} rows and {c} "
+                         "number columns. Choose 'Identify automatically' or check the numbers entered.")
     Y = np.full((k, t, r), np.nan)
     trt_names = None
     desc = []
@@ -143,13 +162,15 @@ def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
                 if row[trt_col] not in order:
                     order.append(row[trt_col])
             if len(order) != t:
-                raise ValueError(f"The treatment column has {len(order)} different labels but {t} treatments were entered.")
+                raise ValueError(f"The treatment column has {len(order)} different names ({', '.join(order[:6])}"
+                                 f"{' …' if len(order) > 6 else ''}) but {t} treatments were entered.")
             trt_names = order
             ti = [order.index(row[trt_col]) for row in rows]
             if rep_col is not None:
                 reps = sorted({row[rep_col] for row in rows}, key=_natural)
                 if len(reps) != r:
-                    raise ValueError(f"The replication column has {len(reps)} different labels but {r} replications were entered.")
+                    raise ValueError(f"The replication column has {len(reps)} different values ({', '.join(reps[:6])}"
+                                     f"{' …' if len(reps) > 6 else ''}) but {r} replications were entered.")
                 ri = [reps.index(row[rep_col]) for row in rows]
             else:
                 seen = {}
@@ -179,7 +200,9 @@ def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
                 desc.append("rows in treatment-wise order (T1R1, T1R2, ...)")
         for row_i, (a, b) in enumerate(zip(ti, ri)):
             if a >= t or b >= r or not np.isnan(Y[0, a, b]):
-                raise ValueError(f"Row {row_i + 1}: treatment/replication combination repeats or exceeds {t} × {r}.")
+                raise ValueError(f"Data row {row_i + 1} repeats a treatment and replication that already appeared "
+                                 f"(or there are more rows than {t} treatments × {r} replications). Each plot must "
+                                 "appear once.")
             Y[:, a, b] = X[row_i]
         char_names = head_names
         desc.insert(0, f"one row per plot: {m} rows = {t} treatments × {r} replications, {k} character column(s)")
@@ -216,8 +239,8 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
     trts = trt_names if trt_names and len(trt_names) == t else (auto_trts if auto_trts and len(auto_trts) == t else None)
     trts = labels("T", t, trts)
     if design == "rbd" and np.isnan(Y).any():
-        raise ValueError("RBD needs every treatment × replication value; fill the blank cells (or use the missing "
-                         "plot module).")
+        raise ValueError("An RBD needs a value for every treatment in every replication, and some cells are empty. "
+                         "Fill them in, choose CRD, or use 'RBD with Missing Plots'.")
     res = Result(f"{'CRD' if design == 'crd' else 'RBD'} analysis of {k} character{'s' if k > 1 else ''} "
                  f"({t} treatments × {r} replications)")
     res.note(f"Identified layout: {desc}. Characters: {', '.join(chars)}.", "Data")
@@ -228,7 +251,7 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
         obs = ~np.isnan(M)
         n_i = obs.sum(axis=1)
         if (n_i < 1).any():
-            raise ValueError(f"{ch}: every treatment needs at least one value.")
+            raise ValueError(f"{ch}: at least one treatment has no values at all. Every treatment needs at least one.")
         vals = [M[i][obs[i]] for i in range(t)]
         N = int(n_i.sum())
         G = float(np.nansum(M))
@@ -244,7 +267,7 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
             ess = clean_ss(tss - trss, tss)
             dfe = N - t
         if dfe < 1:
-            raise ValueError(f"{ch}: no error degrees of freedom; more replications are needed.")
+            raise ValueError(f"{ch}: there is nothing left to estimate the error from; more replications are needed.")
         mse = ess / dfe
         if mse > 0:
             F = (trss / (t - 1)) / mse

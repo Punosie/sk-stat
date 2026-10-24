@@ -20,9 +20,11 @@ const ICON = {
   info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg>',
   alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.1"/></svg>',
   chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+  template: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M10 9v11"/></svg>',
 };
 
-const state = { modules: [], current: null, lastResult: null, upload: null, running: false };
+const state = { modules: [], current: null, lastResult: null, upload: null, running: false, page: null };
+const TEMPLATE_GROUP = 'Data Sheet & Template';
 
 /* ------------------------------------------------------------------ theme */
 const THEMES = ['system', 'light', 'dark'];
@@ -68,6 +70,7 @@ function buildNav(filter = '') {
   const expanded = store.get('opstat-expanded', []);         // groups start collapsed
   const groups = new Map();
   state.modules.forEach(m => {
+    if (m.group === TEMPLATE_GROUP) return;                    // pinned at the bottom of the menu instead
     const hay = `${m.name} ${m.group} ${m.desc}`.toLowerCase();
     if (q && !hay.includes(q)) return;
     if (!groups.has(m.group)) groups.set(m.group, []);
@@ -79,7 +82,7 @@ function buildNav(filter = '') {
     return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length));
   };
   list.innerHTML = [...groups].map(([g, mods]) => `
-    <div class="nav-group${!q && !expanded.includes(g) ? ' collapsed' : ''}${state.current && state.current.group === g ? ' current' : ''}" data-group="${esc(g)}">
+    <div class="nav-group${!q && !expanded.includes(g) ? ' collapsed' : ''}${(state.current && state.current.group === g) || state.page === 'section:' + g ? ' current' : ''}" data-group="${esc(g)}">
       <button type="button" aria-expanded="${!!q || expanded.includes(g)}">
         <span class="gname">${esc(g)}</span><span class="gmeta"><span class="count">${mods.length}</span>${ICON.chevron}</span>
       </button>
@@ -89,6 +92,12 @@ function buildNav(filter = '') {
       </div>
     </div>`).join('');
   $('#navEmpty').hidden = groups.size > 0;
+  const page = state.page || (state.current && state.current.id);
+  $$('.nav-foot [data-page]').forEach(a => {
+    const on = a.dataset.page === page;
+    a.classList.toggle('active', on);
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  });
 }
 
 function toggleGroup(g) {
@@ -109,16 +118,28 @@ function openNav(open) {
 const draftKey = id => `opstat-draft:${id}`;
 const isLabelField = f => !!f && /label/i.test(f.label) && !/number/i.test(f.label);
 
+/** Label with an ⓘ button that opens a short explanation of the field. */
+function labelHTML(f, id, forId = id) {
+  if (!f.info) return `<label id="${id}_lab" for="${forId}">${esc(f.label)}</label>`;
+  return `<span class="lab"><label id="${id}_lab" for="${forId}">${esc(f.label)}</label><button type="button" class="info-btn" data-act="info"
+      data-target="${esc(f.name)}" aria-label="About ${esc(f.label)}" aria-expanded="false" aria-controls="${id}_info"
+      title="${esc(f.info)}">i</button></span>`;
+}
+const infoPanel = (f, id) => (f.info ? `<p class="field-info" id="${id}_info" hidden>${esc(f.info)}</p>` : '');
+
 function fieldHTML(f) {
   const id = 'f_' + f.name;
   if (f.type === 'textarea') {
     return `<div class="field" data-field="${esc(f.name)}">
-      <div class="field-head"><label for="${id}">${esc(f.label)}</label>
+      <div class="field-head">${labelHTML(f, id)}
         <div class="tools">
           <button type="button" class="tool" data-act="upload" data-target="${esc(f.name)}">${ICON.upload}Upload file</button>
-          <button type="button" class="tool" data-act="example" data-target="${esc(f.name)}">${ICON.example}Example</button>
-          <button type="button" class="tool" data-act="clear" data-target="${esc(f.name)}">${ICON.clear}Clear</button>
+          ${state.current && (state.current.long || state.current.raw) && f.name === 'data'
+            ? `<a class="tool" href="/api/template" download title="Excel template: one row per plot — factors, Replication, characters">${ICON.template}Template</a>` : ''}
+          <button type="button" class="tool" data-act="example-all" title="Load the example into every field">${ICON.example}Example</button>
+          <button type="button" class="tool" data-act="clear-all" title="Clear every field">${ICON.clear}Clear</button>
         </div></div>
+      ${infoPanel(f, id)}
       <div class="drop" data-target="${esc(f.name)}">
         <textarea id="${id}" name="${esc(f.name)}" spellcheck="false" autocomplete="off" aria-describedby="${id}_st"></textarea>
       </div>
@@ -126,11 +147,23 @@ function fieldHTML(f) {
     </div>`;
   }
   if (f.type === 'select') {
-    return `<div class="field"><label for="${id}">${esc(f.label)}</label>
-      <select id="${id}" name="${esc(f.name)}">${f.options.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
+    // a picker that shows what each choice means; the native select underneath keeps the value
+    const oi = f.option_info || {};
+    return `<div class="field"><div class="field-top">${labelHTML(f, id, id + '_pick')}${infoPanel(f, id)}</div>
+      <div class="pick-wrap">
+        <select id="${id}" name="${esc(f.name)}" class="native-select" tabindex="-1" aria-hidden="true">${f.options.map(o =>
+          `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>
+        <button type="button" class="pick" id="${id}_pick" data-act="pick" aria-haspopup="listbox" aria-expanded="false"
+          aria-controls="${id}_list" aria-labelledby="${id}_lab ${id}_pick"><span class="pick-title"></span>${ICON.chevron}</button>
+        <ul class="pick-list" id="${id}_list" role="listbox" aria-labelledby="${id}_lab" hidden>${f.options.map(o => {
+          const d = oi[o[0]] || {};
+          return `<li role="option" tabindex="-1" data-value="${esc(o[0])}" aria-selected="false"><b>${esc(o[1])}</b>` +
+            `${d.desc ? `<span>${esc(d.desc)}</span>` : ''}${d.example ? `<pre>${esc(d.example)}</pre>` : ''}</li>`;
+        }).join('')}</ul>
+      </div></div>`;
   }
   const num = f.type === 'number';
-  return `<div class="field"><label for="${id}">${esc(f.label)}</label>
+  return `<div class="field"><div class="field-top">${labelHTML(f, id)}${infoPanel(f, id)}</div>
     <input id="${id}" name="${esc(f.name)}" ${num ? 'inputmode="numeric"' : ''} autocomplete="off"></div>`;
 }
 
@@ -210,7 +243,7 @@ function enter(el) {
 
 /** Fade sections and cards up as they scroll into view (immediately when motion is reduced). */
 function revealOnScroll(root) {
-  const items = $$('.home-sec, .mod-card, .cat-card, .how li, .trust > div', root);
+  const items = $$('.home-sec, .mod-card, .cat-card, .how li', root);
   items.forEach((el, k) => { el.classList.add('reveal'); el.style.setProperty('--d', `${(k % 6) * 60}ms`); });
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     items.forEach(el => el.classList.add('in'));
@@ -230,6 +263,7 @@ function animateCharts(root) {
 
 /* ------------------------------------------------------------------ home (landing page) */
 const GROUP_ICON = {
+  'Data Sheet & Template': '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M4 14.5h16M10 9v11"/>',
   'Basic Statistics': '<path d="M5 19V9M10 19V5M15 19v-7M20 19v-4"/>',
   'Experimental Designs': '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
   'Plant Breeding & Genetics': '<path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zM12 11c0-3 2-5 5-5 0 3-2 5-5 5z"/>',
@@ -238,6 +272,17 @@ const GROUP_ICON = {
   'Advanced Analysis & Graphs': '<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/>',
   'Planning, Simulation & 3D': '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
 };
+const GROUP_DESC = {
+  'Basic Statistics': 'Describe your data and run the everyday tests: t-tests, chi-square, correlation, regression and transformations.',
+  'Experimental Designs': 'ANOVA for field and lab trials — CRD, RBD, Latin square, factorial, split and strip plots, pooled and augmented designs.',
+  'Plant Breeding & Genetics': 'Genetic parameters, correlations and path analysis, line × tester, diallel, stability, D² clustering and generation means.',
+  'Non-parametric Tests': 'Tests that need no normal distribution: Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman.',
+  'Multivariate & Other': 'Partial correlation, principal component analysis and probit analysis for LD50 / LC50.',
+  'Advanced Analysis & Graphs': 'Prism-style one- and two-way ANOVA with post-hoc tests, column statistics, outliers, dose-response and survival curves.',
+  'Planning, Simulation & 3D': 'Plan a trial before sowing: response surfaces in 3D, randomized field layouts and the replications you need.',
+};
+const groupSlug = g => g.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 const POPULAR = ['multichar', 'rbd', 'factorial', 'split', 'oneway', 'rsm'];
 const icon = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${GROUP_ICON[g] || GROUP_ICON['Basic Statistics']}</svg>`;
 
@@ -248,6 +293,7 @@ function moduleCard(m) {
 
 function showHome() {
   state.current = null;
+  state.page = null;
   state.lastResult = null;
   document.body.classList.add('home');
   document.title = 'SK Stat — Statistics for Agricultural Research';
@@ -278,15 +324,25 @@ function showHome() {
       </div>
       <div class="hero-art" aria-hidden="true">${heroArt()}</div>
     </div>
-    ${recent.length ? `<section class="home-sec"><h2>Continue where you left off</h2>
+    <section class="home-sec tpl-card">
+      <div class="tpl-txt"><h2>One data sheet for every analysis</h2>
+        <p>Enter data once, one row per plot: factor columns, <b>Replication</b>, then one column per character — the
+          indexed layout GraphPad Prism imports. Every design reads it directly. Have it as an OPSTAT treatments ×
+          replications grid or a Prism grouped table instead? Convert it in one step.</p></div>
+      <div class="tpl-actions"><a class="btn" href="/api/template" download>${ICON.template}Download Excel template</a>
+        <a class="btn ghost" href="#template">See the template</a>
+        <a class="btn ghost" href="#convert">Convert my data</a></div>
+    </section>
+    ${recent.length ? `<section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
       <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div></section>` : ''}
-    <section class="home-sec"><h2>Popular analyses</h2>
+    <section class="home-sec tone-popular"><h2>Popular analyses <span class="sec-tag">Most used</span></h2>
       <div class="mod-grid">${POPULAR.filter(id => byId[id]).map(id => moduleCard(byId[id])).join('')}</div></section>
-    <section class="home-sec" id="allAnalyses"><h2>All analyses</h2>
-      <div class="cat-grid">${groups.map(g => {
-        const mods = state.modules.filter(m => m.group === g);
-        return `<div class="cat-card"><div class="cat-head"><span class="mod-ic">${icon(g)}</span><h3>${esc(g)}</h3><span class="count">${mods.length}</span></div>
-          <ul>${mods.map(m => `<li><a href="#${esc(m.id)}">${esc(m.name)}</a></li>`).join('')}</ul></div>`;
+    <section class="home-sec tone-all" id="allAnalyses"><h2>All analyses <span class="sec-tag">By section</span></h2>
+      <div class="cat-grid">${groups.filter(g => g !== TEMPLATE_GROUP).map(g => {
+        const n = state.modules.filter(m => m.group === g).length;
+        return `<a class="cat-card" href="#section/${groupSlug(g)}"><span class="cat-ic">${icon(g)}</span>
+          <span class="cat-txt"><b>${esc(g)}</b><small>${esc(GROUP_DESC[g] || '')}</small>
+          <span class="cat-more">${n} analyses →</span></span></a>`;
       }).join('')}</div></section>
     <section class="home-sec"><h2>How it works</h2>
       <ol class="how">
@@ -294,16 +350,96 @@ function showHome() {
         <li><b>Analyse</b><span>Pick the design and options; the layout and mistakes are flagged before you run it.</span></li>
         <li><b>Export</b><span>Thesis-ready tables and graphs to Excel, PDF, CSV, SVG or PNG — or copy into Word.</span></li>
       </ol></section>
-    <section class="home-sec trust">
-      <div><b>Validated</b><span>Results match R, statsmodels and published examples such as Yates' oats split plot.</span></div>
-      <div><b>Thesis conventions</b><span>SE(m) ±, SE(d), C.D. at 5% and 1%, C.V. and letter groupings, as Indian SAUs expect.</span></div>
-      <div><b>Graphs &amp; 3D</b><span>Bars with error bars and points, survival curves, rotatable response surfaces.</span></div>
-      <div><b>Private</b><span>Runs on your own computer; inputs are remembered only in this browser.</span></div>
-    </section>`;
+`;
   home.hidden = false;
   enter(home);
   revealOnScroll(home);
   buildNav($('#search').value);
+  window.scrollTo(0, 0);
+}
+
+/** '#section/<name>': every analysis of one section, as cards; the section opens in the menu too. */
+function showSection(slug) {
+  const g = [...new Set(state.modules.map(m => m.group))].find(x => groupSlug(x) === slug);
+  if (!g) { showHome(); return; }
+  state.current = null;
+  state.lastResult = null;
+  state.page = 'section:' + g;
+  document.body.classList.remove('home');
+  document.title = `${g} — SK Stat`;
+  $('#formCard').hidden = true;
+  $('#out').hidden = true;
+  openNav(false);
+  const expanded = new Set(store.get('opstat-expanded', []));
+  expanded.add(g);
+  store.set('opstat-expanded', [...expanded]);
+  buildNav($('#search').value);
+  const mods = state.modules.filter(m => m.group === g);
+  const home = $('#home');
+  home.hidden = false;
+  home.innerHTML = `<section class="card sec-page">
+      <p class="crumb">Section</p>
+      <h2 class="sec-page-title"><span class="cat-ic">${icon(g)}</span>${esc(g)}</h2>
+      <p class="desc">${esc(GROUP_DESC[g] || '')}</p>
+      <div class="mod-grid">${mods.map(moduleCard).join('')}</div>
+    </section>`;
+  enter(home);
+  window.scrollTo(0, 0);
+}
+
+/** '#template': the standard data sheet — example, rules, columns per design and the downloads. */
+async function showTemplate() {
+  state.current = null;
+  state.lastResult = null;
+  state.page = 'template';
+  document.body.classList.remove('home');          // a menu page: the menu stays visible
+  document.title = 'Data template — SK Stat';
+  $('#formCard').hidden = true;
+  $('#out').hidden = true;
+  openNav(false);
+  buildNav($('#search').value);
+  const home = $('#home');
+  home.hidden = false;
+  if (!state.templateInfo) {
+    home.innerHTML = '<p class="muted">Loading the template…</p>';
+    try { state.templateInfo = await (await fetch('/api/template/info')).json(); }
+    catch (e) { home.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the template. Is the server running?</div></div>`; return; }
+  }
+  if (state.page !== 'template') return;              // the user moved on while it loaded
+  const t = state.templateInfo;
+  const rep = t.columns.findIndex(c => /^(rep|block|replica)/i.test(c));
+  const kind = j => (j <= rep ? 'lab-col' : 'val-col');
+  home.innerHTML = `
+    <section class="card tpl-page">
+      <p class="crumb">Data template</p>
+      <h2>The standard data sheet</h2>
+      <p class="desc">One sheet layout for every analysis: <b>one row per plot</b>, the factor columns first, then a
+        <b>Replication</b> column, then one column per character. This is the layout GraphPad Prism imports as
+        "indexed" data; SK Stat turns it into the OPSTAT treatments × replications grid or a Prism grouped table
+        for you.</p>
+      <div class="tpl-actions">
+        <a class="btn" href="/api/template" download>${ICON.template}Template with example (.xlsx)</a>
+        <a class="btn ghost" href="/api/template?blank=1" download>Blank template (.xlsx)</a>
+        <a class="btn ghost" href="#convert">Convert my data</a>
+      </div>
+      <h3>How it looks</h3>
+      <p class="tpl-legend"><span><span class="sw lab-col"></span>Labels: factors and replication</span>
+        <span><span class="sw val-col"></span>Characters: the measured values</span></p>
+      <div class="tbl tpl-example" tabindex="0" role="region" aria-label="Example data sheet"><table>
+        <thead><tr>${t.columns.map((c, j) => `<th scope="col" class="${kind(j)}">${esc(c)}</th>`).join('')}</tr></thead>
+        <tbody>${t.rows.slice(0, 7).map(r => `<tr>${r.map((v, j) => `<td class="${kind(j)}">${esc(v)}</td>`).join('')}</tr>`).join('')}
+          <tr><td colspan="${t.columns.length}" class="na">… ${t.rows.length - 7} more rows (2 nitrogen levels × 3 varieties × 3 replications)</td></tr></tbody>
+      </table></div>
+      <h3>How to fill it</h3>
+      <ol class="tpl-rules">${t.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ol>
+      <h3>Which columns for which design</h3>
+      <div class="tbl" tabindex="0" role="region" aria-label="Columns for each design"><table>
+        <thead><tr><th scope="col">Design</th><th scope="col">Factor columns (in this order)</th>
+          <th scope="col">Replication column holds</th><th scope="col">Analysis</th></tr></thead>
+        <tbody>${t.designs.map(d => `<tr>${d.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
+      </table></div>
+    </section>`;
+  enter(home);
   window.scrollTo(0, 0);
 }
 
@@ -339,6 +475,7 @@ function homeSearch(q) {
 function select(id, { push = true } = {}) {
   const m = state.modules.find(x => x.id === id) || state.modules[0];
   state.current = m;
+  state.page = null;
   document.body.classList.remove('home');
   $('#home').hidden = true;
   $('#formCard').hidden = false;
@@ -358,9 +495,9 @@ function select(id, { push = true } = {}) {
       ${big.map(fieldHTML).join('')}
       ${small.length ? `<div class="row">${small.map(fieldHTML).join('')}</div>` : ''}
       <div class="actions">
-        <button type="submit" class="btn" id="runBtn">${ICON.play}<span>Analyse</span></button>
+        <button type="submit" class="btn" id="runBtn">${ICON.play}<span>${esc(verb(m)[0])}</span></button>
         <button type="button" class="btn ghost" data-act="example-all">${ICON.example}Load example</button>
-        <button type="button" class="btn ghost" data-act="clear-all">${ICON.clear}Clear data</button>
+        <button type="button" class="btn ghost" data-act="clear-all">${ICON.clear}Clear all</button>
         <span class="hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
       </div>
       <div id="err"></div>
@@ -378,8 +515,65 @@ function select(id, { push = true } = {}) {
 }
 
 function defaults(m) { return Object.fromEntries(m.fields.map(f => [f.name, f.default ?? ''])); }
+/** Empty every box; a drop-down goes back to its first-choice setting (it cannot be empty). */
+function clearAll(m) {
+  m.fields.forEach(f => {
+    const el = $('#f_' + f.name);
+    if (el) el.value = f.type === 'select' ? (f.default ?? f.options[0][0]) : '';
+  });
+  $$('select.native-select').forEach(syncPick);
+  $$('textarea', $('#formCard')).forEach(updateStatus);
+  $('#err').innerHTML = '';
+  saveDraft();
+}
 function setValues(vals) {
   state.current.fields.forEach(f => { const el = $('#f_' + f.name); if (el && vals[f.name] !== undefined) el.value = vals[f.name]; });
+  $$('select.native-select').forEach(syncPick);
+}
+
+/* ---------- drop-down picker: title, explanation and example for every choice ---------- */
+function syncPick(sel) {
+  const wrap = sel.closest('.pick-wrap');
+  if (!wrap) return;
+  const opt = sel.options[sel.selectedIndex];
+  $('.pick-title', wrap).textContent = opt ? opt.text : '';
+  $$('[role=option]', wrap).forEach(li => li.setAttribute('aria-selected', String(li.dataset.value === sel.value)));
+}
+function closePicks(except = null) {
+  $$('.pick-list:not([hidden])').forEach(list => {
+    if (list === except) return;
+    list.hidden = true;
+    const btn = $('#' + list.id.replace(/_list$/, '_pick'));
+    if (btn) btn.setAttribute('aria-expanded', 'false');
+  });
+}
+function openPick(btn) {
+  const list = $('#' + btn.getAttribute('aria-controls'));
+  closePicks(list);
+  list.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  // keep the list on screen: shift it sideways if needed, and open it upwards when there is no room below
+  list.style.left = '0px';
+  list.classList.remove('up');
+  let r = list.getBoundingClientRect();
+  let shift = 0;
+  if (r.right > window.innerWidth - 8) shift = window.innerWidth - 8 - r.right;
+  if (r.left + shift < 8) shift = 8 - r.left;
+  list.style.left = `${shift}px`;
+  r = list.getBoundingClientRect();
+  const above = btn.getBoundingClientRect().top - 8;
+  if (r.bottom > window.innerHeight - 8 && above > window.innerHeight - r.top) list.classList.add('up');
+  const cur = $('[aria-selected="true"]', list) || $('[role=option]', list);
+  cur.focus();
+  cur.scrollIntoView({ block: 'nearest' });
+}
+function choosePick(li) {
+  const wrap = li.closest('.pick-wrap');
+  const sel = $('select', wrap);
+  sel.value = li.dataset.value;
+  sel.dispatchEvent(new Event('change', { bubbles: true }));
+  closePicks();
+  $('.pick', wrap).focus();
 }
 function getValues() { return Object.fromEntries(state.current.fields.map(f => [f.name, $('#f_' + f.name).value])); }
 
@@ -414,20 +608,56 @@ function updateStatus(ta) {
   if (cur.length) blocks.push(cur);
   const split = l => (l.includes('\t') ? l.split('\t') : l.includes(',') ? l.split(',') : l.trim().split(/\s+/));
   const rows = blocks.flat().map(split);
-  const widths = rows.map(r => r.filter(c => c.trim() !== '').length);
-  const lo = Math.min(...widths), hi = Math.max(...widths);
-  if (!isLabelField(f) && !state.current.raw) {
-    for (let i = 0; i < rows.length; i++) {
-      const bad = rows[i].map(c => c.trim()).find(c => c && !NUM.test(c) && !/^(na|\*|\.)$/i.test(c));
-      if (bad !== undefined) {
-        st.classList.add('bad');
-        st.textContent = `Row ${i + 1} contains “${bad.slice(0, 24)}”, which is not a number. Remove header rows and label columns.`;
-        return;
+  alignColumns(ta, rows);
+  const isNum = c => !c || NUM.test(c) || /^(na|nan|\*|\.|-|\?)$/i.test(c);
+  // label text below the heading row: a sheet with label columns, which these modules read themselves
+  // (a label column is mostly text; one stray word among numbers is a typo)
+  const body = rows.slice(1), width = Math.max(0, ...body.map(r => r.length));
+  const longSheet = state.current.long && Array.from({ length: width }, (_, j) => {
+    const cells = body.map(r => (r[j] || '').trim()).filter(c => c && !/^(na|nan|\*|\.|-|\?)$/i.test(c));
+    return cells.length && cells.filter(c => !NUM.test(c)).length > cells.length / 2;
+  }).some(Boolean);
+  if (longSheet) {
+    st.textContent = `${rows.length} rows · headings / labels read from the sheet`;
+    return;
+  }
+  // a heading row and a label column are allowed in every analysis (read as names); text elsewhere is a mistake
+  let named = false, lineNo = 0;
+  const shapes = [];
+  for (const b of blocks) {
+    const br = b.map(split).map(r => r.map(c => c.trim()));
+    const body = br.length > 1 ? br.slice(1) : br;
+    const lab = Math.max(...br.map(r => r.length)) > 1 && body.some(r => r[0]) && body.every(r => !r[0] || !isNum(r[0]));
+    const first = lab ? 1 : 0;
+    const head = br.length > 1 && br[0].slice(first).some(c => !isNum(c));
+    named = named || lab || head;
+    if (!isLabelField(f) && !state.current.raw) {
+      for (let i = head ? 1 : 0; i < br.length; i++) {
+        const j = br[i].findIndex((c, k) => k >= first && !isNum(c));
+        if (j >= 0) {
+          st.classList.add('bad');
+          st.textContent = `Cell ${colLetter(j + 1)}${lineNo + i + 1} contains “${br[i][j].slice(0, 24)}”, which is not a number. ` +
+            'Only the first row and first column may hold headings and names.';
+          return;
+        }
       }
     }
+    const data = br.slice(head ? 1 : 0).map(r => r.slice(first).filter(c => c !== '').length);
+    shapes.push(...data);
+    lineNo += b.length + 1;
   }
-  const shape = lo === hi ? `${rows.length} rows × ${hi} columns` : `${rows.length} rows, ${lo}–${hi} values per row`;
-  st.textContent = blocks.length > 1 ? `${blocks.length} blocks · ${shape} in total` : shape;
+  const lo = Math.min(...shapes), hi = Math.max(...shapes), n = shapes.length;
+  const shape = lo === hi ? `${n} rows × ${hi} columns` : `${n} rows, ${lo}–${hi} values per row`;
+  st.textContent = (blocks.length > 1 ? `${blocks.length} blocks · ${shape} in total` : shape) +
+    (named && !isLabelField(f) && !state.current.raw ? ' · headings / labels used as names' : '');
+}
+
+const colLetter = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
+
+/** Tab stops wide enough for the longest cell, so pasted columns line up under their headings. */
+function alignColumns(ta, rows) {
+  const longest = Math.max(0, ...rows.flat().map(c => c.trim().length));
+  ta.style.tabSize = String(Math.min(30, Math.max(8, longest + 2)));
 }
 
 /* ------------------------------------------------------------------ run */
@@ -438,7 +668,7 @@ async function run() {
   err.innerHTML = '';
   state.running = true;
   btn.disabled = true;
-  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Analysing…</span>';
+  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(verb(state.current)[1])}</span>`;
   try {
     const r = await fetch('/api/analyze/' + encodeURIComponent(state.current.id), {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: getValues() }),
@@ -447,7 +677,7 @@ async function run() {
     try { j = await r.json(); } catch (e) { j = { detail: `Server returned ${r.status}` }; }
     if (!r.ok) {
       const msg = String(j.detail || 'Something went wrong').replace(/^Input problem:\s*/, '');
-      err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(msg)}</div></div>`;
+      err.innerHTML = errorBox(msg);
       $('.alert', err).focus();
       return;
     }
@@ -458,9 +688,21 @@ async function run() {
   } finally {
     state.running = false;
     btn.disabled = false;
-    btn.innerHTML = `${ICON.play}<span>Analyse</span>`;
+    btn.innerHTML = `${ICON.play}<span>${esc(verb(state.current)[0])}</span>`;
   }
 }
+
+/** A failed analysis: what went wrong, and where to get help with the layout when that is the problem. */
+function errorBox(msg) {
+  const layout = /layout|rows|columns|row \d|cell [a-z]+\d|not a number|heading|label|levels|replicat|blocks?\b/i.test(msg);
+  const hint = layout ? `<p class="alert-hint">Not sure how to arrange the data? See the
+      <a href="#template">data template</a> or use <a href="#convert">Convert data to template</a>.</p>` : '';
+  return `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div><b class="alert-title">Couldn't ${verb(state.current)[2]} this data</b>
+    <p>${esc(msg)}</p>${hint}</div></div>`;
+}
+
+/** Words for the run button: [label, while running, verb]; most modules analyse, the converter converts. */
+const verb = m => (m && m.action) || ['Analyse', 'Analysing…', 'analyse'];
 
 /* ------------------------------------------------------------------ results */
 /* Significance stars: ** = 1% level, * = 5% level; *** and **** mark the 0.1% and 0.01% levels */
@@ -477,21 +719,22 @@ function starTip(v) {
   return /^ns$/i.test(s) ? 'Not significant (p ≥ 0.05)' : '';
 }
 /** A one-line key under any table that uses stars, listing only the levels that appear. */
-function sigKey(rows) {
-  const seen = new Set();
-  rows.forEach(r => r.forEach(v => {
-    const s = String(v).trim();
-    const m = s.match(/(\*{1,4})$/);
-    if (m) seen.add(m[1]); else if (/^ns$/i.test(s)) seen.add('ns');
-  }));
-  if (!seen.size) return '';
-  const order = ['****', '***', '**', '*', 'ns'];
-  const label = { '****': 'P ≤ 0.0001', '***': 'P ≤ 0.001', '**': 'significant at 1% (p < 0.01)', '*': 'significant at 5% (p < 0.05)', ns: 'not significant' };
-  return `<p class="sig-key">${order.filter(k => seen.has(k)).map(k => `<b>${k === 'ns' ? 'NS' : esc(k)}</b> ${label[k]}`).join(' · ')}</p>`;
+/** One-line key under a table with p values: how to read them at the 5% and 1% levels. */
+function sigKey(sec) {
+  const cols = sec.columns.map((c, j) => (isPColumn(c) ? j : -1)).filter(j => j >= 0);
+  if (!cols.length || !sec.rows.some(r => cols.some(j => r[j] !== '' && r[j] !== undefined))) return '';
+  return '<p class="sig-key">p < 0.05: significant at 5% · p < 0.01: significant at 1% · <b>bold</b> p values are significant</p>';
 }
+
+const isPColumn = col => /^(p|p value)$|^(p-value|p value|p \(|adjusted p)/i.test(String(col).trim());
 
 function cellClass(col, v) {
   const s = String(v);
+  if (isPColumn(col) && s !== '') {                // p values: strong below 0.01, normal below 0.05, muted otherwise
+    const p = s.startsWith('<') ? 0 : Number(s);
+    if (!Number.isFinite(p)) return '';
+    return p < 0.01 ? 'pval sig2' : p < 0.05 ? 'pval sig1' : 'pval ns';
+  }
   if (/^(sig|summary)/i.test(col)) {           // ** / * / NS, and **** … ns in the advanced analyses
     if (/^\*{2,4}$/.test(s)) return 'mark sig2';
     if (s === '*') return 'mark sig1';
@@ -1051,17 +1294,30 @@ function render(res) {
       <button class="mini" data-act="csv">CSV</button>
       <button class="mini" data-act="print">Print / PDF</button>
     </div></div>`;
+  if (res.use) {
+    const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
+    html += `<div class="use-bar"><div><b>Your data in the standard format</b>
+        <span class="muted small">${res.use.t} treatments × ${res.use.r} replications · ${res.use.k} character${res.use.k > 1 ? 's' : ''}</span></div>
+      <div class="use-mods"><button class="btn" data-act="sheet-xlsx">${ICON.template}Download converted sheet (.xlsx)</button>
+        <button class="btn ghost" data-act="sheet-copy">Copy to paste into Excel</button></div>
+      <div><b>Or analyse it now</b> <span class="muted small">opens the analysis with this sheet filled in</span></div>
+      <div class="use-mods">${res.use.modules.filter(id => byId[id]).map(id =>
+        `<button class="mini" data-act="use" data-id="${esc(id)}">${esc(byId[id].name)}</button>`).join('')}</div></div>`;
+  }
   if (tables.length > 4) {
     html += `<nav class="toc" aria-label="Result sections">${res.sections.map((s, i) => s.type === 'table'
       ? `<a href="#sec${i}">${esc(s.heading.length > 42 ? s.heading.slice(0, 40) + '…' : s.heading)}</a>` : '').join('')}</nav>`;
   }
+  html += '<div class="bento">';
   res.sections.forEach((s, i) => {
     if (s.type === 'table') {
       const chart = chartItems(s) !== null;
-      html += `<section class="sec" id="sec${i}">
+      const tall = s.rows.length > TALL_ROWS;
+      html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}" data-w="${tableWidth(s)}" id="sec${i}">
         <div class="sec-head"><h3>${esc(s.heading)}</h3>
           <div class="sec-tools">${chart ? `<button class="mini" data-act="toggle-chart" data-i="${i}">Hide chart</button>
             <button class="mini" data-act="svg" data-i="${i}">SVG</button><button class="mini" data-act="png" data-i="${i}">PNG</button>` : ''}
+          ${tall ? `<button class="mini" data-act="expand" data-i="${i}" aria-expanded="false">Show all ${s.rows.length} rows</button>` : ''}
           <button class="mini" data-act="copy" data-i="${i}">Copy</button></div></div>
         ${chart ? `<figure class="chart" data-i="${i}" role="img" aria-label="Bar chart of ${esc(s.heading)}"></figure>` : ''}
         <div class="tbl" tabindex="0" role="region" aria-label="${esc(s.heading)}"><table>
@@ -1070,9 +1326,9 @@ function render(res) {
             const tip = starTip(v);
             return `<td class="${cellClass(s.columns[j] || '', v)}${tip ? ' has-tip' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(v)}</td>`;
           }).join('')}</tr>`).join('')}</tbody>
-        </table></div>${sigKey(s.rows)}</section>`;
+        </table></div>${sigKey(s)}</section>`;
     } else if (s.type === 'chart') {
-      html += `<section class="sec" id="sec${i}">
+      html += `<section class="sec b-full" id="sec${i}">
         <div class="sec-head"><h3>${esc(s.title)}</h3>
           <div class="sec-tools">${s.kind === 'surface3d' ? `<button class="mini" data-act="contour" data-i="${i}">Contour view</button>` : ''}
           ${/3d$/.test(s.kind) ? `<button class="mini" data-act="reset3d" data-i="${i}">Reset view</button>` : ''}
@@ -1082,16 +1338,56 @@ function render(res) {
           role="img" aria-label="${esc(s.title)}${/3d$/.test(s.kind) ? ' — drag or use the arrow keys to rotate' : ''}" ${/3d$/.test(s.kind) ? 'tabindex="0"' : ''}></figure></section>`;
     } else if (s.type === 'note') {
       const warn = /warning/i.test(s.heading || '');
-      html += `<div class="note${warn ? ' warn' : ''}">${s.heading ? `<b>${esc(s.heading)}:</b> ` : ''}${esc(s.text)}</div>`;
+      const text = `${s.heading ? `<b>${esc(s.heading)}:</b> ` : ''}${esc(s.text)}`;
+      // a note that explains the tile above it goes inside that tile, so it does not break the row of tiles
+      if (!warn && !/^data$/i.test(s.heading || '') && html.endsWith('</section>')) {
+        html = html.slice(0, -'</section>'.length) + `<p class="tile-note">${text}</p></section>`;
+      } else {
+        html += `<div class="note b-full${warn ? ' warn' : ''}">${text}</div>`;
+      }
     }
   });
+  html += '</div>';
   out.innerHTML = html;
   out.hidden = false;
+  layoutBento();
   enter(out);
   $$('.sec', out).forEach((sec, k) => sec.style.setProperty('--si', String(Math.min(k, 12))));
   animateCharts(out);
   drawCharts();
   out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+/* ---------- bento results: each table is a tile sized to its content, small tiles share a row ---------- */
+const TALL_ROWS = 12;            // longer tables scroll inside their tile (Show all opens them)
+function tableWidth(s) {
+  // natural width of the table: per column the longest of heading and cells, ~7.5 px a character plus padding
+  return Math.round(s.columns.reduce((w, c, j) =>
+    w + 30 + 7.5 * Math.max(String(c).length, ...s.rows.map(r => String(r[j] ?? '').length)), 0));
+}
+
+/** Pack the tiles row by row in their original order on a 6-column grid: each takes the columns its table
+ *  needs, and the space left at the end of a row is shared among that row's tiles, so rows have no gaps. */
+function layoutBento() {
+  const grid = $('#out .bento');
+  if (!grid || !grid.clientWidth) return;
+  const COLS = 6, GAP = 14, W = grid.clientWidth;
+  const col = (W - GAP * (COLS - 1)) / COLS;
+  let row = [];
+  const flush = () => {
+    let spare = COLS - row.reduce((a, t) => a + t.span, 0);
+    const order = [...row].sort((a, b) => b.span - a.span);      // the widest tiles grow first
+    for (let k = 0; spare > 0 && row.length; k++, spare--) order[k % order.length].span++;
+    row.forEach(t => { t.el.style.gridColumn = `span ${t.span}`; });
+    row = [];
+  };
+  [...grid.children].forEach(el => {
+    if (W < 620 || el.classList.contains('b-full') || !el.dataset.w) { flush(); el.style.gridColumn = '1 / -1'; return; }
+    const span = Math.min(COLS, Math.max(2, Math.ceil((+el.dataset.w + 28 + GAP) / (col + GAP))));
+    if (row.reduce((a, t) => a + t.span, 0) + span > COLS) flush();
+    row.push({ el, span });
+  });
+  flush();
 }
 
 const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
@@ -1132,6 +1428,24 @@ async function downloadXLSX() {
   if (!r.ok) { toast('Excel export failed'); return; }
   download(await r.blob(), `${state.current.id}_${fileStem(state.lastResult.title)}.xlsx`);
   toast('Excel file downloaded');
+}
+
+/* ---------- standard data sheet: hand it to another analysis, or save it as Excel ---------- */
+function useSheet(id, use) {
+  select(id);
+  const vals = { data: use.data };
+  if (id === 'multichar') Object.assign(vals, { t: String(use.t), r: String(use.r), k: String(use.k), layout: 'auto' });
+  setValues(vals);
+  $$('textarea', $('#formCard')).forEach(updateStatus);
+  saveDraft();
+  $('#formCard').scrollIntoView({ block: 'start' });
+  toast(`Data sheet loaded — check the options, then Analyse`);
+}
+async function downloadSheet(data) {
+  const r = await fetch('/api/template', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data }) });
+  if (!r.ok) { toast('Could not prepare the Excel file'); return; }
+  download(await r.blob(), 'SK_Stat_data_sheet.xlsx');
 }
 
 /* ---------- print / PDF: light theme, report header, graphs re-drawn for paper ---------- */
@@ -1196,7 +1510,7 @@ async function startUpload(file, target, sheet = null) {
   }
   const hasNames = state.current.fields.some(f => f.name === 'names');
   state.upload = { file, target, data: j, skipHeader: j.header_guess, skipCol: j.label_col_guess, namesFrom: 'none', hasNames };
-  if (state.current.raw) {
+  if (state.current.raw || (state.current.long && j.long_guess)) {
     // this module reads headings and label columns itself, so import the sheet unchanged
     Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false });
   } else if (hasNames && !isLabelField(state.current.fields.find(f => f.name === target))) {
@@ -1321,6 +1635,7 @@ function bind() {
   bindNavResizer();
   $('#themeBtn').addEventListener('click', cycleTheme);
   $('#helpBtn').addEventListener('click', () => $('#helpDlg').showModal());
+  $('#helpDlg').addEventListener('click', e => { if (e.target.closest('a[href^="#"]')) $('#helpDlg').close(); });
   // feedback can be opened from the header, the footer links and the help dialog
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-feedback]');
@@ -1347,7 +1662,10 @@ function bind() {
     const g = e.target.closest('.nav-group > button');
     if (g) toggleGroup(g.parentElement.dataset.group);
   });
-  window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (!state.current || id !== state.current.id) route(); });
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    if (!state.current || id !== state.current.id) route();
+  });
   $('#home').addEventListener('input', e => { if (e.target.id === 'homeSearch') homeSearch(e.target.value); });
   $('#home').addEventListener('keydown', e => {
     if (e.target.id === 'homeSearch' && e.key === 'Enter') { const first = $('#homeResults a'); if (first) location.hash = first.getAttribute('href'); }
@@ -1361,22 +1679,64 @@ function bind() {
   card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); saveDraft(); });
   card.addEventListener('change', saveDraft);
   card.addEventListener('click', e => {
+    const li = e.target.closest('.pick-list [role=option]');
+    if (li) { choosePick(li); return; }
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const m = state.current;
     const act = b.dataset.act;
     if (act === 'upload') { const fi = $('#fileInput'); fi.dataset.target = b.dataset.target; fi.value = ''; fi.click(); }
-    else if (act === 'example' || act === 'clear') {
-      const ta = $('#f_' + b.dataset.target);
-      ta.value = act === 'example' ? (m.fields.find(f => f.name === b.dataset.target).default || '') : '';
-      updateStatus(ta); saveDraft(); ta.focus();
-    } else if (act === 'example-all') {
+    else if (act === 'example-all') {
+      // the example is a whole set: data together with its counts, levels, names and options
       store.del(draftKey(m.id)); setValues(defaults(m)); $('#draftSlot').innerHTML = '';
-      $$('textarea', card).forEach(updateStatus); toast('Example data loaded');
+      $$('textarea', card).forEach(updateStatus); $('#err').innerHTML = '';
+      toast('Example loaded into every field');
     } else if (act === 'clear-all') {
-      m.fields.filter(f => f.type === 'textarea').forEach(f => { $('#f_' + f.name).value = ''; });
-      $$('textarea', card).forEach(updateStatus); saveDraft();
+      clearAll(m);
+      toast('All fields cleared');
+    } else if (act === 'pick') {
+      if (b.getAttribute('aria-expanded') === 'true') closePicks(); else openPick(b);
+    } else if (act === 'info') {
+      const panel = $('#f_' + b.dataset.target + '_info');
+      const open = panel.hidden;
+      $$('.field-info', card).forEach(p => { p.hidden = true; });
+      $$('.info-btn', card).forEach(x => x.setAttribute('aria-expanded', 'false'));
+      panel.hidden = !open;
+      b.setAttribute('aria-expanded', String(open));
     }
+  });
+  // an open explanation closes on Escape or a click elsewhere
+  card.addEventListener('change', e => { if (e.target.matches('select.native-select')) syncPick(e.target); });
+  card.addEventListener('keydown', e => {
+    const btn = e.target.closest('.pick');
+    if (btn && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); openPick(btn); return; }
+    const li = e.target.closest('.pick-list [role=option]');
+    if (!li) return;
+    const items = $$('[role=option]', li.parentElement);
+    const k = items.indexOf(li);
+    const go = n => { e.preventDefault(); const t = items[Math.max(0, Math.min(items.length - 1, n))]; t.focus(); t.scrollIntoView({ block: 'nearest' }); };
+    if (e.key === 'ArrowDown') go(k + 1);
+    else if (e.key === 'ArrowUp') go(k - 1);
+    else if (e.key === 'Home') go(0);
+    else if (e.key === 'End') go(items.length - 1);
+    else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); choosePick(li); }
+    else if (e.key === 'Escape' || e.key === 'Tab') {
+      if (e.key === 'Escape') e.preventDefault();
+      const b2 = $('.pick', li.closest('.pick-wrap'));
+      closePicks();
+      if (e.key === 'Escape') b2.focus();
+    }
+  });
+  document.addEventListener('click', e => {
+    if (!e.target.closest('.pick-wrap')) closePicks();
+    if (e.target.closest('.info-btn, .field-info')) return;
+    $$('.field-info').forEach(p => { p.hidden = true; });
+    $$('.info-btn').forEach(x => x.setAttribute('aria-expanded', 'false'));
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape') return;
+    const open = $('.field-info:not([hidden])');
+    if (open) { open.hidden = true; const btn = $(`[aria-controls="${open.id}"]`); if (btn) { btn.setAttribute('aria-expanded', 'false'); btn.focus(); } }
   });
   card.addEventListener('change', e => {
     if (e.target.id !== 'fileInput') return;
@@ -1402,6 +1762,15 @@ function bind() {
     const act = b.dataset.act;
     if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table');
     else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results');
+    else if (act === 'use') useSheet(b.dataset.id, res.use);
+    else if (act === 'sheet-copy') copyText(res.use.data, 'Data sheet');
+    else if (act === 'sheet-xlsx') downloadSheet(res.use.data);
+    else if (act === 'expand') {
+      const sec = $(`#sec${b.dataset.i}`);
+      const open = sec.classList.toggle('expanded');
+      b.textContent = open ? 'Show fewer rows' : `Show all ${res.sections[+b.dataset.i].rows.length} rows`;
+      b.setAttribute('aria-expanded', String(open));
+    }
     else if (act === 'csv') downloadCSV();
     else if (act === 'xlsx') downloadXLSX();
     else if (act === 'print') window.print();
@@ -1456,7 +1825,7 @@ function bind() {
   window.addEventListener('beforeprint', beforePrint);
   window.addEventListener('afterprint', afterPrint);
   let resizeTimer;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawCharts, 150); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutBento(); drawCharts(); }, 150); });
 
   $('#uploadDlg').addEventListener('close', () => { if ($('#uploadDlg').returnValue === 'ok' && state.upload) insertUpload(); });
 
@@ -1487,7 +1856,9 @@ async function init() {
 /** '#rbd' opens that analysis; no hash (or '#home') shows the landing page. */
 function route() {
   const id = location.hash.slice(1);
-  if (id && id !== 'home' && state.modules.some(m => m.id === id)) select(id, { push: false });
+  if (id === 'template') showTemplate();
+  else if (id.startsWith('section/')) showSection(id.slice(8));
+  else if (id && id !== 'home' && state.modules.some(m => m.id === id)) select(id, { push: false });
   else showHome();
 }
 init();

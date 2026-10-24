@@ -1,4 +1,6 @@
-"""Hover details on every graph type, and explanations for significance stars."""
+"""Hover details on every graph type, and p values in place of significance marks."""
+import re
+
 import pytest
 from playwright.sync_api import expect
 
@@ -21,14 +23,16 @@ def hover(page, locator):
     return tip
 
 
-def test_significance_stars_are_explained(app_page):
-    open_and_run(app_page, "corr")
-    cell = app_page.locator("#out td.has-tip", has_text="**").first
-    expect(cell).to_have_attribute("title", "Significant at the 1% level (p < 0.01)")
-    expect(app_page.locator("#out .sig-key").first).to_contain_text("significant at 1% (p < 0.01)")
+def test_p_values_replace_significance_marks(app_page):
     open_and_run(app_page, "rbd")
-    expect(app_page.locator("#out td.has-tip", has_text="NS").first).to_have_attribute("title", "Not significant (p ≥ 0.05)")
-    expect(app_page.locator("#out .sig-key").first).to_contain_text("NS not significant")
+    anova = app_page.locator("#out .sec").first
+    expect(anova.locator("th", has_text="p-value")).to_be_visible()
+    expect(anova.locator("td.pval.sig2")).to_have_text("< 0.001")        # Treatments
+    expect(anova.locator("td.pval.ns")).to_have_text("0.7225")           # Replications, four decimals
+    expect(app_page.locator("#out .sig-key").first).to_contain_text("p < 0.01: significant at 1%")
+    assert app_page.locator("#out td", has_text=re.compile(r"^(\*{1,4}|NS|ns)$")).count() == 0
+    open_and_run(app_page, "corr")
+    expect(app_page.locator("#out h3", has_text="p values of r")).to_be_visible()
 
 
 def test_bar_and_point_tooltips(app_page):

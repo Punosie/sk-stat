@@ -27,7 +27,9 @@ def analyse(page):
 
 # ------------------------------------------------------------------ navigation & modules
 def test_menu_lists_every_module(app_page):
-    expect(app_page.locator(".nav-item")).to_have_count(len(MODULES))
+    # the converter sits with the data template, pinned at the bottom of the menu
+    expect(app_page.locator("#navList .nav-item")).to_have_count(len(MODULES) - 1)
+    expect(app_page.locator(".nav-foot .nav-item")).to_have_text(["Data template", "Convert data to template"])
     expect(app_page).to_have_title(re.compile("SK Stat"))
 
 
@@ -76,14 +78,60 @@ def test_group_names_are_left_aligned(app_page):
 def test_live_status_and_clear_error_message(app_page):
     open_module(app_page, "rbd")
     expect(app_page.locator("#f_data_st")).to_contain_text("5 rows × 3 columns")
-    app_page.locator("#f_data").fill("Trt\tR1\tR2\n25\t26\t27")
+    # a heading row and a label column are fine; text among the numbers is not
+    app_page.locator("#f_data").fill("Trt\tR1\tR2\nA\t25\t26\nB\t27\t29\nC\t20\t22")
+    expect(app_page.locator("#f_data_st")).not_to_have_class(re.compile("bad"))
+    expect(app_page.locator("#f_data_st")).to_contain_text("headings / labels")
+    app_page.locator("#f_data").fill("25\t26\t27\n28\tabc\t29\n20\t21\t22")
     expect(app_page.locator("#f_data_st")).to_have_class(re.compile("bad"))
-    expect(app_page.locator("#f_data_st")).to_contain_text("not a number")
+    expect(app_page.locator("#f_data_st")).to_contain_text("Cell B2")
     app_page.locator("#runBtn").click()
     alert = app_page.locator("#err .alert")
     expect(alert).to_be_visible()
-    expect(alert).to_contain_text("'Trt' is not a number")
+    expect(alert).to_contain_text("Couldn't analyse this data")
+    expect(alert).to_contain_text("Cell B2 contains 'abc', which is not a number")
+    expect(alert.locator("a[href='#template']")).to_be_visible()
     expect(app_page.locator("#out")).to_be_hidden()
+
+
+def test_headings_are_used_as_names(app_page):
+    open_module(app_page, "rbd")
+    app_page.locator("#f_names").fill("")
+    app_page.locator("#f_data").fill("Treatment\tR1\tR2\tR3\nControl\t25\t26\t24\nUrea\t28\t27\t29\nDAP\t22\t23\t21")
+    analyse(app_page)
+    expect(app_page.locator("#out")).to_contain_text("Urea")
+
+
+def test_example_and_clear_reset_every_field(app_page):
+    open_module(app_page, "multichar")
+    app_page.locator('.tool[data-act="clear-all"]').click()
+    for f in ("#f_data", "#f_t", "#f_r", "#f_k"):
+        expect(app_page.locator(f)).to_have_value("")
+    app_page.locator('.tool[data-act="example-all"]').click()
+    expect(app_page.locator("#f_t")).to_have_value("5")
+    expect(app_page.locator("#f_k")).to_have_value("2")
+    expect(app_page.locator("#f_data")).not_to_have_value("")
+
+
+def test_every_field_has_an_explanation(app_page):
+    open_module(app_page, "split")
+    buttons = app_page.locator("#formCard .info-btn")
+    expect(buttons).to_have_count(len(next(m for m in MODULES if m["id"] == "split")["fields"]))
+    app_page.locator('.info-btn[data-target="a"]').click()
+    panel = app_page.locator("#f_a_info")
+    expect(panel).to_be_visible()
+    expect(panel).to_contain_text("main-plot factor")
+    app_page.keyboard.press("Escape")
+    expect(panel).to_be_hidden()
+
+
+def test_template_page_in_the_menu(app_page):
+    open_module(app_page, "rbd")
+    app_page.locator(".nav-foot a[href='#template']").click()
+    expect(app_page.locator(".tpl-page h2")).to_have_text("The standard data sheet")
+    expect(app_page.locator(".nav-foot a[href='#template']")).to_have_class(re.compile("active"))
+    expect(app_page.locator(".tpl-page a[href='/api/template?blank=1']")).to_be_visible()
+    expect(app_page.locator(".tpl-rules li")).to_have_count(10)
 
 
 def test_ctrl_enter_runs(app_page):

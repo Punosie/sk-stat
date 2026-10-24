@@ -1,11 +1,14 @@
 """Module registry: describes every analysis (for the UI) and maps form input to engine calls."""
 from __future__ import annotations
 
+import re
+
 import numpy as np
 
-from opstat_engine import (basic, breeding, designs, genetics, multichar, multivariate, nonparametric, planning, prism,
-                           probit, rsm)
-from opstat_engine.common import parse_blocks, parse_matrix, to_number
+from field_info import info_for, options_for
+from opstat_engine import (basic, breeding, convert, designs, genetics, longform, multichar, multivariate,
+                           nonparametric, planning, prism, probit, rsm)
+from opstat_engine.common import Result, parse_blocks, parse_matrix, strip_headings, to_number
 
 METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
                 "options": [["lsd", "LSD / C.D."], ["dmrt", "DMRT (Duncan)"], ["tukey", "Tukey HSD"], ["none", "None"]],
@@ -70,14 +73,83 @@ def _missing_matrix(text):
             vals.append(float("nan") if c == "" or c.lower() in MISSING_TOKENS else to_number(c, i, j))
         rows.append(vals)
     if not rows:
-        raise ValueError("No numeric data found.")
+        raise ValueError("No numbers found in the data box. Paste the table from Excel, or use Upload file.")
     if len({len(r) for r in rows}) != 1:
-        raise ValueError("All rows must have the same number of cells (mark missing plots with * or NA).")
+        counts = [len(r) for r in rows]
+        usual = max(set(counts), key=counts.count)
+        bad = next(i for i, n in enumerate(counts, 1) if n != usual)
+        raise ValueError(f"Row {bad} has {counts[bad - 1]} cells but most rows have {usual}. Every row needs the same "
+                         "number of cells: mark a missing plot with * or NA instead of leaving it out.")
     return np.asarray(rows, float)
 
 
 def _label_grid(text):
     return [l.split("\t") if "\t" in l else l.split() for l in text.strip().splitlines() if l.strip()]
+
+
+# ---- sheets pasted in long format (one row per plot, factor / replication label columns)
+def _plots(f, what, nfac=None):
+    """The plots of a long-format sheet, or None when the data is a plain grid of numbers."""
+    p = longform.parse(f["data"])
+    if p is not None and nfac is not None and len(p.factor_names) != nfac:
+        raise ValueError(f"{what} needs {nfac} factor column{'s' if nfac > 1 else ''}, but the sheet has "
+                         f"{len(p.factor_names)} ({', '.join(p.factor_names)}). Put the replication column's heading "
+                         "as Rep / Replication if it was taken as a factor.")
+    return p
+
+
+def _read_as(res, p):
+    res.sections.insert(0, {"type": "note", "heading": "Data", "text": f"Read as {p.describe()}."})
+    return res
+
+
+def _long(what, nfac, on_long, on_grid):
+    """run() that takes the long-format route when the sheet has label columns; a sheet with several
+    character columns is analysed character by character."""
+    def run(f):
+        p = _plots(f, what, nfac)
+        if p is None:
+            return on_grid(f)
+        if len(p.value_names) == 1:
+            return _read_as(on_long(f, p), p)
+        parts = [on_long(f, p.single(i)) for i in range(len(p.value_names))]
+        res = Result(f"{parts[0].title} — {len(parts)} characters")
+        for ch, part in zip(p.value_names, parts):
+            for sec in part.sections:
+                sec = dict(sec)
+                if sec["type"] == "table":
+                    sec["heading"] = f"{ch}: {sec['heading']}"
+                elif sec["type"] == "chart":
+                    sec["title"] = f"{ch}: {sec['title']}"
+                elif sec["type"] == "note":
+                    sec["heading"] = f"{ch} — {sec['heading']}" if sec["heading"] else ch
+                elif sec["type"] == "data":
+                    sec["key"] = f"{ch}:{sec['key']}"
+                res.sections.append(sec)
+        return _read_as(res, p)
+    return run
+
+
+def _counts(f):
+    """Treatments, replications and characters for quick paste; blank boxes are filled from a standard sheet."""
+    if all(str(f.get(x, "")).strip() for x in ("t", "r", "k")):
+        return _num(f["t"]), _num(f["r"]), _num(f["k"])
+    p = longform.parse(f["data"])
+    if p is None:
+        raise ValueError("Enter the number of treatments, replications and characters (they can be left blank "
+                         "only for a sheet with one row per plot and a Replication column).")
+    return len(p.combos), len(p.rep_names), len(p.value_names)
+
+
+def _groups(p):
+    """One list of observations per treatment (combination); missing plots dropped."""
+    return [[v for v in row if not np.isnan(v)] for row in p.grid(complete=False)]
+
+
+def _two_way_grid(p):
+    """Rows = levels of the first factor; columns = levels of the second factor x replications."""
+    a, b = (len(l) for l in p.levels)
+    return p.grid(complete=False).reshape(a, b * len(p.rep_names))
 
 
 def _records(text):
@@ -95,7 +167,7 @@ def _records(text):
             raise ValueError(f"Row {i}: '{cells[2]}' is not a number (the third column is the observation).") from None
         out.append((cells[0], cells[1], v))
     if not out:
-        raise ValueError("No numeric data found.")
+        raise ValueError("No numbers found in the data box. Paste the table from Excel, or use Upload file.")
     return out
 
 
@@ -114,7 +186,7 @@ def _survival_records(text):
             raise ValueError(f"Row {i}: event must be 1 (event) or 0 (censored), not {cells[1]}.")
         out.append((tm, int(ev), cells[2] if len(cells) > 2 and cells[2] else "All subjects"))
     if not out:
-        raise ValueError("No numeric data found.")
+        raise ValueError("No numbers found in the data box. Paste the table from Excel, or use Upload file.")
     return out
 
 
@@ -130,7 +202,7 @@ def _two_nums(s):
 
 def _min_cols(cols, k, what):
     if len(cols) < k:
-        raise ValueError(f"{what} needs at least {k} columns of data.")
+        raise ValueError(f"{what} needs at least {k} columns of data (one column per group).")
     return cols
 
 
@@ -533,13 +605,15 @@ MODULES = [
          fields=[dict(name="data", label="Treatments in columns", type="textarea",
                       default="20\t25\t30\n22\t27\t31\n19\t26\t29\n21\t\t32"),
                  dict(name="names", label="Treatment names", type="text", default=""), METHOD_FIELD],
-         run=lambda f: designs.crd(_ragged_cols(f["data"]), _names(f.get("names")), f.get("method", "lsd"))),
+         run=_long("CRD", None, lambda f, p: designs.crd(_groups(p), p.combos, f.get("method", "lsd")),
+                   lambda f: designs.crd(_ragged_cols(f["data"]), _names(f.get("names")), f.get("method", "lsd")))),
     dict(id="rbd", group="Experimental Designs", name="RBD (One Factor)",
          desc="Randomized Block Design. Rows = treatments, columns = replications.",
          help='Paste one row per treatment and one column per replication. Leave out headings.',
          fields=[dict(name="data", label="Treatments x Replications", type="textarea", default=SAMPLE_RBD),
                  dict(name="names", label="Treatment names", type="text", default=""), METHOD_FIELD],
-         run=lambda f: designs.rbd(parse_matrix(f["data"]), _names(f.get("names")), f.get("method", "lsd"))),
+         run=_long("RBD", None, lambda f, p: designs.rbd(p.grid("RBD"), p.combos, f.get("method", "lsd")),
+                   lambda f: designs.rbd(parse_matrix(f["data"]), _names(f.get("names")), f.get("method", "lsd")))),
     dict(id="lsd", group="Experimental Designs", name="Latin Square Design",
          desc="Enter the value grid and, separately, the treatment-label grid in the same field layout.",
          help='Paste the observed values as an m x m grid in field layout, and in the second box the treatment letter of every plot in the same layout.',
@@ -558,8 +632,14 @@ MODULES = [
                  dict(name="names", label="Factor names", type="text", default="Nitrogen, Variety"),
                  dict(name="design", label="Basic design", type="select", options=[["rbd", "RBD"], ["crd", "CRD"]], default="rbd"),
                  METHOD_FIELD],
-         run=lambda f: designs.factorial(parse_matrix(f["data"]), [int(x) for x in _names(f["levels"])],
-                                         _names(f.get("names")), f.get("design", "rbd"), f.get("method", "lsd"))),
+         run=_long("Factorial analysis", None,
+                   lambda f, p: designs.factorial(p.grid("Factorial"), [len(l) for l in p.levels], p.factor_names,
+                                                  f.get("design", "rbd"), f.get("method", "lsd"), p.levels)
+                   if len(p.levels) > 1 else  # one label column naming the combinations: levels as typed
+                   designs.factorial(p.grid("Factorial"), [int(x) for x in _names(f["levels"])], _names(f.get("names")),
+                                     f.get("design", "rbd"), f.get("method", "lsd")),
+                   lambda f: designs.factorial(parse_matrix(f["data"]), [int(x) for x in _names(f["levels"])],
+                                               _names(f.get("names")), f.get("design", "rbd"), f.get("method", "lsd")))),
     dict(id="split", group="Experimental Designs", name="Split Plot Design",
          desc="Rows = main x sub combinations (A1B1, A1B2, ..., A2B1 ...); columns = replications.",
          help='Paste one row per main-plot x sub-plot combination (A1B1, A1B2, ..., A2B1 ...) and one column per replication, then give the number of levels of each factor.',
@@ -568,8 +648,11 @@ MODULES = [
                  dict(name="b", label="Sub plot levels (b)", type="number", default="3"),
                  dict(name="names", label="Factor names (main, sub)", type="text", default="Irrigation, Nitrogen"),
                  METHOD_FIELD],
-         run=lambda f: designs.split_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]),
-                                          _factor_names(f.get("names"), 2), f.get("method", "lsd"))),
+         run=_long("Split plot", 2,
+                   lambda f, p: designs.split_plot(p.grid("Split plot"), *(len(l) for l in p.levels), tuple(p.factor_names),
+                                                   f.get("method", "lsd")),
+                   lambda f: designs.split_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]),
+                                                _factor_names(f.get("names"), 2), f.get("method", "lsd")))),
     dict(id="strip", group="Experimental Designs", name="Strip Plot Design",
          desc="Rows = horizontal x vertical combinations (A1B1, A1B2, ...); columns = replications.",
          help='Paste one row per horizontal x vertical factor combination (A1B1, A1B2, ..., A2B1 ...) and one column per replication, then give the number of levels of each factor.',
@@ -577,8 +660,11 @@ MODULES = [
                  dict(name="a", label="Horizontal factor levels (a)", type="number", default="2"),
                  dict(name="b", label="Vertical factor levels (b)", type="number", default="3"),
                  dict(name="names", label="Factor names", type="text", default="Tillage, Variety"), METHOD_FIELD],
-         run=lambda f: designs.strip_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]),
-                                          _factor_names(f.get("names"), 2), f.get("method", "lsd"))),
+         run=_long("Strip plot", 2,
+                   lambda f, p: designs.strip_plot(p.grid("Strip plot"), *(len(l) for l in p.levels), tuple(p.factor_names),
+                                                   f.get("method", "lsd")),
+                   lambda f: designs.strip_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]),
+                                                _factor_names(f.get("names"), 2), f.get("method", "lsd")))),
     dict(id="splitsplit", group="Experimental Designs", name="Split-Split Plot Design",
          desc="Rows = A x B x C combinations, A slowest and C fastest (A1B1C1, A1B1C2, ..., A1B2C1, ...); columns = replications.",
          help='Paste one row per A x B x C combination (A changing slowest, C fastest: A1B1C1, A1B1C2, ...) and one column per replication.',
@@ -588,8 +674,11 @@ MODULES = [
                  dict(name="c", label="Sub-sub plot levels (c)", type="number", default="3"),
                  dict(name="names", label="Factor names (main, sub, sub-sub)", type="text", default="Nitrogen, Management, Variety"),
                  METHOD_FIELD],
-         run=lambda f: designs.split_split_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]), _num(f["c"]),
-                                                _factor_names(f.get("names"), 3), f.get("method", "lsd"))),
+         run=_long("Split-split plot", 3,
+                   lambda f, p: designs.split_split_plot(p.grid("Split-split plot"), *(len(l) for l in p.levels),
+                                                         tuple(p.factor_names), f.get("method", "lsd")),
+                   lambda f: designs.split_split_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]), _num(f["c"]),
+                                                      _factor_names(f.get("names"), 3), f.get("method", "lsd")))),
     dict(id="pooled", group="Experimental Designs", name="Pooled RBD (over years/locations)",
          desc="Paste one Treatments x Replications block per environment, separated by a blank line.",
          help='Paste one block per environment (rows = treatments, columns = replications), separating the blocks with a blank line. Keep the treatments in the same order in every block.',
@@ -612,7 +701,8 @@ MODULES = [
          fields=[dict(name="data", label="Treatments x Replications (* = missing)", type="textarea",
                       default=SAMPLE_RBD_MISSING),
                  dict(name="names", label="Treatment names", type="text", default="")],
-         run=lambda f: designs.missing_rbd(_missing_matrix(f["data"]), _names(f.get("names")))),
+         run=_long("RBD with missing plots", None, lambda f, p: designs.missing_rbd(p.grid(complete=False), p.combos),
+                   lambda f: designs.missing_rbd(_missing_matrix(f["data"]), _names(f.get("names"))))),
     dict(id="misslsd", group="Experimental Designs", name="Latin Square with Missing Plots",
          desc="Missing plot estimation for a Latin square, ANOVA with reduced error df and bias-corrected treatment SS.",
          help="Paste the values as an m x m grid in field layout with * (or NA) for each missing plot, and in the "
@@ -728,8 +818,9 @@ MODULES = [
               "have different lengths. Leave out headings.",
          fields=[dict(name="data", label="Groups in columns", type="textarea", default=SAMPLE_PG3),
                  dict(name="names", label="Group names", type="text", default="Control, Treatment 1, Treatment 2")],
-         run=lambda f: nonparametric.kruskal_wallis(_min_cols(_ragged_cols(f["data"]), 2, "Kruskal-Wallis test"),
-                                                    _names(f.get("names")))),
+         run=_long("Kruskal-Wallis test", None, lambda f, p: nonparametric.kruskal_wallis(_groups(p), p.combos),
+                   lambda f: nonparametric.kruskal_wallis(_min_cols(_ragged_cols(f["data"]), 2, "Kruskal-Wallis test"),
+                                                          _names(f.get("names"))))),
     dict(id="friedman", group="Non-parametric Tests", name="Friedman Test",
          desc="Treatments x blocks (non-parametric RBD). Values are ranked within each block.",
          help="Paste one row per treatment and one column per block (replication). Leave out headings.",
@@ -781,8 +872,11 @@ MODULES = [
                                ["fisher", "Fisher's LSD (no correction)"], ["none", "None"]], default="tukey"),
                  dict(name="control", label="Control group (column number, for Dunnett)", type="number", default="1"),
                  ERR_FIELD],
-         run=lambda f: prism.one_way_anova(_ragged_cols(f["data"]), _names(f.get("names")), f.get("posthoc", "tukey"),
-                                           _num(f.get("control") or 1), f.get("err", "sd"))),
+         run=_long("One-way ANOVA", None,
+                   lambda f, p: prism.one_way_anova(_groups(p), p.combos, f.get("posthoc", "tukey"),
+                                                    _num(f.get("control") or 1), f.get("err", "sd")),
+                   lambda f: prism.one_way_anova(_ragged_cols(f["data"]), _names(f.get("names")), f.get("posthoc", "tukey"),
+                                                 _num(f.get("control") or 1), f.get("err", "sd")))),
     dict(id="twoway", group="Advanced Analysis & Graphs", name="Two-way ANOVA (grouped table)",
          desc="Two factors with replicates: interaction, row and column factor effects (Type III SS, unbalanced data "
               "allowed), % of variation, cell means, simple-effect comparisons and a grouped bar graph.",
@@ -801,9 +895,14 @@ MODULES = [
                       options=[["cols_in_rows", "Column levels within each row"], ["rows_in_cols", "Row levels within each column"]],
                       default="rows_in_cols"),
                  ERR_FIELD],
-         run=lambda f: prism.two_way_anova(_missing_matrix(f["data"]), _num(f["reps"]), _names(f.get("rows")),
-                                           _names(f.get("cols")), _factor_names(f.get("factors"), 2),
-                                           f.get("posthoc", "tukey"), f.get("compare", "rows_in_cols"), f.get("err", "sd"))),
+         run=_long("Two-way ANOVA", 2,
+                   lambda f, p: prism.two_way_anova(_two_way_grid(p), len(p.rep_names), *p.levels, tuple(p.factor_names),
+                                                    f.get("posthoc", "tukey"), f.get("compare", "rows_in_cols"),
+                                                    f.get("err", "sd")),
+                   lambda f: prism.two_way_anova(_missing_matrix(f["data"]), _num(f["reps"]), _names(f.get("rows")),
+                                                 _names(f.get("cols")), _factor_names(f.get("factors"), 2),
+                                                 f.get("posthoc", "tukey"), f.get("compare", "rows_in_cols"),
+                                                 f.get("err", "sd")))),
     dict(id="colstats", group="Advanced Analysis & Graphs", name="Column Statistics & Normality Tests",
          desc="N, mean, SD, SEM, 95% CI, median, quartiles, CV, geometric mean, skewness, kurtosis; Shapiro-Wilk, "
               "D'Agostino-Pearson and Anderson-Darling normality tests; bar and box-and-whisker graphs.",
@@ -907,23 +1006,164 @@ MODULES.insert(next(i for i, m in enumerate(MODULES) if m["id"] == "crd"), dict(
          "one row per plot (any order), or one row per treatment with replications side by side. Headings are used "
          "as names.",
     raw=True,
-    fields=[dict(name="data", label="Raw data from Excel (headings allowed)", type="textarea", default=SAMPLE_MULTI),
+    fields=[dict(name="data", label="Data from Excel (headings allowed)", type="textarea", default=SAMPLE_MULTI),
             dict(name="design", label="Design", type="select", options=[["crd", "CRD"], ["rbd", "RBD"]], default="rbd"),
-            dict(name="t", label="Number of treatments", type="number", default="5"),
-            dict(name="r", label="Number of replications", type="number", default="4"),
-            dict(name="k", label="Number of characters", type="number", default="2"),
+            dict(name="t", label="Treatments", type="number", default="5"),
+            dict(name="r", label="Replications", type="number", default="4"),
+            dict(name="k", label="Characters", type="number", default="2"),
             dict(name="layout", label="Data layout", type="select",
                  options=[[k_, v_] for k_, v_ in multichar.LAYOUTS.items()], default="auto"),
-            dict(name="chars", label="Character names (optional — taken from the heading row)", type="text", default=""),
-            dict(name="names", label="Treatment names (optional — taken from the label column)", type="text", default=""),
+            dict(name="chars", label="Character names", type="text", default=""),
+            dict(name="names", label="Treatment names", type="text", default=""),
             METHOD_FIELD,
             dict(name="pairwise", label="Pairwise t-tests", type="select", options=[["1", "Show"], ["0", "Hide"]], default="1")],
-    run=lambda f: multichar.multi_character(f["data"], _num(f["t"]), _num(f["r"]), _num(f["k"]), f.get("design", "crd"),
+    run=lambda f: multichar.multi_character(f["data"], *_counts(f), f.get("design", "crd"),
                                             f.get("layout", "auto"), _names(f.get("chars")), _names(f.get("names")),
                                             f.get("method", "lsd"), f.get("pairwise", "1") == "1")))
 
+# modules that also read a sheet with one row per plot (factor / replication label columns, headings included)
+LONG_IDS = ("crd", "rbd", "factorial", "split", "strip", "splitsplit", "missrbd", "oneway", "kruskal", "twoway")
+for m_ in MODULES:
+    if m_["id"] in LONG_IDS:
+        m_["long"] = True
+        m_["help"] = (m_.get("help") or m_["desc"]) + (
+            " Or paste the sheet as it is in Excel with one row per plot — factor columns, a replication column and "
+            "the value column, headings included (labels written only on the first row of each group are fine); "
+            "levels and names are then taken from the sheet.")
+
+# Nitrogen x Variety in RBD, labels written once per group as in many field books (SAMPLE_FACT values)
+SAMPLE_CONVERT = ("Nitrogen\tVariety\tReplication\tYield\tPlant height\n"
+                  "N0\tV1\t1\t20\t85\n\t\t2\t22\t88\n\t\t3\t21\t86\n"
+                  "\tV2\t1\t24\t90\n\t\t2\t25\t92\n\t\t3\t23\t89\n"
+                  "\tV3\t1\t27\t95\n\t\t2\t26\t94\n\t\t3\t28\t97\n"
+                  "N60\tV1\t1\t22\t91\n\t\t2\t23\t93\n\t\t3\t21\t90\n"
+                  "\tV2\t1\t29\t99\n\t\t2\t30\t101\n\t\t3\t28\t98\n"
+                  "\tV3\t1\t33\t104\n\t\t2\t31\t102\n\t\t3\t32\t105")
+
+MODULES.insert(0, dict(
+    id="convert", group="Data Sheet & Template", name="Convert data to template",
+    action=["Convert", "Converting…", "convert"],         # run-button words: it converts, it does not analyse
+    desc="Turn data in any usual layout into the standard data sheet — one row per plot: factor columns, "
+         "Replication, then one column per character — and see it in the OPSTAT (treatments × replications) and "
+         "Prism grouped-table layouts. Then open it in any analysis with one click, or download it as Excel.",
+    help="Paste or upload your sheet as it is. One row per plot is read directly (labels written only on the first "
+         "row of each group are fine). For an OPSTAT grid (rows = treatments or combinations, first factor changing "
+         "slowest; columns = replications) give the levels of each factor; for a Prism grouped table give the "
+         "replicates per cell; for characters side by side give the replications. Blocks separated by a blank row are "
+         "separate characters. Download the blank template from the Template button.",
+    raw=True,
+    fields=[dict(name="data", label="Your data (any layout, headings allowed)", type="textarea", default=SAMPLE_CONVERT),
+            dict(name="layout", label="Data layout", type="select",
+                 options=[[k_, v_] for k_, v_ in convert.LAYOUTS.items()], default="auto"),
+            dict(name="factors", label="Factor names", type="text", default=""),
+            dict(name="levels", label="Levels per factor", type="text", default=""),
+            dict(name="reps", label="Replications", type="number",
+                 default=""),
+            dict(name="level_names", label="Level names", type="text", default=""),
+            dict(name="chars", label="Character names", type="text", default="")],
+    run=lambda f: convert.convert(f["data"], f.get("layout", "auto"), f.get("factors", ""), f.get("levels", ""),
+                                  f.get("reps", ""), f.get("level_names", ""), f.get("chars", ""))))
+
+# ---- every analysis accepts a heading row and a label column in its data
+# where the names box is filled from: the heading row (one column per group / variable) or the label column
+# (one row per treatment / genotype); "header_x" skips the first heading (regression: Y, then the X columns)
+NAMES_FROM = {"descriptive": "header", "corr": "header", "regression": "header_x", "crd": "header",
+              "mannwhitney": "header", "wilcoxon": "header", "kruskal": "header", "pcorr": "header", "pca": "header",
+              "oneway": "header", "colstats": "header",
+              "rbd": "labels", "pooled": "labels", "missrbd": "labels", "friedman": "labels", "stability": "labels"}
+# these read text in the body themselves (entry names, group names) and skip their own heading row
+OWN_HEADINGS = {"augmented", "survival"}
+
+
+def _is_label_field(fd):
+    return fd["type"] == "textarea" and "label" in fd["label"].lower() and "number" not in fd["label"].lower()
+
+
+def _accept_headings(m, run):
+    defaults_ = {fd["name"]: str(fd.get("default", "")) for fd in m["fields"]}
+
+    def wrapped(f):
+        if m.get("long"):
+            try:
+                sheet = longform.parse(f.get("data", ""))
+            except ValueError:
+                sheet = True        # the module's own reading reports the problem
+            if sheet is not None:
+                return run(f)
+        f = dict(f)
+        found = None
+        for fd in m["fields"]:
+            if fd["type"] != "textarea" or _is_label_field(fd) or not str(f.get(fd["name"], "")).strip():
+                continue
+            text, header, labels_ = strip_headings(f[fd["name"]])
+            f[fd["name"]] = text
+            if fd["name"] == "data":
+                found = (header, labels_)
+        note = None
+        if found and (found[0] or found[1]):
+            header, labels_ = found
+            kind = NAMES_FROM.get(m["id"])
+            names = labels_ if kind == "labels" else (header[1:] if kind == "header_x" and header else header) \
+                if kind else None
+            names = [n for n in names or [] if n]
+            what = " and ".join(w for w, x in (("heading row", header), ("label column", labels_)) if x)
+            note = f"The {what} of the data {'was' if ' and ' not in what else 'were'} read as names, not as numbers."
+            # names typed by the user win; the module's example names give way to the sheet's own
+            if names and "names" in f and (not str(f["names"]).strip() or f["names"] == defaults_.get("names")):
+                f["names"] = ", ".join(names)
+                note += f" Names used: {', '.join(names[:8])}{' …' if len(names) > 8 else ''}."
+        res = run(f)
+        if note:
+            res.sections.insert(0, {"type": "note", "heading": "Data", "text": note})
+        return res
+    return wrapped
+
+
+for m_ in MODULES:
+    if not m_.get("raw") and m_["id"] not in OWN_HEADINGS and any(fd["type"] == "textarea" for fd in m_["fields"]):
+        m_["run"] = _accept_headings(m_, m_["run"])
+
 BY_ID = {m["id"]: m for m in MODULES}
+
+# messages Python itself writes (an empty number box, data that cannot be reshaped …) are put in plain words
+_PY_NUMBER = re.compile(r"(?:invalid literal for int\(\) with base 10|could not convert string to float): '(.*)'")
+_PY_SHAPE = ("cannot reshape", "could not broadcast", "shapes", "index", "too many values", "not enough values",
+             "out of bounds", "division by zero", "singular matrix")
+
+
+def explain_error(m, fields: dict, e: Exception) -> str:
+    """The message shown to the user for a failed analysis."""
+    msg = str(e).strip()
+    hit = _PY_NUMBER.search(msg)
+    if hit:
+        bad = hit.group(1).strip()
+        small = [fd for fd in m["fields"] if fd["type"] in ("number", "text")]
+        for fd in small:
+            v = str(fields.get(fd["name"], "")).strip()
+            if (not bad and not v and fd["type"] == "number") or (bad and bad in v):
+                return (f"'{fd['label']}' is empty — enter a number there." if not bad else
+                        f"'{fd['label']}' should hold numbers, but it contains '{bad}'.")
+        return (f"A box that needs a number contains '{bad}'." if bad else "A box that needs a number is empty.") + \
+            " Fill in every number box above the Analyse button."
+    if "singular matrix" in msg.lower():
+        return ("Some values carry the same information as others (for example a column repeated, or one level "
+                "with identical values everywhere), so the calculation cannot be completed. Check the data for "
+                "duplicated columns or rows.")
+    # Python's own messages are short phrases; the analyses' messages are full sentences
+    internal = isinstance(e, (IndexError, KeyError, ZeroDivisionError)) or \
+        (len(msg) < 90 and any(s in msg.lower() for s in _PY_SHAPE))
+    if internal:
+        return ("The data does not have the layout this analysis expects, so it could not be read. "
+                + (f"How to arrange it: {m['help']}" if m.get("help") else m.get("desc", "")))
+    return msg
 
 
 def catalog():
-    return [{k: v for k, v in m.items() if k != "run"} for m in MODULES]
+    out = []
+    for m in MODULES:
+        entry = {k: v for k, v in m.items() if k != "run"}
+        entry["fields"] = [dict(fd, info=fd.get("info") or info_for(m, fd, NAMES_FROM.get(m["id"])),
+                                **({"option_info": options_for(fd)} if fd["type"] == "select" else {}))
+                           for fd in m["fields"]]
+        out.append(entry)
+    return out

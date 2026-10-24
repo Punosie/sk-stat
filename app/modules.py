@@ -1,0 +1,929 @@
+"""Module registry: describes every analysis (for the UI) and maps form input to engine calls."""
+from __future__ import annotations
+
+import numpy as np
+
+from opstat_engine import (basic, breeding, designs, genetics, multichar, multivariate, nonparametric, planning, prism,
+                           probit, rsm)
+from opstat_engine.common import parse_blocks, parse_matrix, to_number
+
+METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
+                "options": [["lsd", "LSD / C.D."], ["dmrt", "DMRT (Duncan)"], ["tukey", "Tukey HSD"], ["none", "None"]],
+                "default": "lsd"}
+
+
+def _names(s):
+    if not s:
+        return None
+    parts = [p.strip() for p in s.replace("\t", ",").split(",") if p.strip()]
+    return parts or None
+
+
+def _factor_names(s, n):
+    """Exactly n factor names; missing ones default to A, B, C ..."""
+    given = _names(s) or []
+    return tuple(given[i] if i < len(given) else chr(65 + i) for i in range(n))
+
+
+def _cols(text):
+    """Matrix pasted with variables in columns -> list of columns."""
+    M = parse_matrix(text)
+    return [list(c) for c in np.asarray(M).T]
+
+
+def _ragged_cols(text):
+    """Columns that may have different lengths (blank cells at the bottom)."""
+    lines = [l for l in text.strip().splitlines() if l.strip()]
+    sep = "\t" if any("\t" in l for l in lines) else ("," if any("," in l for l in lines) else None)
+    rows = [(l.split(sep) if sep else l.split()) for l in lines]
+    ncol = max(len(r) for r in rows)
+    cols = [[] for _ in range(ncol)]
+    for i, r in enumerate(rows, 1):
+        for j, c in enumerate(r):
+            if c.strip():
+                cols[j].append(to_number(c.strip(), i, j + 1))
+    return [c for c in cols if c]
+
+
+def _num(v, cast=int):
+    return cast(str(v).strip())
+
+
+MISSING_TOKENS = {"*", "na", "nan", "-", ".", "?"}
+
+
+def _split(line):
+    if "\t" in line:
+        return line.split("\t")
+    if "," in line:
+        return line.split(",")
+    return line.split()
+
+
+def _missing_matrix(text):
+    """Grid with missing cells marked *, NA, -, . or left blank (blank cells need tab/comma separators)."""
+    rows = []
+    for i, line in enumerate([l for l in text.strip().splitlines() if l.strip()], 1):
+        vals = []
+        for j, c in enumerate(_split(line.rstrip("\r\n")), 1):
+            c = c.strip()
+            vals.append(float("nan") if c == "" or c.lower() in MISSING_TOKENS else to_number(c, i, j))
+        rows.append(vals)
+    if not rows:
+        raise ValueError("No numeric data found.")
+    if len({len(r) for r in rows}) != 1:
+        raise ValueError("All rows must have the same number of cells (mark missing plots with * or NA).")
+    return np.asarray(rows, float)
+
+
+def _label_grid(text):
+    return [l.split("\t") if "\t" in l else l.split() for l in text.strip().splitlines() if l.strip()]
+
+
+def _records(text):
+    """Augmented design: one plot per row as block, entry, value. A heading row is skipped."""
+    out = []
+    for i, line in enumerate([l for l in text.strip().splitlines() if l.strip()], 1):
+        cells = [c.strip() for c in _split(line.strip())]
+        if len(cells) != 3 or not cells[0] or not cells[1]:
+            raise ValueError(f"Row {i}: each row needs exactly three values: block, entry name, observation.")
+        try:
+            v = float(cells[2])
+        except ValueError:
+            if i == 1 and not out:
+                continue        # heading row such as "Block, Entry, Yield"
+            raise ValueError(f"Row {i}: '{cells[2]}' is not a number (the third column is the observation).") from None
+        out.append((cells[0], cells[1], v))
+    if not out:
+        raise ValueError("No numeric data found.")
+    return out
+
+
+def _survival_records(text):
+    """Rows: time, event (1 = event, 0 = censored), optional group. A heading row is skipped."""
+    out = []
+    for i, line in enumerate([l for l in text.strip().splitlines() if l.strip()], 1):
+        cells = [c.strip() for c in _split(line.strip())]
+        try:
+            tm, ev = float(cells[0]), float(cells[1])
+        except (ValueError, IndexError):
+            if i == 1 and not out:
+                continue            # heading such as "Time, Status, Group"
+            raise ValueError(f"Row {i}: each row needs time, event (1 or 0) and optionally a group name.") from None
+        if ev not in (0, 1):
+            raise ValueError(f"Row {i}: event must be 1 (event) or 0 (censored), not {cells[1]}.")
+        out.append((tm, int(ev), cells[2] if len(cells) > 2 and cells[2] else "All subjects"))
+    if not out:
+        raise ValueError("No numeric data found.")
+    return out
+
+
+def _two_nums(s):
+    """'a, b' -> (a, b), or None when blank."""
+    parts = [p for p in str(s or "").replace("\t", ",").replace(";", ",").replace(" ", ",").split(",") if p]
+    if not parts:
+        return None
+    if len(parts) != 2:
+        raise ValueError("Enter two numbers separated by a comma (cost of factor 1, cost of factor 2).")
+    return float(parts[0]), float(parts[1])
+
+
+def _min_cols(cols, k, what):
+    if len(cols) < k:
+        raise ValueError(f"{what} needs at least {k} columns of data.")
+    return cols
+
+
+def _opt_num(v, cast=float):
+    s = str(v or "").strip()
+    return cast(s) if s else None
+
+
+def _control(s):
+    """'exposed, responding' for the untreated control, or blank."""
+    parts = [p for p in str(s or "").replace("\t", ",").replace(";", ",").replace(" ", ",").split(",") if p]
+    if not parts:
+        return None
+    if len(parts) != 2:
+        raise ValueError("Control: enter two numbers — number exposed, number responding (e.g. 50, 2).")
+    return float(parts[0]), float(parts[1])
+
+
+SAMPLE_RBD = """25.1\t26.0\t24.8
+28.4\t27.9\t29.1
+22.0\t23.5\t21.8
+30.2\t31.0\t29.6
+26.5\t25.7\t27.2"""
+
+SAMPLE_FACT = """20\t22\t21
+24\t25\t23
+27\t26\t28
+22\t23\t21
+29\t30\t28
+33\t31\t32"""
+
+SAMPLE_SPLIT = """42\t44\t41
+48\t47\t50
+51\t53\t52
+40\t42\t39
+50\t49\t52
+56\t55\t58"""
+
+SAMPLE_TRAITS = """52.1\t50.8\t53.0
+48.2\t47.5\t49.1
+55.6\t56.4\t54.9
+45.0\t46.2\t44.1
+58.3\t57.0\t59.2
+50.0\t51.2\t49.4
+
+12.1\t11.8\t12.6
+10.2\t10.9\t10.0
+13.5\t13.0\t13.9
+9.8\t10.1\t9.4
+14.2\t13.8\t14.6
+11.6\t11.9\t11.0
+
+30.2\t29.5\t31.0
+26.8\t27.4\t26.0
+34.1\t33.2\t34.8
+24.9\t25.6\t24.0
+36.0\t35.1\t36.9
+29.0\t29.8\t28.4"""
+
+SAMPLE_ENV = """52.1\t50.8\t53.0
+48.2\t47.5\t49.1
+55.6\t56.4\t54.9
+45.0\t46.2\t44.1
+58.3\t57.0\t59.2
+
+49.5\t51.0\t50.2
+46.0\t45.1\t47.3
+54.2\t53.0\t55.1
+44.8\t43.5\t45.9
+55.0\t56.2\t54.4
+
+53.4\t54.0\t52.2
+50.1\t49.0\t51.3
+57.9\t56.5\t58.0
+47.2\t48.0\t46.1
+60.1\t59.4\t61.0"""
+
+# Gomez & Gomez (1984) rice split-split plot, first two N levels: N (main) x management (sub) x variety (sub-sub)
+SAMPLE_SPLIT_SPLIT = """3.32\t3.864\t4.507
+6.101\t5.122\t4.815
+5.355\t5.536\t5.244
+3.766\t4.311\t4.875
+5.096\t4.873\t4.166
+7.442\t6.462\t5.584
+4.66\t5.915\t5.4
+6.573\t5.495\t4.225
+7.018\t8.02\t7.642
+3.188\t4.752\t4.756
+5.595\t6.78\t5.39
+6.706\t6.546\t7.092
+3.625\t4.809\t5.295
+6.357\t5.925\t5.163
+8.592\t7.646\t7.212
+5.232\t5.17\t6.046
+7.016\t7.442\t4.478
+8.48\t9.942\t8.714"""
+
+# 6-parent half diallel (parents + F1s, 4 reps) from agridat grover.diallel
+SAMPLE_DIALLEL = """1\t1\t104.86\t84.32\t76.92\t76.48
+1\t2\t88.66\t105.04\t80.8\t73.54
+1\t3\t109.76\t78.22\t74.52\t99.52
+1\t4\t128.1\t123.84\t92.56\t115.28
+1\t5\t128.36\t119.84\t103.24\t129.72
+1\t6\t74.4\t70.86\t60.94\t68
+2\t2\t88.02\t106.52\t89.52\t108.68
+2\t3\t110.16\t116.26\t99.76\t120.12
+2\t4\t101.26\t80.22\t82.84\t88.36
+2\t5\t91.52\t113.96\t87.26\t106.98
+2\t6\t59.06\t65.52\t81.62\t86.76
+3\t3\t77.94\t71.34\t77.52\t69.48
+3\t4\t114.44\t119.96\t84.76\t86.42
+3\t5\t96.88\t100.86\t86.88\t92.52
+3\t6\t109.86\t98.16\t93.26\t102.26
+4\t4\t80.82\t106.54\t83.28\t95.92
+4\t5\t86.2\t76.36\t79.06\t99.52
+4\t6\t103.14\t109.66\t90.98\t119.4
+5\t5\t59.96\t52.48\t52.98\t50.98
+5\t6\t98.46\t73.1\t89.18\t75.86
+6\t6\t96.44\t98.82\t99.14\t107.16"""
+
+
+# McLeod barley (agridat mcleod.barley, first 20 plots): plants, tillers, heads, grains, weight, yield
+SAMPLE_BARLEY = """86\t4.92\t4.51\t17\t42.6\t1.95
+136\t3.81\t3.13\t15.7\t42.6\t2.22
+155\t4.09\t2.77\t15\t43.2\t2.41
+195\t3.61\t2.29\t14.8\t39.7\t2.49
+255\t3.01\t1.73\t14.4\t40.2\t2.68
+104\t5.06\t4.8\t19.7\t47\t3.75
+147\t3.97\t3.69\t18.9\t47.1\t4.06
+201\t3.28\t2.84\t18.1\t46.4\t4.28
+247\t2.88\t2.47\t17\t45.9\t4.34
+287\t2.6\t2.26\t16.8\t44.8\t4.38
+84\t4.66\t4.55\t20.1\t39.6\t2.58
+123\t4.21\t3.48\t19.3\t39.8\t2.77
+152\t4.23\t2.84\t19.3\t39.4\t2.86
+186\t4.05\t2.34\t17.8\t37.9\t3.01
+229\t3.47\t1.93\t17.7\t38.7\t2.92
+126\t5.42\t3.96\t23.8\t48.7\t4.71
+185\t4.22\t2.98\t22.2\t46.6\t5.17
+220\t3.87\t2.78\t20.9\t45.8\t5.21
+225\t3.48\t2.46\t19.8\t44.9\t5.05
+307\t3.22\t2.19\t19.5\t44\t5.28"""
+
+# PlantGrowth (R datasets): dried plant weight, control vs treatment 2 / all three groups
+SAMPLE_PG2 = """4.17\t6.31
+5.58\t5.12
+5.18\t5.54
+6.11\t5.5
+4.5\t5.37
+4.61\t5.29
+5.17\t4.92
+4.53\t6.15
+5.33\t5.8
+5.14\t5.26"""
+
+SAMPLE_PG3 = """4.17\t4.81\t6.31
+5.58\t4.17\t5.12
+5.18\t4.41\t5.54
+6.11\t3.59\t5.5
+4.5\t5.87\t5.37
+4.61\t3.83\t5.29
+5.17\t6.03\t4.92
+4.53\t4.89\t6.15
+5.33\t4.32\t5.8
+5.14\t4.69\t5.26"""
+
+# sleep (R datasets, Student 1908): extra hours of sleep with drug 1 and drug 2 on the same 10 patients
+SAMPLE_SLEEP = """0.7\t1.9
+-1.6\t0.8
+-0.2\t1.1
+-1.2\t0.1
+-0.1\t-0.1
+3.4\t4.4
+3.7\t5.5
+0.8\t1.6
+0\t4.6
+2\t3.4"""
+
+# Yates' oats (nlme Oats): grain yield summed over the 3 varieties, nitrogen level x block
+SAMPLE_OATS_N = """333\t227\t217\t208\t205\t239
+384\t323\t295\t281\t242\t255
+436\t344\t333\t317\t303\t323
+471\t393\t306\t372\t341\t338"""
+
+# Deguelin applied to chrysanthemum aphis (Martin 1940; Finney's Probit Analysis; drc deguelin)
+SAMPLE_PROBIT = """5.13\t49\t16
+10\t48\t18
+20.42\t48\t34
+30.2\t49\t47
+40.74\t50\t47
+50.12\t48\t48"""
+
+# Sorghum yield of 18 genotypes in 6 environments (agridat omer.sorghum), genotype x environment means
+SAMPLE_STAB_MEANS = """130.58\t242.80\t581.86\t294.11\t196.97\t836.71
+182.52\t330.92\t515.34\t639.76\t157.93\t1220.62
+159.31\t211.98\t804.93\t272.42\t221.40\t902.28
+185.56\t128.70\t749.25\t393.53\t121.39\t814.45
+157.23\t105.19\t642.91\t456.91\t207.39\t1180.01
+164.60\t167.57\t314.65\t146.63\t191.21\t1170.31
+36.59\t188.61\t937.06\t524.21\t159.10\t1156.64
+122.67\t482.54\t741.38\t419.06\t130.89\t1238.67
+235.54\t439.70\t813.16\t352.96\t115.24\t1312.49
+286.62\t196.47\t738.52\t658.98\t398.38\t1267.38
+177.07\t353.76\t728.14\t640.29\t210.67\t1022.50
+157.31\t505.94\t538.98\t295.42\t169.30\t1338.74
+96.36\t643.51\t825.03\t590.88\t340.99\t1220.62
+100.63\t323.91\t582.91\t401.31\t203.68\t1649.54
+22.32\t440.95\t646.58\t481.32\t210.70\t1749.92
+188.11\t268.64\t604.66\t320.67\t122.13\t918.75
+19.81\t293.55\t285.20\t996.35\t210.67\t1323.43
+174.48\t260.23\t1030.13\t670.73\t78.00\t992.58"""
+
+# Illustrative generation means for plant height (cm): mean, variance among plants, number of plants
+SAMPLE_GMA = """85.2\t12.4\t30
+62.4\t10.8\t30
+80.1\t11.6\t30
+74.3\t38.5\t200
+82.6\t24.1\t60
+70.8\t22.7\t60"""
+
+# Meadowfoam thousand-seed weight, augmented design: 6 blocks, checks G89-G91 (agridat kling.augmented)
+SAMPLE_AUGMENTED = """B1\tG08\t9.25
+B1\tG45\t9.43
+B1\tG90\t10.3
+B1\tG09\t9.02
+B1\tG27\t10.97
+B1\tG28\t10.52
+B1\tG89\t9.86
+B1\tG42\t10.56
+B1\tG18\t10.39
+B1\tG14\t10.97
+B1\tG41\t10.32
+B1\tG91\t10.44
+B2\tG31\t11.58
+B2\tG03\t9.95
+B2\tG90\t9.24
+B2\tG36\t10.27
+B2\tG44\t9.34
+B2\tG30\t11.01
+B2\tG05\t10.05
+B2\tG13\t9.84
+B2\tG07\t8.81
+B2\tG91\t9.4
+B2\tG11\t10.98
+B2\tG89\t9.18
+B3\tG24\t10.35
+B3\tG34\t11.01
+B3\tG50\t9.39
+B3\tG49\t9.3
+B3\tG04\t10.31
+B3\tG89\t10.32
+B3\tG20\t10.86
+B3\tG02\t9.86
+B3\tG35\t8.29
+B3\tG19\t10.54
+B3\tG90\t10.27
+B3\tG91\t10.5
+B4\tG47\t11.15
+B4\tG32\t9.63
+B4\tG16\t10.35
+B4\tG22\t10.4
+B4\tG89\t10.06
+B4\tG48\t9.91
+B4\tG40\t10.88
+B4\tG90\t10.02
+B4\tG15\t9.84
+B4\tG23\t11.34
+B4\tG01\t10.72
+B4\tG91\t10.61
+B5\tG06\t9.6
+B5\tG12\t10.53
+B5\tG89\t9.48
+B5\tG43\t10.27
+B5\tG39\t10.85
+B5\tG29\t10.64
+B5\tG38\t10.76
+B5\tG37\t10.73
+B5\tG91\t9.92
+B5\tG10\t10.05
+B5\tG21\t10.29
+B5\tG90\t10.4
+B6\tG91\t10.15
+B6\tG89\t10.44
+B6\tG25\t10.85
+B6\tG46\t9.52
+B6\tG90\t10.14
+B6\tG26\t10.73
+B6\tG33\t9.24
+B6\tG17\t8.79"""
+
+SAMPLE_RBD_MISSING = """25.1\t26.0\t24.8
+28.4\t*\t29.1
+22.0\t23.5\t21.8
+30.2\t31.0\t29.6
+26.5\t25.7\t27.2"""
+
+
+def _diallel_entries(text):
+    """Rows: female, male, replication values ... -> [(f, m, [values])]."""
+    rows = parse_matrix(text)
+    if len(rows[0]) < 4:
+        raise ValueError("Each row needs: female number, male number and at least two replication values.")
+    out = []
+    for i, r in enumerate(rows, 1):
+        if r[0] != int(r[0]) or r[1] != int(r[1]):
+            raise ValueError(f"Row {i}: the first two columns must be parent numbers (1, 2, 3 ...).")
+        out.append((int(r[0]), int(r[1]), r[2:]))
+    return out
+
+
+# real data samples: R PlantGrowth, ToothGrowth (supp x dose, 10 guinea pigs per cell), drc ryegrass, survival aml,
+# and a subset of the Rothamsted oats trial in replication-wise order with label columns
+SAMPLE_PLANTGROWTH = "4.17\t4.81\t6.31\n5.58\t4.17\t5.12\n5.18\t4.41\t5.54\n6.11\t3.59\t5.5\n4.5\t5.87\t5.37\n4.61\t3.83\t5.29\n5.17\t6.03\t4.92\n4.53\t4.89\t6.15\n5.33\t4.32\t5.8\n5.14\t4.69\t5.26"
+SAMPLE_TOOTH = ("15.2\t21.5\t17.6\t9.7\t14.5\t10\t8.2\t9.4\t16.5\t9.7\t19.7\t23.3\t23.6\t26.4\t20\t25.2\t25.8\t21.2\t14.5\t27.3\t"
+                "25.5\t26.4\t22.4\t24.5\t24.8\t30.9\t26.4\t27.3\t29.4\t23\n"
+                "4.2\t11.5\t7.3\t5.8\t6.4\t10\t11.2\t11.2\t5.2\t7\t16.5\t16.5\t15.2\t17.3\t22.5\t17.3\t13.6\t14.5\t18.8\t15.5\t"
+                "23.6\t18.5\t33.9\t25.5\t26.4\t32.5\t26.7\t21.5\t23.3\t29.5")
+SAMPLE_RYEGRASS = "0.94\t8.355556\t6.914286\t7.75\t\t\t\n1.88\t6.871429\t6.45\t5.922222\t\t\t\n3.75\t1.925\t2.885714\t4.233333\t\t\t\n7.5\t1.1875\t0.8571429\t1.057143\t\t\t\n15\t0.6875\t0.525\t0.825\t\t\t\n30\t0.25\t0.22\t0.44\t\t\t\n0\t7.58\t8\t8.328571\t7.25\t7.375\t7.9625"
+SAMPLE_AML = ("9\t1\tMaintained\n13\t1\tMaintained\n13\t0\tMaintained\n18\t1\tMaintained\n23\t1\tMaintained\n28\t0\tMaintained\n"
+              "31\t1\tMaintained\n34\t1\tMaintained\n45\t0\tMaintained\n48\t1\tMaintained\n161\t0\tMaintained\n"
+              "5\t1\tNonmaintained\n5\t1\tNonmaintained\n8\t1\tNonmaintained\n8\t1\tNonmaintained\n12\t1\tNonmaintained\n"
+              "16\t0\tNonmaintained\n23\t1\tNonmaintained\n27\t1\tNonmaintained\n30\t1\tNonmaintained\n33\t1\tNonmaintained\n"
+              "43\t1\tNonmaintained\n45\t1\tNonmaintained")
+SAMPLE_MULTI = ("Treatment\tBlock\tGrain\tStraw\n1me\tj\t76.5\t147\n1ml\tj\t87.125\t154.5\n1se\tj\t76.875\t165.5\n"
+                "1sl\tj\t79.625\t142.5\n2me\tj\t78.25\t200\n1me\tk\t86.5\t150\n1ml\tk\t87.375\t119\n1se\tk\t88.25\t127.5\n"
+                "1sl\tk\t88.125\t140\n2me\tk\t83.875\t181\n1me\tl\t79.375\t128\n1ml\tl\t87.625\t141.5\n1se\tl\t69\t108\n"
+                "1sl\tl\t67.875\t100\n2me\tl\t81.875\t138\n1me\tm\t93.5\t142\n1ml\tm\t93.25\t162\n1se\tm\t90.75\t147.5\n"
+                "1sl\tm\t80.75\t154.5\n2me\tm\t83.875\t192.5")
+# Heady et al. (1955) Iowa corn: N and P (lb/acre), 2 replicates; subset of agridat heady.fertilizer
+SAMPLE_HEADY = "0\t0\t24.5\n0\t0\t6.2\n0\t80\t22.1\n0\t80\t30.6\n0\t160\t12\n0\t160\t34\n0\t240\t38\n0\t240\t35\n0\t320\t5.3\n0\t320\t17.9\n80\t0\t28.7\n80\t0\t6.4\n80\t80\t99.5\n80\t80\t115.4\n80\t160\t102.2\n80\t160\t108.6\n80\t240\t97.2\n80\t240\t107.8\n80\t320\t116.9\n80\t320\t83.6\n160\t0\t17.3\n160\t0\t4.2\n160\t80\t115.9\n160\t80\t72.6\n160\t160\t129.7\n160\t160\t116.3\n160\t240\t127.6\n160\t240\t125.8\n160\t320\t122.9\n160\t320\t122.7\n240\t0\t16.2\n240\t0\t6.8\n240\t80\t112.4\n240\t80\t125.6\n240\t160\t130.5\n240\t160\t124.3\n240\t240\t121.1\n240\t240\t114.2\n240\t320\t127.3\n240\t320\t139.5\n320\t0\t25.1\n320\t0\t19\n320\t80\t129\n320\t80\t82\n320\t160\t135.6\n320\t160\t122.7\n320\t240\t130.9\n320\t240\t144.9\n320\t320\t127.9\n320\t320\t118.8"
+
+ERR_FIELD = {"name": "err", "label": "Error bars on the graph", "type": "select",
+             "options": [["sd", "Mean ± SD"], ["sem", "Mean ± SEM"], ["ci", "Mean with 95% CI"]], "default": "sd"}
+
+MODULES = [
+    # ------------------------------------------------ basic
+    dict(id="descriptive", group="Basic Statistics", name="Descriptive Statistics",
+         desc="Mean, median, variance, SD, SE, C.V., skewness, kurtosis for each column.",
+         help='Paste one column per variable and one row per observation (columns may have different lengths). Leave out headings; type the variable names below.',
+         fields=[dict(name="data", label="Data (variables in columns)", type="textarea",
+                      default="12\t45\n15\t48\n11\t40\n14\t47\n13\t44"),
+                 dict(name="names", label="Variable names (comma separated)", type="text", default="Height, Weight")],
+         run=lambda f: basic.descriptive(_ragged_cols(f["data"]), _names(f.get("names")))),
+    dict(id="t1", group="Basic Statistics", name="One-sample t-test",
+         desc="Test whether a sample mean equals a hypothesised value.",
+         help='Paste the observations in a single column, one value per line, and enter the hypothesised mean.',
+         fields=[dict(name="data", label="Observations (one column)", type="textarea", default="5.1\n4.9\n5.6\n5.8\n6.0\n5.4"),
+                 dict(name="mu", label="Hypothesised mean", type="number", default="5")],
+         run=lambda f: basic.t_one_sample(_ragged_cols(f["data"])[0], _num(f["mu"], float))),
+    dict(id="t2", group="Basic Statistics", name="Two-sample t-test",
+         desc="Independent samples: F-test for variances, pooled and Welch t-tests.",
+         help='Paste the two groups side by side in two columns; a shorter column may simply end early. Leave out headings.',
+         fields=[dict(name="data", label="Two columns (Group 1, Group 2) — unequal lengths allowed", type="textarea",
+                      default="20\t25\n22\t27\n19\t26\n24\t28\n21\t24\n\t29")],
+         run=lambda f: basic.t_two_sample(*_ragged_cols(f["data"])[:2])),
+    dict(id="tpaired", group="Basic Statistics", name="Paired t-test",
+         desc="Before/after or matched pairs.",
+         help='Paste two columns with one row per pair (e.g. Before in column 1, After in column 2). Leave out headings.',
+         fields=[dict(name="data", label="Two columns (Before, After)", type="textarea",
+                      default="10\t12\n11\t13\n9\t11\n12\t12\n10\t13")],
+         run=lambda f: basic.t_paired(*_cols(f["data"])[:2])),
+    dict(id="chisq", group="Basic Statistics", name="Chi-square (contingency table)",
+         desc="Test of independence for an r x c table (Yates correction for 2x2).",
+         help='Paste the table of observed counts (rows = classes of one character, columns = classes of the other). Leave out row and column labels.',
+         fields=[dict(name="data", label="Observed frequencies", type="textarea", default="30\t20\n15\t35"),
+                 dict(name="yates", label="Yates correction for 2x2", type="select", options=[["1", "Yes"], ["0", "No"]], default="1")],
+         run=lambda f: basic.chi_contingency(parse_matrix(f["data"]), f.get("yates", "1") == "1")),
+    dict(id="chigof", group="Basic Statistics", name="Chi-square (goodness of fit)",
+         desc="Observed vs expected ratio, e.g. Mendelian 9:3:3:1.",
+         help='Paste the observed count of each class in one row (or one column) and type the expected ratio, e.g. 9:3:3:1, in the same order.',
+         fields=[dict(name="data", label="Observed frequencies (one row or column)", type="textarea", default="315\t108\t101\t32"),
+                 dict(name="ratio", label="Expected ratio", type="text", default="9:3:3:1")],
+         run=lambda f: basic.chi_goodness(list(np.asarray(parse_matrix(f["data"]), float).ravel()),
+                                          [float(x) for x in f["ratio"].replace(",", ":").split(":")])),
+    dict(id="corr", group="Basic Statistics", name="Correlation Matrix",
+         desc="Pearson correlation with significance (* 5%, ** 1%).",
+         help='Paste one column per variable and one row per observation (all columns the same length). Leave out headings; type the variable names below.',
+         fields=[dict(name="data", label="Data (variables in columns)", type="textarea",
+                      default="10\t20\t3.1\n12\t24\t3.5\n9\t18\t2.9\n15\t29\t4.2\n11\t23\t3.0\n14\t27\t4.0"),
+                 dict(name="names", label="Variable names", type="text", default="X1, X2, Yield")],
+         run=lambda f: basic.correlation(_cols(f["data"]), _names(f.get("names")))),
+    dict(id="regression", group="Basic Statistics", name="Linear / Multiple Regression",
+         desc="First column = Y (dependent), remaining columns = X variables.",
+         help='Paste the dependent variable Y in the first column and the X variables in the next columns, one row per observation. Leave out headings.',
+         fields=[dict(name="data", label="Data: Y, X1, X2 ...", type="textarea",
+                      default="3.1\t10\t20\n3.5\t12\t24\n2.9\t9\t18\n4.2\t15\t29\n3.0\t11\t23\n4.0\t14\t27\n3.6\t13\t22"),
+                 dict(name="names", label="X names", type="text", default="X1, X2")],
+         run=lambda f: (lambda c: basic.regression(c[0], c[1:], _names(f.get("names"))))(_cols(f["data"]))),
+    dict(id="transform", group="Basic Statistics", name="Data Transformation",
+         desc="Square-root, logarithmic or angular (arcsine) transformation.",
+         help='Paste the data in any layout of rows and columns; each value is transformed and returned in the same layout.',
+         fields=[dict(name="data", label="Data", type="textarea", default="12\t45\n0\t30\n5\t60"),
+                 dict(name="kind", label="Transformation", type="select",
+                      options=[["sqrt", "Square root √(x+0.5)"], ["log", "log10(x+1)"], ["arcsine", "Arcsine (percent data)"]], default="sqrt")],
+         run=lambda f: basic.transform(_cols(f["data"]), f["kind"])),
+    # ------------------------------------------------ designs
+    dict(id="crd", group="Experimental Designs", name="CRD (One Factor)",
+         desc="Completely Randomized Design. Each column = one treatment; columns may have different lengths.",
+         help='Paste one column per treatment, with its replications going down the column; columns may have different lengths. Leave out headings.',
+         fields=[dict(name="data", label="Treatments in columns", type="textarea",
+                      default="20\t25\t30\n22\t27\t31\n19\t26\t29\n21\t\t32"),
+                 dict(name="names", label="Treatment names", type="text", default=""), METHOD_FIELD],
+         run=lambda f: designs.crd(_ragged_cols(f["data"]), _names(f.get("names")), f.get("method", "lsd"))),
+    dict(id="rbd", group="Experimental Designs", name="RBD (One Factor)",
+         desc="Randomized Block Design. Rows = treatments, columns = replications.",
+         help='Paste one row per treatment and one column per replication. Leave out headings.',
+         fields=[dict(name="data", label="Treatments x Replications", type="textarea", default=SAMPLE_RBD),
+                 dict(name="names", label="Treatment names", type="text", default=""), METHOD_FIELD],
+         run=lambda f: designs.rbd(parse_matrix(f["data"]), _names(f.get("names")), f.get("method", "lsd"))),
+    dict(id="lsd", group="Experimental Designs", name="Latin Square Design",
+         desc="Enter the value grid and, separately, the treatment-label grid in the same field layout.",
+         help='Paste the observed values as an m x m grid in field layout, and in the second box the treatment letter of every plot in the same layout.',
+         fields=[dict(name="data", label="Values (m x m)", type="textarea",
+                      default="10\t12\t14\t11\n13\t15\t10\t12\n15\t11\t12\t14\n12\t13\t15\t10"),
+                 dict(name="trt", label="Treatment labels (m x m)", type="textarea",
+                      default="A\tB\tC\tD\nB\tC\tD\tA\nC\tD\tA\tB\nD\tA\tB\tC"), METHOD_FIELD],
+         run=lambda f: designs.latin_square(parse_matrix(f["data"]),
+                                            [l.split("\t") if "\t" in l else l.split() for l in f["trt"].strip().splitlines() if l.strip()],
+                                            f.get("method", "lsd"))),
+    dict(id="factorial", group="Experimental Designs", name="Factorial (2 or 3 factors)",
+         desc="Rows = treatment combinations with the first factor varying slowest (A1B1, A1B2, ..., A2B1 ...); columns = replications.",
+         help='Paste one row per treatment combination (first factor changing slowest: A1B1, A1B2, ..., A2B1 ...) and one column per replication, then give the number of levels of each factor.',
+         fields=[dict(name="data", label="Combinations x Replications", type="textarea", default=SAMPLE_FACT),
+                 dict(name="levels", label="Levels of each factor (comma separated)", type="text", default="2, 3"),
+                 dict(name="names", label="Factor names", type="text", default="Nitrogen, Variety"),
+                 dict(name="design", label="Basic design", type="select", options=[["rbd", "RBD"], ["crd", "CRD"]], default="rbd"),
+                 METHOD_FIELD],
+         run=lambda f: designs.factorial(parse_matrix(f["data"]), [int(x) for x in _names(f["levels"])],
+                                         _names(f.get("names")), f.get("design", "rbd"), f.get("method", "lsd"))),
+    dict(id="split", group="Experimental Designs", name="Split Plot Design",
+         desc="Rows = main x sub combinations (A1B1, A1B2, ..., A2B1 ...); columns = replications.",
+         help='Paste one row per main-plot x sub-plot combination (A1B1, A1B2, ..., A2B1 ...) and one column per replication, then give the number of levels of each factor.',
+         fields=[dict(name="data", label="Combinations x Replications", type="textarea", default=SAMPLE_SPLIT),
+                 dict(name="a", label="Main plot levels (a)", type="number", default="2"),
+                 dict(name="b", label="Sub plot levels (b)", type="number", default="3"),
+                 dict(name="names", label="Factor names (main, sub)", type="text", default="Irrigation, Nitrogen"),
+                 METHOD_FIELD],
+         run=lambda f: designs.split_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]),
+                                          _factor_names(f.get("names"), 2), f.get("method", "lsd"))),
+    dict(id="strip", group="Experimental Designs", name="Strip Plot Design",
+         desc="Rows = horizontal x vertical combinations (A1B1, A1B2, ...); columns = replications.",
+         help='Paste one row per horizontal x vertical factor combination (A1B1, A1B2, ..., A2B1 ...) and one column per replication, then give the number of levels of each factor.',
+         fields=[dict(name="data", label="Combinations x Replications", type="textarea", default=SAMPLE_SPLIT),
+                 dict(name="a", label="Horizontal factor levels (a)", type="number", default="2"),
+                 dict(name="b", label="Vertical factor levels (b)", type="number", default="3"),
+                 dict(name="names", label="Factor names", type="text", default="Tillage, Variety"), METHOD_FIELD],
+         run=lambda f: designs.strip_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]),
+                                          _factor_names(f.get("names"), 2), f.get("method", "lsd"))),
+    dict(id="splitsplit", group="Experimental Designs", name="Split-Split Plot Design",
+         desc="Rows = A x B x C combinations, A slowest and C fastest (A1B1C1, A1B1C2, ..., A1B2C1, ...); columns = replications.",
+         help='Paste one row per A x B x C combination (A changing slowest, C fastest: A1B1C1, A1B1C2, ...) and one column per replication.',
+         fields=[dict(name="data", label="Combinations x Replications", type="textarea", default=SAMPLE_SPLIT_SPLIT),
+                 dict(name="a", label="Main plot levels (a)", type="number", default="2"),
+                 dict(name="b", label="Sub plot levels (b)", type="number", default="3"),
+                 dict(name="c", label="Sub-sub plot levels (c)", type="number", default="3"),
+                 dict(name="names", label="Factor names (main, sub, sub-sub)", type="text", default="Nitrogen, Management, Variety"),
+                 METHOD_FIELD],
+         run=lambda f: designs.split_split_plot(parse_matrix(f["data"]), _num(f["a"]), _num(f["b"]), _num(f["c"]),
+                                                _factor_names(f.get("names"), 3), f.get("method", "lsd"))),
+    dict(id="pooled", group="Experimental Designs", name="Pooled RBD (over years/locations)",
+         desc="Paste one Treatments x Replications block per environment, separated by a blank line.",
+         help='Paste one block per environment (rows = treatments, columns = replications), separating the blocks with a blank line. Keep the treatments in the same order in every block.',
+         fields=[dict(name="data", label="Environment blocks", type="textarea", default=SAMPLE_ENV),
+                 dict(name="names", label="Treatment names", type="text", default=""), METHOD_FIELD],
+         run=lambda f: designs.pooled_rbd(parse_blocks(f["data"]), _names(f.get("names")), f.get("method", "lsd"))),
+    # ------------------------------------------------ designs (additional)
+    dict(id="augmented", group="Experimental Designs", name="Augmented Block Design (Federer)",
+         desc="Checks repeated in every block, new (test) entries once each: ANOVA, adjusted means, SE and C.D.",
+         help="Paste one row per plot: block, entry name, observation (e.g. B1, G08, 9.25). Checks are recognised "
+              "automatically as the entries that occur in every block.",
+         fields=[dict(name="data", label="Block, Entry, Value (one plot per row)", type="textarea",
+                      default=SAMPLE_AUGMENTED)],
+         run=lambda f: designs.augmented_rbd(_records(f["data"]))),
+    dict(id="missrbd", group="Experimental Designs", name="RBD with Missing Plots",
+         desc="Yates' missing plot technique: estimates of missing values (iterative for several), ANOVA with "
+              "reduced error df and bias-corrected treatment SS.",
+         help="Paste one row per treatment and one column per replication, and type * (or NA) in each missing "
+              "plot. Leave out headings.",
+         fields=[dict(name="data", label="Treatments x Replications (* = missing)", type="textarea",
+                      default=SAMPLE_RBD_MISSING),
+                 dict(name="names", label="Treatment names", type="text", default="")],
+         run=lambda f: designs.missing_rbd(_missing_matrix(f["data"]), _names(f.get("names")))),
+    dict(id="misslsd", group="Experimental Designs", name="Latin Square with Missing Plots",
+         desc="Missing plot estimation for a Latin square, ANOVA with reduced error df and bias-corrected treatment SS.",
+         help="Paste the values as an m x m grid in field layout with * (or NA) for each missing plot, and in the "
+              "second box the treatment letter of every plot in the same layout.",
+         fields=[dict(name="data", label="Values (m x m, * = missing)", type="textarea",
+                      default="10\t12\t14\t11\n13\t15\t10\t*\n15\t11\t12\t14\n12\t13\t15\t10"),
+                 dict(name="trt", label="Treatment labels (m x m)", type="textarea",
+                      default="A\tB\tC\tD\nB\tC\tD\tA\nC\tD\tA\tB\nD\tA\tB\tC")],
+         run=lambda f: designs.missing_latin(_missing_matrix(f["data"]), _label_grid(f["trt"]))),
+    # ------------------------------------------------ genetics
+    dict(id="genparam", group="Plant Breeding & Genetics", name="Genetic Parameters (GCV, PCV, h², GA)",
+         desc="One Genotypes x Replications block per character, separated by blank lines.",
+         help='Paste one block per character (rows = genotypes, columns = replications), separating characters with a blank line. Keep the genotypes in the same order in every block.',
+         fields=[dict(name="data", label="Character blocks", type="textarea", default=SAMPLE_TRAITS),
+                 dict(name="names", label="Character names", type="text", default="Plant height, Tillers, Yield"),
+                 dict(name="intensity", label="Selection intensity", type="select",
+                      options=[["5", "5% (k = 2.06)"], ["10", "10% (k = 1.76)"], ["1", "1% (k = 2.64)"]], default="5")],
+         run=lambda f: genetics.genetic_parameters(parse_blocks(f["data"]), _names(f.get("names")), _num(f.get("intensity", 5)))),
+    dict(id="gcorr", group="Plant Breeding & Genetics", name="Genotypic & Phenotypic Correlation",
+         desc="One Genotypes x Replications block per character (put yield last), separated by blank lines.",
+         help='Paste one block per character (rows = genotypes, columns = replications), separated by blank lines, with yield as the last block. Keep the genotypes in the same order.',
+         fields=[dict(name="data", label="Character blocks", type="textarea", default=SAMPLE_TRAITS),
+                 dict(name="names", label="Character names", type="text", default="Plant height, Tillers, Yield")],
+         run=lambda f: genetics.genetic_correlations(parse_blocks(f["data"]), _names(f.get("names")))),
+    dict(id="path", group="Plant Breeding & Genetics", name="Path Coefficient Analysis",
+         desc="From replicated data (genotypic & phenotypic paths) — last character is the dependent variable (yield).",
+         help='Paste one block per character (rows = genotypes, columns = replications), separated by blank lines; the last block is the dependent character (yield).',
+         fields=[dict(name="data", label="Character blocks", type="textarea", default=SAMPLE_TRAITS),
+                 dict(name="names", label="Character names (dependent last)", type="text", default="Plant height, Tillers, Yield"),
+                 dict(name="level", label="Level", type="select", options=[["g", "Genotypic"], ["p", "Phenotypic"]], default="g")],
+         run=lambda f: (lambda c: genetics.path_analysis(c.raw("Rg" if f.get("level", "g") == "g" else "Rp"),
+                                                         _names(f.get("names")),
+                                                         "(genotypic)" if f.get("level", "g") == "g" else "(phenotypic)"))(
+             genetics.genetic_correlations(parse_blocks(f["data"]), _names(f.get("names"))))),
+    dict(id="lxt", group="Plant Breeding & Genetics", name="Line x Tester Analysis",
+         desc="Crosses: rows L1xT1, L1xT2, ..., L2xT1 ...; columns = replications. Parents optional (lines first, then testers).",
+         help='Paste the crosses one per row (L1xT1, L1xT2, ..., L2xT1 ...) with replications in columns. Optionally paste the parents (lines first, then testers) in the second box.',
+         fields=[dict(name="data", label="Crosses x Replications", type="textarea",
+                      default="40\t42\t41\n45\t44\t46\n38\t39\t37\n47\t48\t46\n43\t42\t44\n50\t52\t51\n39\t40\t41\n44\t46\t45"),
+                 dict(name="parents", label="Parents x Replications (optional)", type="textarea",
+                      default="35\t36\t34\n38\t37\t39\n33\t34\t35\n36\t35\t37\n40\t41\t39\n37\t38\t36"),
+                 dict(name="l", label="Number of lines", type="number", default="4"),
+                 dict(name="t", label="Number of testers", type="number", default="2")],
+         run=lambda f: genetics.line_tester(parse_matrix(f["data"]), _num(f["l"]), _num(f["t"]),
+                                            parse_matrix(f["parents"]) if f.get("parents", "").strip() else None)),
+    dict(id="diallel", group="Plant Breeding & Genetics", name="Diallel Analysis (Griffing)",
+         desc="One row per entry: female number, male number, then replication values. Method 1: all p² entries; "
+              "2: parents + F1s (i ≤ j); 3: F1s + reciprocals; 4: F1s only.",
+         help='Paste one row per entry: female parent number, male parent number, then the replication values. Number the parents 1, 2, 3 ...',
+         fields=[dict(name="data", label="Entries (female, male, R1, R2, ...)", type="textarea", default=SAMPLE_DIALLEL),
+                 dict(name="p", label="Number of parents (p)", type="number", default="6"),
+                 dict(name="method", label="Griffing method", type="select",
+                      options=[["2", "Method 2: parents + F1s"], ["1", "Method 1: parents + F1s + reciprocals"],
+                               ["3", "Method 3: F1s + reciprocals"], ["4", "Method 4: F1s only"]], default="2"),
+                 dict(name="names", label="Parent names (optional, comma separated)", type="text", default="")],
+         run=lambda f: genetics.diallel(_diallel_entries(f["data"]), _num(f["p"]), _num(f.get("method", 2)),
+                                        _names(f.get("names")))),
+    # ------------------------------------------------ plant breeding (additional)
+    dict(id="stability", group="Plant Breeding & Genetics", name="Stability Analysis (Eberhart & Russell)",
+         desc="Eberhart & Russell (1966) regression stability model: ANOVA, mean, bi and S²di for each genotype.",
+         help="Either paste one Genotypes x Replications block per environment separated by blank lines, or paste "
+              "a single Genotypes x Environments table of means (then give the replications and pooled error MS "
+              "to test S²di). Keep genotypes in the same order everywhere.",
+         fields=[dict(name="data", label="Environment blocks, or one Genotype x Environment table of means",
+                      type="textarea", default=SAMPLE_STAB_MEANS),
+                 dict(name="names", label="Genotype names", type="text", default=""),
+                 dict(name="reps", label="Replications per environment (means table only)", type="number",
+                      default="4"),
+                 dict(name="mse", label="Pooled error MS, plot basis (means table only)", type="number",
+                      default="24659.48")],
+         run=lambda f: breeding.eberhart_russell(parse_blocks(f["data"]), _names(f.get("names")),
+                                                 _opt_num(f.get("reps"), int), _opt_num(f.get("mse")))),
+    dict(id="d2", group="Plant Breeding & Genetics", name="Mahalanobis D² & Tocher Clustering",
+         desc="Genetic divergence (Rao 1952): D² between genotypes from replicated data, Tocher's clusters, "
+              "intra/inter-cluster distances, cluster means and contribution of each character.",
+         help="Paste one block per character (rows = genotypes, columns = replications), separating characters "
+              "with a blank line. Keep the genotypes in the same order in every block.",
+         fields=[dict(name="data", label="Character blocks", type="textarea", default=SAMPLE_TRAITS),
+                 dict(name="names", label="Character names", type="text", default="Plant height, Tillers, Yield"),
+                 dict(name="genotypes", label="Genotype names (optional)", type="text", default="")],
+         run=lambda f: multivariate.mahalanobis_d2(parse_blocks(f["data"]), _names(f.get("names")),
+                                                   _names(f.get("genotypes")))),
+    dict(id="gma", group="Plant Breeding & Genetics", name="Generation Mean Analysis",
+         desc="Scaling tests A, B, C, D; Cavalli's joint scaling test; Hayman's six-parameter model and type of epistasis.",
+         help="Paste six rows in this order: P1, P2, F1, F2, BC1 (F1 x P1), BC2 (F1 x P2). Each row: mean, "
+              "variance (or SE, as chosen below) and number of plants.",
+         fields=[dict(name="data", label="Rows P1, P2, F1, F2, BC1, BC2: mean, variance, n", type="textarea",
+                      default=SAMPLE_GMA),
+                 dict(name="spread", label="Second column is", type="select",
+                      options=[["var", "Variance among plants (n used)"], ["vmean", "Variance of the mean"],
+                               ["se", "Standard error of the mean"]], default="var")],
+         run=lambda f: breeding.generation_mean(parse_matrix(f["data"]), f.get("spread", "var"))),
+    # ------------------------------------------------ non-parametric
+    dict(id="mannwhitney", group="Non-parametric Tests", name="Mann-Whitney U Test",
+         desc="Two independent samples (non-parametric alternative to the two-sample t-test).",
+         help="Paste the two groups side by side in two columns; a shorter column may simply end early. "
+              "Leave out headings.",
+         fields=[dict(name="data", label="Two columns (Group 1, Group 2) — unequal lengths allowed", type="textarea",
+                      default=SAMPLE_PG2),
+                 dict(name="names", label="Group names", type="text", default="Control, Treatment 2")],
+         run=lambda f: nonparametric.mann_whitney(*_min_cols(_ragged_cols(f["data"]), 2, "Mann-Whitney test")[:2],
+                                                  _names(f.get("names")))),
+    dict(id="wilcoxon", group="Non-parametric Tests", name="Wilcoxon Signed-Rank Test",
+         desc="Paired samples (non-parametric alternative to the paired t-test).",
+         help="Paste two columns with one row per pair (e.g. Before in column 1, After in column 2). Leave out headings.",
+         fields=[dict(name="data", label="Two columns (paired values)", type="textarea", default=SAMPLE_SLEEP),
+                 dict(name="names", label="Column names", type="text", default="Drug 1, Drug 2")],
+         run=lambda f: nonparametric.wilcoxon_signed_rank(*_min_cols(_cols(f["data"]), 2, "Wilcoxon test")[:2],
+                                                          _names(f.get("names")))),
+    dict(id="kruskal", group="Non-parametric Tests", name="Kruskal-Wallis H Test",
+         desc="k independent samples (non-parametric one-way ANOVA / CRD); groups may have different sizes.",
+         help="Paste one column per group (treatment), with the observations going down the column; columns can "
+              "have different lengths. Leave out headings.",
+         fields=[dict(name="data", label="Groups in columns", type="textarea", default=SAMPLE_PG3),
+                 dict(name="names", label="Group names", type="text", default="Control, Treatment 1, Treatment 2")],
+         run=lambda f: nonparametric.kruskal_wallis(_min_cols(_ragged_cols(f["data"]), 2, "Kruskal-Wallis test"),
+                                                    _names(f.get("names")))),
+    dict(id="friedman", group="Non-parametric Tests", name="Friedman Test",
+         desc="Treatments x blocks (non-parametric RBD). Values are ranked within each block.",
+         help="Paste one row per treatment and one column per block (replication). Leave out headings.",
+         fields=[dict(name="data", label="Treatments x Blocks", type="textarea", default=SAMPLE_OATS_N),
+                 dict(name="names", label="Treatment names", type="text", default="N 0, N 0.2, N 0.4, N 0.6")],
+         run=lambda f: nonparametric.friedman(parse_matrix(f["data"]), _names(f.get("names")))),
+    # ------------------------------------------------ multivariate & other
+    dict(id="pcorr", group="Multivariate & Other", name="Partial Correlation Matrix",
+         desc="Correlation of each pair of variables with all other variables held constant, with t-tests.",
+         help="Paste one column per variable and one row per observation (all columns the same length). "
+              "Leave out headings; type the variable names below.",
+         fields=[dict(name="data", label="Data (variables in columns)", type="textarea", default=SAMPLE_BARLEY),
+                 dict(name="names", label="Variable names", type="text",
+                      default="Plants, Tillers, Heads, Grains, Grain weight, Yield")],
+         run=lambda f: multivariate.partial_correlation(_cols(f["data"]), _names(f.get("names")))),
+    dict(id="pca", group="Multivariate & Other", name="Principal Component Analysis",
+         desc="PCA on the correlation matrix: eigenvalues, % variance, eigenvectors, loadings and (optionally) scores.",
+         help="Paste one column per variable (character) and one row per observation (genotype or plot). "
+              "Leave out headings; type the variable names below.",
+         fields=[dict(name="data", label="Data (variables in columns)", type="textarea", default=SAMPLE_BARLEY),
+                 dict(name="names", label="Variable names", type="text",
+                      default="Plants, Tillers, Heads, Grains, Grain weight, Yield"),
+                 dict(name="scores", label="Show component scores", type="select",
+                      options=[["0", "No"], ["1", "Yes"]], default="0")],
+         run=lambda f: multivariate.pca(_cols(f["data"]), _names(f.get("names")), f.get("scores", "0") == "1")),
+    dict(id="probit", group="Multivariate & Other", name="Probit Analysis (LD50 / LC50)",
+         desc="Finney's maximum-likelihood probit analysis: regression, LD50 and LD90 with 95% fiducial limits, "
+              "heterogeneity χ²; optional Abbott's correction for control mortality.",
+         help="Paste one row per dose: dose (concentration), number of insects exposed, number dead (responding). "
+              "Do not include the untreated control here — type its numbers in the Control box.",
+         fields=[dict(name="data", label="Dose, Exposed, Responding", type="textarea", default=SAMPLE_PROBIT),
+                 dict(name="control", label="Control: exposed, responding (optional, for Abbott's correction)",
+                      type="text", default=""),
+                 dict(name="scale", label="Dose scale", type="select",
+                      options=[["log", "log10(dose)"], ["linear", "Dose as entered"]], default="log")],
+         run=lambda f: probit.probit(parse_matrix(f["data"]), _control(f.get("control")),
+                                     f.get("scale", "log") != "linear")),
+    # ------------------------------------------------ advanced analyses with publication graphs
+    dict(id="oneway", group="Advanced Analysis & Graphs", name="One-way ANOVA + Multiple Comparisons",
+         desc="Ordinary one-way ANOVA with Brown-Forsythe, Bartlett and Welch tests, adjusted P values and 95% CIs "
+              "for Tukey, Bonferroni, Šidák, Holm-Šidák, Dunnett or Fisher's LSD, and a bar graph with the data points.",
+         help="Paste one column per group (treatment). Columns may have different lengths — leave the extra cells "
+              "blank. Leave out headings; type the group names below.",
+         fields=[dict(name="data", label="Groups in columns", type="textarea", default=SAMPLE_PLANTGROWTH),
+                 dict(name="names", label="Group names", type="text", default="Control, Treatment 1, Treatment 2"),
+                 dict(name="posthoc", label="Multiple comparisons", type="select",
+                      options=[["tukey", "Tukey (compare all pairs)"], ["dunnett", "Dunnett (compare with control)"],
+                               ["sidak", "Šidák"], ["bonferroni", "Bonferroni"], ["holm", "Holm-Šidák"],
+                               ["fisher", "Fisher's LSD (no correction)"], ["none", "None"]], default="tukey"),
+                 dict(name="control", label="Control group (column number, for Dunnett)", type="number", default="1"),
+                 ERR_FIELD],
+         run=lambda f: prism.one_way_anova(_ragged_cols(f["data"]), _names(f.get("names")), f.get("posthoc", "tukey"),
+                                           _num(f.get("control") or 1), f.get("err", "sd"))),
+    dict(id="twoway", group="Advanced Analysis & Graphs", name="Two-way ANOVA (grouped table)",
+         desc="Two factors with replicates: interaction, row and column factor effects (Type III SS, unbalanced data "
+              "allowed), % of variation, cell means, simple-effect comparisons and a grouped bar graph.",
+         help="One row per level of the row factor. For each level of the column factor paste its replicate values "
+              "side by side (e.g. 3 replicates × 2 levels = 6 columns). Missing replicates can be left blank.",
+         fields=[dict(name="data", label="Rows = row-factor levels; columns = column-factor levels × replicates",
+                      type="textarea", default=SAMPLE_TOOTH),
+                 dict(name="reps", label="Replicates per cell (sub-columns)", type="number", default="10"),
+                 dict(name="factors", label="Factor names (rows, columns)", type="text", default="Supplement, Dose"),
+                 dict(name="rows", label="Row level names", type="text", default="OJ, VC"),
+                 dict(name="cols", label="Column level names", type="text", default="0.5 mg, 1 mg, 2 mg"),
+                 dict(name="posthoc", label="Multiple comparisons", type="select",
+                      options=[["sidak", "Šidák"], ["tukey", "Tukey"], ["bonferroni", "Bonferroni"],
+                               ["fisher", "Fisher's LSD"], ["none", "None"]], default="tukey"),
+                 dict(name="compare", label="Compare", type="select",
+                      options=[["cols_in_rows", "Column levels within each row"], ["rows_in_cols", "Row levels within each column"]],
+                      default="rows_in_cols"),
+                 ERR_FIELD],
+         run=lambda f: prism.two_way_anova(_missing_matrix(f["data"]), _num(f["reps"]), _names(f.get("rows")),
+                                           _names(f.get("cols")), _factor_names(f.get("factors"), 2),
+                                           f.get("posthoc", "tukey"), f.get("compare", "rows_in_cols"), f.get("err", "sd"))),
+    dict(id="colstats", group="Advanced Analysis & Graphs", name="Column Statistics & Normality Tests",
+         desc="N, mean, SD, SEM, 95% CI, median, quartiles, CV, geometric mean, skewness, kurtosis; Shapiro-Wilk, "
+              "D'Agostino-Pearson and Anderson-Darling normality tests; bar and box-and-whisker graphs.",
+         help="Paste one column per data set (blank cells allowed at the bottom). Leave out headings.",
+         fields=[dict(name="data", label="Data sets in columns", type="textarea", default=SAMPLE_PLANTGROWTH),
+                 dict(name="names", label="Column names", type="text", default="Control, Treatment 1, Treatment 2"),
+                 ERR_FIELD],
+         run=lambda f: prism.column_stats(_ragged_cols(f["data"]), _names(f.get("names")), f.get("err", "sd"))),
+    dict(id="grubbs", group="Advanced Analysis & Graphs", name="Outlier Test (Grubbs)",
+         desc="Iterative two-sided Grubbs' test: G statistic, critical value and approximate P for each step.",
+         help="Paste the values of one sample in a single column (or row).",
+         fields=[dict(name="data", label="Values", type="textarea", default="4.17\n5.58\n5.18\n6.11\n4.5\n4.61\n5.17\n4.53\n5.33\n9.85"),
+                 dict(name="alpha", label="Significance level", type="select",
+                      options=[["0.05", "0.05"], ["0.01", "0.01"]], default="0.05")],
+         run=lambda f: prism.grubbs(list(np.asarray(parse_matrix(f["data"]), float).ravel()), float(f.get("alpha", 0.05)))),
+    dict(id="fisher", group="Advanced Analysis & Graphs", name="Fisher's Exact Test (2 x 2)",
+         desc="Exact two-sided P value, conditional odds ratio with exact 95% CI (as R's fisher.test), relative risk.",
+         help="Paste the 2 × 2 table of counts: rows = groups, columns = outcomes (e.g. affected / not affected).",
+         fields=[dict(name="data", label="2 × 2 counts", type="textarea", default="3\t1\n1\t3")],
+         run=lambda f: prism.fisher_exact(parse_matrix(f["data"]))),
+    dict(id="doseresp", group="Advanced Analysis & Graphs", name="Dose-Response Curve (4PL, EC50)",
+         desc="Nonlinear regression: log(agonist) vs response, variable slope (four parameters). Best-fit values, "
+              "EC50 with 95% CI, R², Sy.x and a fitted curve graph.",
+         help="One row per concentration: the concentration first, then the replicate responses side by side "
+              "(blank cells allowed). Use positive concentrations, or tick that X is already log10.",
+         fields=[dict(name="data", label="Concentration, replicate responses ...", type="textarea", default=SAMPLE_RYEGRASS),
+                 dict(name="xlog", label="X values", type="select",
+                      options=[["0", "Concentrations (log10 will be taken)"], ["1", "Already log10"]], default="0")],
+         run=lambda f: (lambda M: prism.dose_response(list(M[:, 0]), [list(r) for r in M[:, 1:]], f.get("xlog") == "1"))(
+             _missing_matrix(f["data"]))),
+    dict(id="survival", group="Advanced Analysis & Graphs", name="Survival Curves (Kaplan-Meier, Log-rank)",
+         desc="Kaplan-Meier estimates with Greenwood SE, median survival, log-rank (Mantel-Cox) test, hazard ratio "
+              "and survival-curve graph.",
+         help="One row per subject: time, event (1 = event/death, 0 = censored), group name. A heading row is fine.",
+         fields=[dict(name="data", label="Time, Event (1/0), Group", type="textarea", default=SAMPLE_AML)],
+         run=lambda f: prism.survival(_survival_records(f["data"]))),
+    # ------------------------------------------------ planning, simulation and 3D response surfaces
+    dict(id="rsm", group="Planning, Simulation & 3D", name="Response Surface (3D) & Optimum Dose",
+         desc="Second-order response surface for two factors (e.g. N and P rates): coefficients, ANOVA with lack of "
+              "fit, stationary point (maximum / minimum / saddle), best dose within the tested range, economic "
+              "optimum, and an interactive 3D surface with contour view.",
+         help="One row per plot: level of factor 1, level of factor 2, observed response. Replicated plots are "
+              "welcome (they allow the lack-of-fit test). Enter prices only if you want the economic optimum.",
+         fields=[dict(name="data", label="Factor 1 level, Factor 2 level, Response", type="textarea", default=SAMPLE_HEADY),
+                 dict(name="names", label="Factor names", type="text", default="Nitrogen, Phosphorus"),
+                 dict(name="response", label="Response name", type="text", default="Corn yield"),
+                 dict(name="price", label="Price per unit of response (optional)", type="text", default=""),
+                 dict(name="costs", label="Cost per unit of factor 1, factor 2 (optional)", type="text", default="")],
+         run=lambda f: rsm.response_surface(parse_matrix(f["data"]), _factor_names(f.get("names"), 2),
+                                            (f.get("response") or "Response").strip(), _opt_num(f.get("price")),
+                                            _two_nums(f.get("costs")))),
+    dict(id="layout", group="Planning, Simulation & 3D", name="Field Layout & Randomization",
+         desc="Randomize a trial before sowing: CRD, RBD, Latin square, split plot or factorial RBD. Gives the field "
+              "sketch, a coloured field map and a field book to download (Excel / CSV) — reproducible with the seed.",
+         help="Type the treatment names separated by commas, the number of replications, and (for split plot or "
+              "factorial) the factor B names. Leave the seed empty for a fresh randomization.",
+         fields=[dict(name="design", label="Design", type="select",
+                      options=[["rbd", "RBD"], ["crd", "CRD"], ["lsd", "Latin square"], ["split", "Split plot"],
+                               ["factorial", "Factorial (RBD)"]], default="rbd"),
+                 dict(name="names", label="Treatments (factor A / main plots)", type="text",
+                      default="Control, Urea, DAP, NPK, FYM"),
+                 dict(name="sub", label="Factor B / sub-plot treatments (split plot and factorial)", type="text",
+                      default="V1, V2, V3"),
+                 dict(name="reps", label="Replications (blocks)", type="number", default="4"),
+                 dict(name="seed", label="Random seed (optional)", type="text", default="2026"),
+                 dict(name="serp", label="CRD plot numbering", type="select",
+                      options=[["1", "Serpentine (zig-zag)"], ["0", "Row by row"]], default="1")],
+         run=lambda f: planning.field_layout(f.get("design", "rbd"), _names(f.get("names")) or [], _num(f.get("reps") or 0),
+                                             _opt_num(f.get("seed"), int), _names(f.get("sub")), f.get("serp", "1") == "1")),
+    dict(id="power", group="Planning, Simulation & 3D", name="Replications & Power (simulation)",
+         desc="How many replications do you need? Exact power of the ANOVA F test and the LSD (C.D.) test for a "
+              "given C.V. and difference to detect, confirmed by Monte Carlo simulation of the whole trial.",
+         help="Enter the number of treatments, the expected mean and C.V. (%) from earlier trials of the same crop, "
+              "and the smallest difference worth detecting as a % of the mean.",
+         fields=[dict(name="design", label="Design", type="select", options=[["rbd", "RBD"], ["crd", "CRD"]], default="rbd"),
+                 dict(name="t", label="Number of treatments", type="number", default="6"),
+                 dict(name="mean", label="Expected mean", type="number", default="45"),
+                 dict(name="cv", label="Expected C.V. (%)", type="number", default="12"),
+                 dict(name="diff", label="Difference to detect (% of mean)", type="number", default="20"),
+                 dict(name="alpha", label="Significance level", type="select", options=[["0.05", "5%"], ["0.01", "1%"]],
+                      default="0.05"),
+                 dict(name="scenario", label="Scenario", type="select",
+                      options=[["extremes", "Two treatments differ (conservative)"], ["one", "One treatment differs from all others"]],
+                      default="extremes"),
+                 dict(name="rmax", label="Largest number of replications to show", type="number", default="15"),
+                 dict(name="sims", label="Simulated trials per replication level", type="number", default="2000"),
+                 dict(name="seed", label="Random seed (optional)", type="text", default="1")],
+         run=lambda f: planning.power_analysis(f.get("design", "rbd"), _num(f["t"]), _num(f["mean"], float), _num(f["cv"], float),
+                                               _num(f["diff"], float), float(f.get("alpha", 0.05)), _num(f.get("rmax") or 10),
+                                               _num(f.get("sims") or 2000), f.get("scenario", "extremes"),
+                                               _opt_num(f.get("seed"), int))),
+]
+
+# the quick-paste multi-character CRD/RBD goes first in the designs group
+MODULES.insert(next(i for i, m in enumerate(MODULES) if m["id"] == "crd"), dict(
+    id="multichar", group="Experimental Designs", name="CRD / RBD — many characters (quick paste)",
+    desc="Enter the number of treatments, replications and characters, then paste the raw Excel sheet — headings "
+         "and treatment / replication columns included. The layout is identified automatically. Gives mean, SD, SE, "
+         "t values, ANOVA, SE(m), SE(d), C.D. and C.V. for every character.",
+    help="Paste the sheet as it is in Excel: e.g. columns Treatment, Replication, Character 1, Character 2 ... with "
+         "one row per plot (any order), or one row per treatment with replications side by side. Headings are used "
+         "as names.",
+    raw=True,
+    fields=[dict(name="data", label="Raw data from Excel (headings allowed)", type="textarea", default=SAMPLE_MULTI),
+            dict(name="design", label="Design", type="select", options=[["crd", "CRD"], ["rbd", "RBD"]], default="rbd"),
+            dict(name="t", label="Number of treatments", type="number", default="5"),
+            dict(name="r", label="Number of replications", type="number", default="4"),
+            dict(name="k", label="Number of characters", type="number", default="2"),
+            dict(name="layout", label="Data layout", type="select",
+                 options=[[k_, v_] for k_, v_ in multichar.LAYOUTS.items()], default="auto"),
+            dict(name="chars", label="Character names (optional — taken from the heading row)", type="text", default=""),
+            dict(name="names", label="Treatment names (optional — taken from the label column)", type="text", default=""),
+            METHOD_FIELD,
+            dict(name="pairwise", label="Pairwise t-tests", type="select", options=[["1", "Show"], ["0", "Hide"]], default="1")],
+    run=lambda f: multichar.multi_character(f["data"], _num(f["t"]), _num(f["r"]), _num(f["k"]), f.get("design", "crd"),
+                                            f.get("layout", "auto"), _names(f.get("chars")), _names(f.get("names")),
+                                            f.get("method", "lsd"), f.get("pairwise", "1") == "1")))
+
+BY_ID = {m["id"]: m for m in MODULES}
+
+
+def catalog():
+    return [{k: v for k, v in m.items() if k != "run"} for m in MODULES]

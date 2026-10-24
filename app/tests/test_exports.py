@@ -1,0 +1,59 @@
+"""Excel export: numbers stay numbers with sensible formats, styled headers, embedded graphs, input sheet."""
+import base64
+import io
+
+from openpyxl import load_workbook
+
+from fileio import _number_format, export_xlsx
+from modules import BY_ID
+
+# 1 x 1 white PNG
+PNG = base64.b64encode(bytes.fromhex(
+    "89504e470d0a1a0a0000000d4948445200000001000000010806000000"
+    "1f15c4890000000d49444154789c63f8ffff3f0005fe02fea7d6a4"
+    "e50000000049454e44ae426082")).decode()
+
+
+def _run(mid):
+    m = BY_ID[mid]
+    return m["run"]({f["name"]: str(f.get("default", "")) for f in m["fields"]}).to_dict()
+
+
+def test_number_formats_keep_significant_digits():
+    assert _number_format(0.09824, "SE") == "0.00000"
+    assert _number_format(-0.001581, "Estimate") == "0.000000"
+    assert _number_format(25.3, "Mean") == "0.0000"
+    assert _number_format(1.7523e-05, "p-value") == "0.00E+00"
+    assert _number_format(0.7225, "P value") == "0.0000"
+    assert _number_format(12345.678, "SS") == "#,##0.00"
+    assert _number_format(8, "df") == "0"
+
+
+def test_workbook_layout_formats_images_and_inputs():
+    res = _run("rbd")
+    chart_i = next(i for i, s in enumerate(res["sections"]) if s["type"] == "table" and s["heading"].startswith("Mean comparison"))
+    data = export_xlsx(res, [{"i": chart_i, "png": PNG, "w": 600, "h": 200}], [["Design", "RBD"], ["Data", "1\t2\n3\t4"]], "RBD (One Factor)")
+    wb = load_workbook(io.BytesIO(data))
+    assert wb.sheetnames == ["Results", "Input data"]
+    ws = wb["Results"]
+    assert ws["A2"].value == "Randomized Block Design (RBD)"
+    assert "RBD (One Factor)" in ws["A3"].value
+    cells = {c.value: c for row in ws.iter_rows() for c in row if c.value is not None}
+    head = cells["Source of variation"]
+    assert head.fill.fgColor.rgb.endswith("2E6B3F") and head.font.color.rgb.endswith("FFFFFF") and head.font.bold
+    p_cell = next(c for row in ws.iter_rows() for c in row if isinstance(c.value, float) and 0 < c.value < 1e-4)
+    assert p_cell.number_format == "0.00E+00"                         # tiny p-value is a number, not text
+    sig = next(c for row in ws.iter_rows() for c in row if c.value == "**")
+    assert sig.alignment.horizontal == "center" and sig.font.bold
+    assert len(ws._images) == 1
+    assert int(ws.page_setup.paperSize) == int(ws.PAPERSIZE_A4) and ws.sheet_properties.pageSetUpPr.fitToPage
+    assert "&P" in ws.oddFooter.right.text
+    wi = wb["Input data"]
+    assert wi["A3"].value == "Design" and wi["B3"].value == "RBD"
+    assert [wi["B4"].value, wi["C4"].value, wi["B5"].value, wi["C5"].value] == [1, 2, 3, 4]   # data grid as numbers
+
+
+def test_every_module_exports():
+    for mid in ("oneway", "twoway", "rsm", "layout", "multichar", "splitsplit", "survival"):
+        wb = load_workbook(io.BytesIO(export_xlsx(_run(mid))))
+        assert wb["Results"].max_row > 5, mid

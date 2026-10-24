@@ -1,0 +1,307 @@
+"""Quick-paste analysis of several characters at once. The user states the design and the number of
+treatments, replications and characters, pastes the raw sheet from Excel (headings and label columns
+allowed), and the layout is identified automatically."""
+from __future__ import annotations
+
+import math
+import re
+
+import numpy as np
+from scipy import stats
+
+from .common import Result, clean_ss, labels, sig_mark, t_crit
+from .compare import METHOD_LABEL, compare_means
+
+TRT_WORDS = ("treat", "trt", "variety", "varieties", "genotype", "entry", "entries", "line", "cultivar", "hybrid",
+             "accession", "germplasm")
+REP_WORDS = ("rep", "replication", "replicate", "block", "blk")
+MISSING = {"", "*", "na", "nan", "-", ".", "?"}
+LAYOUTS = {"auto": "Identify automatically", "long": "One row per plot (treatment-wise or with labels)",
+           "long_rep": "One row per plot, replication-wise order (R1T1, R1T2, ...)",
+           "wide": "One row per treatment, characters side by side (C1R1..C1Rr, C2R1..)",
+           "wide_rep": "One row per treatment, replications side by side (R1C1..R1Ck, R2C1..)",
+           "stacked": "One block per character, one under the other"}
+
+
+def _num(s: str):
+    s = s.strip()
+    if s.lower() in MISSING:
+        return float("nan")
+    try:
+        return float(s)
+    except ValueError:
+        return None
+
+
+def _split(line: str):
+    if "\t" in line:
+        return [c.strip() for c in line.split("\t")]
+    if "," in line:
+        return [c.strip() for c in line.split(",")]
+    return line.split()
+
+
+def _role(header: str):
+    h = header.strip().lower()
+    if any(h.startswith(w) or h == w for w in TRT_WORDS):
+        return "trt"
+    if any(h.startswith(w) for w in REP_WORDS) or h in ("r", "rep."):
+        return "rep"
+    return None
+
+
+def _natural(s):
+    return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", str(s))]
+
+
+def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
+    """Return (Y with shape k x t x r, character names, treatment names, description)."""
+    if t < 2 or r < 1 or k < 1:
+        raise ValueError("Enter at least 2 treatments, 1 replication and 1 character.")
+    lines = text.replace("\r", "").split("\n")
+    raw = [_split(l) if l.strip() else [] for l in lines]
+    while raw and not raw[0]:
+        raw.pop(0)
+    while raw and not raw[-1]:
+        raw.pop()
+    if not raw:
+        raise ValueError("No data found. Paste the sheet copied from Excel.")
+    blank_blocks = sum(1 for i, row in enumerate(raw) if not row and i and raw[i - 1]) + 1
+    rows = [row for row in raw if row]
+    width = max(len(row) for row in rows)
+    rows = [row + [""] * (width - len(row)) for row in rows]
+
+    # heading row: text sitting over columns whose body is numeric
+    header = None
+    if len(rows) > 1:
+        body_num_cols = [j for j in range(width) if sum(_num(row[j]) is not None for row in rows[1:]) >= 0.6 * (len(rows) - 1)]
+        if body_num_cols and any(_num(rows[0][j]) is None for j in body_num_cols):
+            header, rows = rows[0], rows[1:]
+    # label columns: mostly non-numeric, or headed with a treatment/replication word
+    label_cols = {}
+    for j in range(width):
+        col = [row[j] for row in rows]
+        nonnum = sum(_num(c) is None for c in col)
+        role = _role(header[j]) if header else None
+        if nonnum >= 0.6 * len(col) or role:
+            label_cols[j] = role
+    data_cols = [j for j in range(width) if j not in label_cols]
+
+    def matches(n_cols):
+        m_ = len(rows)
+        return (m_ == t * r and n_cols == k) or (m_ == t and n_cols == r * k) or (m_ == t * k and n_cols == r)
+    if not matches(len(data_cols)):
+        # numeric treatment / replication codes (1, 2, 3 ...) look like data; take them out if that fits
+        for j in list(data_cols):
+            vals = [_num(row[j]) for row in rows]
+            if all(v is not None and not math.isnan(v) and float(v).is_integer() for v in vals):
+                distinct = len(set(vals))
+                if distinct in (t, r) and len(data_cols) > 1:
+                    role = "trt" if distinct == t and "trt" not in label_cols.values() else \
+                        "rep" if distinct == r and "rep" not in label_cols.values() else None
+                    if role:
+                        label_cols[j] = role
+                        data_cols.remove(j)
+                        if matches(len(data_cols)):
+                            break
+    X = np.array([[(_num(row[j]) if _num(row[j]) is not None else float("nan")) for j in data_cols] for row in rows], float)
+    m, c = X.shape
+    # resolve roles of unnamed label columns by their number of distinct values
+    for j, role in list(label_cols.items()):
+        if role is None:
+            distinct = len({row[j] for row in rows})
+            label_cols[j] = "trt" if distinct == t and "trt" not in label_cols.values() else \
+                "rep" if distinct == r and "rep" not in label_cols.values() else "other"
+    trt_col = next((j for j, v in label_cols.items() if v == "trt"), None)
+    rep_col = next((j for j, v in label_cols.items() if v == "rep"), None)
+    head_names = [header[j] for j in data_cols] if header else None
+
+    shapes = {"long": m == t * r and c == k, "wide": m == t and c == r * k, "stacked": m == t * k and c == r}
+    if layout == "auto":
+        if shapes["stacked"] and shapes["long"]:
+            layout = "stacked" if blank_blocks == k and k > 1 else "long"
+        else:
+            layout = next((s for s in ("long", "wide", "stacked") if shapes[s]), None)
+        if layout is None:
+            raise ValueError(
+                f"Could not match the data ({m} data rows × {c} numeric columns"
+                f"{', after a heading row' if header else ''}{f' and {len(label_cols)} label column(s)' if label_cols else ''}) "
+                f"to {t} treatments × {r} replications × {k} characters. Expected one of: {t * r} rows × {k} columns "
+                f"(one row per plot), {t} rows × {r * k} columns (one row per treatment), or {t * k} rows × {r} columns "
+                "(one block per character). Check the numbers entered above.")
+    base = "long" if layout in ("long", "long_rep") else "wide" if layout in ("wide", "wide_rep") else "stacked"
+    if not shapes[base]:
+        raise ValueError(f"The chosen layout needs {dict(long=f'{t * r} rows × {k}', wide=f'{t} rows × {r * k}', stacked=f'{t * k} rows × {r}')[base]} "
+                         f"numeric columns, but the data has {m} rows × {c} columns.")
+    Y = np.full((k, t, r), np.nan)
+    trt_names = None
+    desc = []
+    if base == "long":
+        if trt_col is not None:
+            order = []
+            for row in rows:
+                if row[trt_col] not in order:
+                    order.append(row[trt_col])
+            if len(order) != t:
+                raise ValueError(f"The treatment column has {len(order)} different labels but {t} treatments were entered.")
+            trt_names = order
+            ti = [order.index(row[trt_col]) for row in rows]
+            if rep_col is not None:
+                reps = sorted({row[rep_col] for row in rows}, key=_natural)
+                if len(reps) != r:
+                    raise ValueError(f"The replication column has {len(reps)} different labels but {r} replications were entered.")
+                ri = [reps.index(row[rep_col]) for row in rows]
+            else:
+                seen = {}
+                ri = []
+                for x in ti:
+                    ri.append(seen.get(x, 0))
+                    seen[x] = seen.get(x, 0) + 1
+            desc.append(f"treatments from column '{header[trt_col] if header else trt_col + 1}'"
+                        + (f", replications from column '{header[rep_col] if header else rep_col + 1}'" if rep_col is not None else ""))
+        elif layout == "long_rep":
+            ti = [i % t for i in range(m)]
+            ri = [i // t for i in range(m)]
+            desc.append("rows in replication-wise order (R1T1, R1T2, ...)")
+        else:
+            if rep_col is not None:
+                reps = sorted({row[rep_col] for row in rows}, key=_natural)
+                ri = [reps.index(row[rep_col]) for row in rows]
+                counter = {}
+                ti = []
+                for x in ri:
+                    ti.append(counter.get(x, 0))
+                    counter[x] = counter.get(x, 0) + 1
+                desc.append("replications from the label column; treatments in the order they appear within each replication")
+            else:
+                ti = [i // r for i in range(m)]
+                ri = [i % r for i in range(m)]
+                desc.append("rows in treatment-wise order (T1R1, T1R2, ...)")
+        for row_i, (a, b) in enumerate(zip(ti, ri)):
+            if a >= t or b >= r or not np.isnan(Y[0, a, b]):
+                raise ValueError(f"Row {row_i + 1}: treatment/replication combination repeats or exceeds {t} × {r}.")
+            Y[:, a, b] = X[row_i]
+        char_names = head_names
+        desc.insert(0, f"one row per plot: {m} rows = {t} treatments × {r} replications, {k} character column(s)")
+    elif base == "wide":
+        for j in range(c):
+            ch, rp = (j // r, j % r) if layout != "wide_rep" else (j % k, j // k)
+            Y[ch, :, rp] = X[:, j]
+        if trt_col is not None:
+            trt_names = [row[trt_col] for row in rows]
+        char_names = None
+        if head_names:
+            step = r if layout != "wide_rep" else 1
+            char_names = [re.sub(r"[\s_\-]*(r|rep|replication|block)?[\s_\-]*\d+$", "", head_names[ch * step], flags=re.I).strip()
+                          or head_names[ch * step] for ch in range(k)]
+        desc.insert(0, f"one row per treatment: {t} rows; {c} columns = {k} character(s) × {r} replications "
+                       + ("(characters side by side)" if layout != "wide_rep" else "(replications side by side)"))
+    else:
+        for ch in range(k):
+            Y[ch] = X[ch * t:(ch + 1) * t]
+        if trt_col is not None:
+            trt_names = [row[trt_col] for row in rows[:t]]
+        char_names = None
+        desc.insert(0, f"one block per character: {k} blocks of {t} rows × {r} replications")
+    return Y, char_names, trt_names, "; ".join(desc)
+
+
+def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layout: str = "auto",
+                    char_names: list[str] | None = None, trt_names: list[str] | None = None,
+                    method: str = "lsd", pairwise: bool = True) -> Result:
+    Y, auto_chars, auto_trts, desc = identify(text, t, r, k, layout)
+    design = design.lower()
+    chars = char_names if char_names and len(char_names) == k else (auto_chars if auto_chars and len(auto_chars) == k else None)
+    chars = labels("Character ", k, chars)
+    trts = trt_names if trt_names and len(trt_names) == t else (auto_trts if auto_trts and len(auto_trts) == t else None)
+    trts = labels("T", t, trts)
+    if design == "rbd" and np.isnan(Y).any():
+        raise ValueError("RBD needs every treatment × replication value; fill the blank cells (or use the missing "
+                         "plot module).")
+    res = Result(f"{'CRD' if design == 'crd' else 'RBD'} analysis of {k} character{'s' if k > 1 else ''} "
+                 f"({t} treatments × {r} replications)")
+    res.note(f"Identified layout: {desc}. Characters: {', '.join(chars)}.", "Data")
+    summary, mean_se = [], [[nm] for nm in trts]
+    details = []
+    for ci, ch in enumerate(chars):
+        M = Y[ci]
+        obs = ~np.isnan(M)
+        n_i = obs.sum(axis=1)
+        if (n_i < 1).any():
+            raise ValueError(f"{ch}: every treatment needs at least one value.")
+        vals = [M[i][obs[i]] for i in range(t)]
+        N = int(n_i.sum())
+        G = float(np.nansum(M))
+        CF = G ** 2 / N
+        tss = float(np.nansum(M ** 2)) - CF
+        trss = float(sum(v.sum() ** 2 / len(v) for v in vals)) - CF
+        if design == "rbd":
+            rss = float((M.sum(axis=0) ** 2).sum() / t - CF)
+            ess = clean_ss(tss - trss - rss, tss)
+            dfe = (t - 1) * (r - 1)
+        else:
+            rss = None
+            ess = clean_ss(tss - trss, tss)
+            dfe = N - t
+        if dfe < 1:
+            raise ValueError(f"{ch}: no error degrees of freedom; more replications are needed.")
+        mse = ess / dfe
+        if mse > 0:
+            F = (trss / (t - 1)) / mse
+            p = float(stats.f.sf(F, t - 1, dfe))
+        else:
+            F, p = "NA", float("nan")
+            res.note(f"{ch}: the error sum of squares is zero (the replications agree perfectly after removing "
+                     "treatment and replication effects), so F, t and C.D. are undefined. Check the data.", "Warning")
+        r_h = t / (1 / n_i).sum()                      # harmonic mean replication (= r when balanced)
+        sem = math.sqrt(mse / r_h)
+        sed = math.sqrt(2 * mse / r_h)
+        t5, t1 = t_crit(0.05, dfe), t_crit(0.01, dfe)
+        gm = G / N
+        means = np.array([v.mean() for v in vals])
+        sds = [v.std(ddof=1) if len(v) > 1 else float("nan") for v in vals]
+        ses = [s / math.sqrt(len(v)) if len(v) > 1 else float("nan") for s, v in zip(sds, vals)]
+        summary.append([ch, gm, F, p, sig_mark(p), sem, sed, t5 * sed, t1 * sed, math.sqrt(mse) / gm * 100 if gm else "NA",
+                        t5, t1, dfe])
+        for i in range(t):
+            mean_se[i].append(f"{means[i]:.2f} ± {sem:.2f}")
+        anova = [["Treatments", t - 1, trss, trss / (t - 1), F, p, sig_mark(p)]]
+        if design == "rbd":
+            Fr = (rss / (r - 1)) / mse if mse > 0 else float("nan")
+            pr = float(stats.f.sf(Fr, r - 1, dfe)) if mse > 0 else float("nan")
+            anova.insert(0, ["Replications", r - 1, rss, rss / (r - 1), Fr, pr, sig_mark(pr)])
+        anova += [["Error", dfe, ess, mse, None, None, None], ["Total", N - 1, tss, None, None, None, None]]
+        details.append((ch, anova, [[trts[i], int(n_i[i]), means[i], sds[i], ses[i], float(vals[i].min()), float(vals[i].max())]
+                                    for i in range(t)], means, n_i, mse, dfe, vals, (t5, t1, sed)))
+    res.table("Summary of all characters", ["Character", "Grand mean", "F cal.", "p-value", "Sig.", "SE(m) ±", "SE(d)",
+                                            "C.D. (5%)", "C.D. (1%)", "C.V. (%)", "t (5%)", "t (1%)", "Error df"], summary)
+    res.table("Treatment means ± SE(m)", ["Treatment"] + chars, mean_se)
+    res.note("SE(m) = √(EMS/r) and SE(d) = √(2·EMS/r) use the pooled error mean square; C.D. = t × SE(d) with the "
+             "table t at the error df (shown as t (5%) and t (1%)). In the per-treatment tables SD is the standard "
+             "deviation of that treatment's replications and SE = SD/√n.")
+    for ch, anova, trows, means, n_i, mse, dfe, vals, (t5, t1, sed) in details:
+        res.table(f"{ch}: ANOVA", ["Source of variation", "df", "SS", "MSS", "F cal.", "p-value", "Sig."], anova)
+        res.table(f"{ch}: treatment mean, SD and SE", ["Treatment", "n", "Mean", "SD", "SE (SD/√n)", "Min", "Max"], trows)
+        if pairwise and t <= 20:
+            prs = []
+            for i in range(t):
+                for j in range(i + 1, t):
+                    se_ij = math.sqrt(mse * (1 / n_i[i] + 1 / n_i[j]))
+                    if se_ij == 0:
+                        prs.append([f"{trts[i]} vs {trts[j]}", means[i] - means[j], 0.0, "NA", "NA", ""])
+                        continue
+                    tv = (means[i] - means[j]) / se_ij
+                    pv = float(2 * stats.t.sf(abs(tv), dfe))
+                    prs.append([f"{trts[i]} vs {trts[j]}", means[i] - means[j], se_ij, tv, pv, sig_mark(pv)])
+            res.table(f"{ch}: pairwise t-tests (pooled error)", ["Pair", "Difference", "SE(d)", "t value", "p-value", "Sig."], prs)
+        if method and method != "none":
+            rows, _ = compare_means(trts, list(means), mse, dfe, t / (1 / n_i).sum(), method, reps=[int(x) for x in n_i])
+            res.table(f"{ch}: mean comparison — {METHOD_LABEL[method]}", ["Treatment", "Mean", "Group"], rows)
+        res.chart("bars", f"{ch}: treatment means ± SE", {
+            "ylabel": ch, "err_label": "Mean ± SE",
+            "groups": [{"name": trts[i], "mean": float(means[i]),
+                        "err": float(vals[i].std(ddof=1) / math.sqrt(len(vals[i]))) if len(vals[i]) > 1 else 0.0,
+                        "points": [float(v) for v in vals[i]]} for i in range(len(trts))]})
+    res.data("Y", Y.tolist())
+    res.data("summary", summary)
+    return res

@@ -1,0 +1,1493 @@
+/* SK Stat front end: module menu, data entry (paste / upload / drop), results, charts, exports. */
+'use strict';
+
+const $ = (sel, root = document) => root.querySelector(sel);
+const $$ = (sel, root = document) => [...root.querySelectorAll(sel)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const NUM = /^[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?$/;
+const store = {
+  get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
+  del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+};
+
+const ICON = {
+  upload: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>',
+  example: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h10l4 4v12H5zM14 4v5h5M8 13h8M8 17h5"/></svg>',
+  clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13"/></svg>',
+  play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg>',
+  reset: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 3-6.2M4 4v4h4"/></svg>',
+  info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.1"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l10 18H2zM12 10v5M12 18v.1"/></svg>',
+  chevron: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>',
+};
+
+const state = { modules: [], current: null, lastResult: null, upload: null, running: false };
+
+/* ------------------------------------------------------------------ theme */
+const THEMES = ['system', 'light', 'dark'];
+function applyTheme(mode) {
+  const root = document.documentElement;
+  if (mode === 'system') delete root.dataset.theme; else root.dataset.theme = mode;
+  const btn = $('#themeBtn');
+  btn.dataset.mode = mode;
+  const label = `Theme: ${mode}${mode === 'system' ? ' (follows your device)' : ''} — click to change`;
+  btn.setAttribute('aria-label', label);
+  btn.title = label;
+}
+function cycleTheme() {
+  const next = THEMES[(THEMES.indexOf(savedTheme()) + 1) % THEMES.length];
+  // stored raw (not JSON) because the inline script in <head> reads it before first paint
+  try { localStorage.setItem('opstat-theme', next); } catch (e) { /* private mode */ }
+  applyTheme(next);
+  const tb = $('#themeBtn');
+  tb.classList.remove('spin');
+  void tb.offsetWidth;                   // restart the spin animation
+  tb.classList.add('spin');
+  drawCharts(true);          // graphs embed theme colours so exported files look right
+  toast(`Theme: ${next}`);
+}
+function savedTheme() {
+  try { const t = localStorage.getItem('opstat-theme'); return THEMES.includes(t) ? t : 'system'; } catch (e) { return 'system'; }
+}
+
+/* ------------------------------------------------------------------ toast */
+let toastTimer;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+}
+
+/* ------------------------------------------------------------------ navigation */
+function buildNav(filter = '') {
+  const list = $('#navList');
+  const q = filter.trim().toLowerCase();
+  const expanded = store.get('opstat-expanded', []);         // groups start collapsed
+  const groups = new Map();
+  state.modules.forEach(m => {
+    const hay = `${m.name} ${m.group} ${m.desc}`.toLowerCase();
+    if (q && !hay.includes(q)) return;
+    if (!groups.has(m.group)) groups.set(m.group, []);
+    groups.get(m.group).push(m);
+  });
+  const mark = s => {
+    if (!q) return esc(s);
+    const i = s.toLowerCase().indexOf(q);
+    return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length));
+  };
+  list.innerHTML = [...groups].map(([g, mods]) => `
+    <div class="nav-group${!q && !expanded.includes(g) ? ' collapsed' : ''}${state.current && state.current.group === g ? ' current' : ''}" data-group="${esc(g)}">
+      <button type="button" aria-expanded="${!!q || expanded.includes(g)}">
+        <span class="gname">${esc(g)}</span><span class="gmeta"><span class="count">${mods.length}</span>${ICON.chevron}</span>
+      </button>
+      <div class="nav-items">${mods.map(m => `
+        <button type="button" class="nav-item${state.current && state.current.id === m.id ? ' active' : ''}" data-id="${esc(m.id)}"
+          ${state.current && state.current.id === m.id ? 'aria-current="page"' : ''}>${mark(m.name)}</button>`).join('')}
+      </div>
+    </div>`).join('');
+  $('#navEmpty').hidden = groups.size > 0;
+}
+
+function toggleGroup(g) {
+  const expanded = new Set(store.get('opstat-expanded', []));
+  expanded.has(g) ? expanded.delete(g) : expanded.add(g);
+  store.set('opstat-expanded', [...expanded]);
+  buildNav($('#search').value);
+}
+
+function openNav(open) {
+  $('#nav').classList.toggle('open', open);
+  $('#scrim').hidden = !open;
+  $('#menuBtn').setAttribute('aria-expanded', String(open));
+  if (open) setTimeout(() => $('#search').focus(), 50);
+}
+
+/* ------------------------------------------------------------------ form */
+const draftKey = id => `opstat-draft:${id}`;
+const isLabelField = f => !!f && /label/i.test(f.label) && !/number/i.test(f.label);
+
+function fieldHTML(f) {
+  const id = 'f_' + f.name;
+  if (f.type === 'textarea') {
+    return `<div class="field" data-field="${esc(f.name)}">
+      <div class="field-head"><label for="${id}">${esc(f.label)}</label>
+        <div class="tools">
+          <button type="button" class="tool" data-act="upload" data-target="${esc(f.name)}">${ICON.upload}Upload file</button>
+          <button type="button" class="tool" data-act="example" data-target="${esc(f.name)}">${ICON.example}Example</button>
+          <button type="button" class="tool" data-act="clear" data-target="${esc(f.name)}">${ICON.clear}Clear</button>
+        </div></div>
+      <div class="drop" data-target="${esc(f.name)}">
+        <textarea id="${id}" name="${esc(f.name)}" spellcheck="false" autocomplete="off" aria-describedby="${id}_st"></textarea>
+      </div>
+      <div class="field-status" id="${id}_st"></div>
+    </div>`;
+  }
+  if (f.type === 'select') {
+    return `<div class="field"><label for="${id}">${esc(f.label)}</label>
+      <select id="${id}" name="${esc(f.name)}">${f.options.map(o => `<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select></div>`;
+  }
+  const num = f.type === 'number';
+  return `<div class="field"><label for="${id}">${esc(f.label)}</label>
+    <input id="${id}" name="${esc(f.name)}" ${num ? 'inputmode="numeric"' : ''} autocomplete="off"></div>`;
+}
+
+/* ------------------------------------------------------------------ feedback */
+const FB_PROMPT = {
+  feature: ['What would you like SK Stat to do?', 'e.g. Add an AMMI biplot for multi-location trials, with…'],
+  feedback: ['Your feedback', 'Tell us what you think — what works well, what is confusing…'],
+  bug: ['What went wrong?', 'What you did, what you expected, and what happened instead…'],
+};
+
+function openFeedback(kind = 'feedback') {
+  const dlg = $('#feedbackDlg');
+  if ($('#helpDlg').open) $('#helpDlg').close();
+  $('#fbBody').hidden = false;
+  $('#fbFoot').hidden = false;
+  $('.fb-done', dlg)?.remove();
+  $('#fbErr').innerHTML = '';
+  const radio = $(`#feedbackForm input[name=kind][value="${kind}"]`) || $('#feedbackForm input[name=kind][value=feedback]');
+  radio.checked = true;
+  updateFeedbackPrompt();
+  $('#fbModule').textContent = state.current ? state.current.name : 'home page';
+  dlg.showModal();
+  $('#fbMessage').focus();
+}
+
+function updateFeedbackPrompt() {
+  const kind = ($('#feedbackForm input[name=kind]:checked') || {}).value || 'feedback';
+  const [label, ph] = FB_PROMPT[kind];
+  $('#fbPrompt').textContent = label;
+  $('#fbMessage').placeholder = ph;
+}
+
+async function sendFeedback(e) {
+  e.preventDefault();
+  const msg = $('#fbMessage').value.trim();
+  const err = $('#fbErr');
+  if (msg.length < 5) {
+    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Please write a little more (at least 5 characters).</div></div>`;
+    $('#fbMessage').focus();
+    return;
+  }
+  const btn = $('#fbSend');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Sending…</span>';
+  try {
+    const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
+      kind: $('#feedbackForm input[name=kind]:checked').value, message: msg, name: $('#fbName').value, email: $('#fbEmail').value,
+      module: $('#fbContext').checked && state.current ? state.current.name : '', website: $('#fbWebsite').value }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>${esc(j.detail || 'Could not send — please try again.')}</div></div>`;
+      return;
+    }
+    $('#fbMessage').value = '';
+    $('#fbCount').textContent = '0';
+    $('#fbBody').hidden = true;
+    $('#fbFoot').hidden = true;
+    $('#fbBody').insertAdjacentHTML('afterend', `<div class="fb-done" role="status">
+      <div class="fb-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h3>Thank you!</h3><p>Your message reached Shubhankar &amp; Shashank. Ideas like yours shape what SK Stat does next.</p>
+      <button type="button" class="btn" data-close>Done</button></div>`);
+  } catch (ex) {
+    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not reach the server. Is it still running?</div></div>`;
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = 'Send';
+  }
+}
+
+/* ------------------------------------------------------------------ motion helpers */
+/** Replay a one-shot entrance animation on an element. */
+function enter(el) {
+  el.classList.remove('enter');
+  void el.offsetWidth;                     // force reflow so the animation starts again
+  el.classList.add('enter');
+}
+
+/** Fade sections and cards up as they scroll into view (immediately when motion is reduced). */
+function revealOnScroll(root) {
+  const items = $$('.home-sec, .mod-card, .cat-card, .how li, .trust > div', root);
+  items.forEach((el, k) => { el.classList.add('reveal'); el.style.setProperty('--d', `${(k % 6) * 60}ms`); });
+  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    items.forEach(el => el.classList.add('in'));
+    return;
+  }
+  const io = new IntersectionObserver(entries => entries.forEach(e => {
+    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
+  }), { rootMargin: '0px 0px -40px 0px', threshold: 0.08 });
+  items.forEach(el => io.observe(el));
+}
+
+/** Graphs animate on their first draw only; later redraws (resize, rotate, theme) are instant. */
+function animateCharts(root) {
+  $$('.chart', root).forEach(fig => fig.classList.add('anim'));
+  setTimeout(() => $$('.chart.anim', root).forEach(fig => fig.classList.remove('anim')), 1800);
+}
+
+/* ------------------------------------------------------------------ home (landing page) */
+const GROUP_ICON = {
+  'Basic Statistics': '<path d="M5 19V9M10 19V5M15 19v-7M20 19v-4"/>',
+  'Experimental Designs': '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+  'Plant Breeding & Genetics': '<path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zM12 11c0-3 2-5 5-5 0 3-2 5-5 5z"/>',
+  'Non-parametric Tests': '<path d="M4 18h16M6 15l3-5 3 3 4-7 2 3"/>',
+  'Multivariate & Other': '<circle cx="8" cy="9" r="2.5"/><circle cx="16" cy="8" r="2"/><circle cx="12" cy="16" r="3"/>',
+  'Advanced Analysis & Graphs': '<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/>',
+  'Planning, Simulation & 3D': '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
+};
+const POPULAR = ['multichar', 'rbd', 'factorial', 'split', 'oneway', 'rsm'];
+const icon = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${GROUP_ICON[g] || GROUP_ICON['Basic Statistics']}</svg>`;
+
+function moduleCard(m) {
+  return `<a class="mod-card" href="#${esc(m.id)}"><span class="mod-ic">${icon(m.group)}</span>
+    <span class="mod-txt"><b>${esc(m.name)}</b><small>${esc(m.desc.length > 120 ? m.desc.slice(0, 117) + '…' : m.desc)}</small></span></a>`;
+}
+
+function showHome() {
+  state.current = null;
+  state.lastResult = null;
+  document.body.classList.add('home');
+  document.title = 'SK Stat — Statistics for Agricultural Research';
+  $('#formCard').hidden = true;
+  $('#out').hidden = true;
+  openNav(false);
+  const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
+  const groups = [...new Set(state.modules.map(m => m.group))];
+  const recent = state.modules.filter(m => store.get(draftKey(m.id)));
+  const home = $('#home');
+  home.innerHTML = `
+    <div class="hero">
+      <div class="hero-text">
+        <p class="eyebrow">Free · No login · Your data stays on your computer</p>
+        <h1>Statistics for agricultural research, laid out the way your thesis needs it</h1>
+        <p class="lead">Designs, breeding and genetics analyses with ANOVA, SE(m), SE(d), C.D. and C.V. — plus publication
+          graphs, 3D response surfaces and trial planning. Every module is checked against R and published results.</p>
+        <div class="hero-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
+          <input id="homeSearch" type="search" placeholder="What do you want to analyse?  e.g. split plot, heritability, t-test"
+            aria-label="Search analyses" autocomplete="off">
+        </div>
+        <div id="homeResults" class="home-results" hidden></div>
+        <div class="hero-actions">
+          <a class="btn" href="#multichar">Start analysing</a>
+          <button type="button" class="btn ghost" data-home="browse">Browse all ${state.modules.length} analyses</button>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">${heroArt()}</div>
+    </div>
+    ${recent.length ? `<section class="home-sec"><h2>Continue where you left off</h2>
+      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div></section>` : ''}
+    <section class="home-sec"><h2>Popular analyses</h2>
+      <div class="mod-grid">${POPULAR.filter(id => byId[id]).map(id => moduleCard(byId[id])).join('')}</div></section>
+    <section class="home-sec" id="allAnalyses"><h2>All analyses</h2>
+      <div class="cat-grid">${groups.map(g => {
+        const mods = state.modules.filter(m => m.group === g);
+        return `<div class="cat-card"><div class="cat-head"><span class="mod-ic">${icon(g)}</span><h3>${esc(g)}</h3><span class="count">${mods.length}</span></div>
+          <ul>${mods.map(m => `<li><a href="#${esc(m.id)}">${esc(m.name)}</a></li>`).join('')}</ul></div>`;
+      }).join('')}</div></section>
+    <section class="home-sec"><h2>How it works</h2>
+      <ol class="how">
+        <li><b>Enter your data</b><span>Paste cells from Excel, upload a CSV / Excel file, or drop it on the data box.</span></li>
+        <li><b>Analyse</b><span>Pick the design and options; the layout and mistakes are flagged before you run it.</span></li>
+        <li><b>Export</b><span>Thesis-ready tables and graphs to Excel, PDF, CSV, SVG or PNG — or copy into Word.</span></li>
+      </ol></section>
+    <section class="home-sec trust">
+      <div><b>Validated</b><span>Results match R, statsmodels and published examples such as Yates' oats split plot.</span></div>
+      <div><b>Thesis conventions</b><span>SE(m) ±, SE(d), C.D. at 5% and 1%, C.V. and letter groupings, as Indian SAUs expect.</span></div>
+      <div><b>Graphs &amp; 3D</b><span>Bars with error bars and points, survival curves, rotatable response surfaces.</span></div>
+      <div><b>Private</b><span>Runs on your own computer; inputs are remembered only in this browser.</span></div>
+    </section>`;
+  home.hidden = false;
+  enter(home);
+  revealOnScroll(home);
+  buildNav($('#search').value);
+  window.scrollTo(0, 0);
+}
+
+function heroArt() {
+  // decorative: mean-comparison bars with letters over a randomized field layout
+  const bars = [[0.62, 'b'], [0.88, 'a'], [0.45, 'c'], [0.78, 'ab'], [0.55, 'bc']];
+  const cols = ['--s1', '--s2', '--s3', '--s4', '--s5'];
+  let s = '<svg viewBox="0 0 360 300" class="art">';
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < 5; c++) {
+      s += `<rect class="plot" style="--i:${r * 5 + c}" x="${20 + c * 66}" y="${200 + r * 30}" width="60" height="24" rx="5" fill="var(${cols[(c * 2 + r) % 5]})" opacity=".28"/>`;
+    }
+  }
+  bars.forEach(([h, l], i) => {
+    const x = 34 + i * 62, top = 180 - h * 150;
+    s += `<rect class="bar" style="--i:${i}" x="${x}" y="${top}" width="40" height="${180 - top}" rx="6" fill="var(--s1)" opacity="${0.55 + i * 0.08}"/>
+      <text class="lt" style="--i:${i}" x="${x + 20}" y="${top - 8}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--accent)">${l}</text>`;
+  });
+  return s + '<line x1="20" x2="340" y1="180" y2="180" stroke="var(--line-strong)" stroke-width="2"/></svg>';
+}
+
+function homeSearch(q) {
+  const box = $('#homeResults');
+  q = q.trim().toLowerCase();
+  if (!q) { box.hidden = true; return; }
+  const hits = state.modules.filter(m => `${m.name} ${m.group} ${m.desc}`.toLowerCase().includes(q)).slice(0, 8);
+  box.innerHTML = hits.length
+    ? hits.map(m => `<a href="#${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.group)}</small></a>`).join('')
+    : '<p class="muted">No analysis matches — try another word.</p>';
+  box.hidden = false;
+}
+
+function select(id, { push = true } = {}) {
+  const m = state.modules.find(x => x.id === id) || state.modules[0];
+  state.current = m;
+  document.body.classList.remove('home');
+  $('#home').hidden = true;
+  $('#formCard').hidden = false;
+  enter($('#formCard'));
+  if (push && location.hash.slice(1) !== m.id) history.replaceState(null, '', '#' + m.id);
+  document.title = `${m.name} — SK Stat`;
+  const big = m.fields.filter(f => f.type === 'textarea');
+  const small = m.fields.filter(f => f.type !== 'textarea');
+  const draft = store.get(draftKey(m.id));
+  $('#formCard').innerHTML = `
+    <p class="crumb">${esc(m.group)}</p>
+    <h2>${esc(m.name)}</h2>
+    <p class="desc">${esc(m.desc)}</p>
+    ${m.help ? `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(m.help)}</div></div>` : ''}
+    <div id="draftSlot"></div>
+    <form id="modForm" novalidate>
+      ${big.map(fieldHTML).join('')}
+      ${small.length ? `<div class="row">${small.map(fieldHTML).join('')}</div>` : ''}
+      <div class="actions">
+        <button type="submit" class="btn" id="runBtn">${ICON.play}<span>Analyse</span></button>
+        <button type="button" class="btn ghost" data-act="example-all">${ICON.example}Load example</button>
+        <button type="button" class="btn ghost" data-act="clear-all">${ICON.clear}Clear data</button>
+        <span class="hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+      </div>
+      <div id="err"></div>
+    </form>
+    <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.tab,.dat,.xlsx,.xlsm,text/csv,text/plain" hidden>`;
+  setValues(draft || defaults(m));
+  if (draft) showDraftPill();
+  $$('textarea', $('#formCard')).forEach(updateStatus);
+  $('#out').hidden = true;
+  state.lastResult = null;
+  buildNav($('#search').value);
+  openNav(false);
+  const active = $('.nav-item.active');
+  if (active) active.scrollIntoView({ block: 'nearest' });
+}
+
+function defaults(m) { return Object.fromEntries(m.fields.map(f => [f.name, f.default ?? ''])); }
+function setValues(vals) {
+  state.current.fields.forEach(f => { const el = $('#f_' + f.name); if (el && vals[f.name] !== undefined) el.value = vals[f.name]; });
+}
+function getValues() { return Object.fromEntries(state.current.fields.map(f => [f.name, $('#f_' + f.name).value])); }
+
+function showDraftPill() {
+  $('#draftSlot').innerHTML = `<div class="draft-pill">Your last inputs were restored.
+    <button type="button" data-act="example-all">Reset to example</button></div>`;
+}
+
+let draftTimer;
+function saveDraft() {
+  clearTimeout(draftTimer);
+  draftTimer = setTimeout(() => {
+    const vals = getValues();
+    const d = defaults(state.current);
+    if (Object.keys(vals).every(k => vals[k] === d[k])) store.del(draftKey(state.current.id));
+    else store.set(draftKey(state.current.id), vals);
+  }, 300);
+}
+
+/** Live description of what was pasted, so layout mistakes show up before Analyse. */
+function updateStatus(ta) {
+  const st = $('#' + ta.id + '_st');
+  if (!st) return;
+  const f = state.current.fields.find(x => 'f_' + x.name === ta.id);
+  const text = ta.value.replace(/\r/g, '');
+  st.classList.remove('bad');
+  if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here.'; return; }
+  const lines = text.replace(/^\n+|\n+$/g, '').split('\n');
+  const blocks = [];
+  let cur = [];
+  lines.forEach(l => { if (l.trim()) cur.push(l); else if (cur.length) { blocks.push(cur); cur = []; } });
+  if (cur.length) blocks.push(cur);
+  const split = l => (l.includes('\t') ? l.split('\t') : l.includes(',') ? l.split(',') : l.trim().split(/\s+/));
+  const rows = blocks.flat().map(split);
+  const widths = rows.map(r => r.filter(c => c.trim() !== '').length);
+  const lo = Math.min(...widths), hi = Math.max(...widths);
+  if (!isLabelField(f) && !state.current.raw) {
+    for (let i = 0; i < rows.length; i++) {
+      const bad = rows[i].map(c => c.trim()).find(c => c && !NUM.test(c) && !/^(na|\*|\.)$/i.test(c));
+      if (bad !== undefined) {
+        st.classList.add('bad');
+        st.textContent = `Row ${i + 1} contains “${bad.slice(0, 24)}”, which is not a number. Remove header rows and label columns.`;
+        return;
+      }
+    }
+  }
+  const shape = lo === hi ? `${rows.length} rows × ${hi} columns` : `${rows.length} rows, ${lo}–${hi} values per row`;
+  st.textContent = blocks.length > 1 ? `${blocks.length} blocks · ${shape} in total` : shape;
+}
+
+/* ------------------------------------------------------------------ run */
+async function run() {
+  if (state.running) return;
+  const btn = $('#runBtn');
+  const err = $('#err');
+  err.innerHTML = '';
+  state.running = true;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Analysing…</span>';
+  try {
+    const r = await fetch('/api/analyze/' + encodeURIComponent(state.current.id), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: getValues() }),
+    });
+    let j;
+    try { j = await r.json(); } catch (e) { j = { detail: `Server returned ${r.status}` }; }
+    if (!r.ok) {
+      const msg = String(j.detail || 'Something went wrong').replace(/^Input problem:\s*/, '');
+      err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(msg)}</div></div>`;
+      $('.alert', err).focus();
+      return;
+    }
+    state.lastResult = j;
+    render(j);
+  } catch (e) {
+    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>Could not reach the server. Is it still running?</div></div>`;
+  } finally {
+    state.running = false;
+    btn.disabled = false;
+    btn.innerHTML = `${ICON.play}<span>Analyse</span>`;
+  }
+}
+
+/* ------------------------------------------------------------------ results */
+/* Significance stars: ** = 1% level, * = 5% level; *** and **** mark the 0.1% and 0.01% levels */
+const STAR_TEXT = {
+  '****': 'Significant at the 0.01% level (P ≤ 0.0001)',
+  '***': 'Significant at the 0.1% level (P ≤ 0.001)',
+  '**': 'Significant at the 1% level (p < 0.01)',
+  '*': 'Significant at the 5% level (p < 0.05)',
+};
+function starTip(v) {
+  const s = String(v).trim();
+  const m = s.match(/(\*{1,4})$/);
+  if (m) return STAR_TEXT[m[1]];
+  return /^ns$/i.test(s) ? 'Not significant (p ≥ 0.05)' : '';
+}
+/** A one-line key under any table that uses stars, listing only the levels that appear. */
+function sigKey(rows) {
+  const seen = new Set();
+  rows.forEach(r => r.forEach(v => {
+    const s = String(v).trim();
+    const m = s.match(/(\*{1,4})$/);
+    if (m) seen.add(m[1]); else if (/^ns$/i.test(s)) seen.add('ns');
+  }));
+  if (!seen.size) return '';
+  const order = ['****', '***', '**', '*', 'ns'];
+  const label = { '****': 'P ≤ 0.0001', '***': 'P ≤ 0.001', '**': 'significant at 1% (p < 0.01)', '*': 'significant at 5% (p < 0.05)', ns: 'not significant' };
+  return `<p class="sig-key">${order.filter(k => seen.has(k)).map(k => `<b>${k === 'ns' ? 'NS' : esc(k)}</b> ${label[k]}`).join(' · ')}</p>`;
+}
+
+function cellClass(col, v) {
+  const s = String(v);
+  if (/^(sig|summary)/i.test(col)) {           // ** / * / NS, and **** … ns in the advanced analyses
+    if (/^\*{2,4}$/.test(s)) return 'mark sig2';
+    if (s === '*') return 'mark sig1';
+    return /^ns$/i.test(s) ? 'mark ns' : 'mark';
+  }
+  if (/^significant\?$/i.test(col)) return 'mark';
+  if (/^group$/i.test(col) && /^[a-z]{1,8}$/.test(s)) return 'grp';      // letter groupings only
+  if (s === 'NA') return 'na';
+  return '';
+}
+
+/** Mean-comparison tables (with Mean and Group columns) get a bar chart with the letters. */
+function chartItems(sec) {
+  const mi = sec.columns.findIndex(c => c === 'Mean');
+  const gi = sec.columns.findIndex(c => c === 'Group');
+  // a mean-comparison table: Group comes after Mean and holds letter groupings (a, ab, bc ...)
+  if (mi < 1 || gi <= mi || sec.rows.length < 2 || sec.rows.length > 40) return null;
+  if (!sec.rows.every(r => /^[a-z]{1,8}$/.test(String(r[gi])))) return null;
+  const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: String(r[gi]) }));
+  return items.some(x => !Number.isFinite(x.v)) ? null : items;
+}
+
+/** Drawn at the real container width (not scaled), so text stays legible on phones. */
+function chartSVG(items, W) {
+  const max = Math.max(...items.map(x => x.v), 0);
+  const min = Math.min(...items.map(x => x.v), 0);
+  const right = Math.max(...items.map(x => (String(x.v).length + x.g.length) * 7)) + 26;
+  const labW = Math.min(Math.round(W * 0.36), Math.max(48, Math.max(...items.map(x => x.label.length)) * 7 + 12));
+  const barH = 20, gap = 8, top = 6;
+  const H = top + items.length * (barH + gap) + 4;
+  const span = (max - min) || 1;
+  const x0 = labW + (-min / span) * (W - labW - right);
+  const sx = v => (v / span) * (W - labW - right);
+  const clip = s => (s.length * 7 > labW - 10 ? s.slice(0, Math.max(3, Math.floor((labW - 10) / 7) - 1)) + '…' : s);
+  // explicit colours (not CSS classes) so the SVG is self-contained when exported
+  const ink = css('--ink'), muted = css('--muted'), bar = css('--chart-bar'), acc = css('--accent'), axis = css('--line-strong');
+  const bars = items.map((x, i) => {
+    const y = top + i * (barH + gap);
+    const w = Math.abs(sx(x.v));
+    const bx = x.v >= 0 ? x0 : x0 - w;
+    return `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}\nGroup: ${esc(x.g)} (means sharing a letter do not differ at 5%)</title>
+      <text x="${labW - 8}" y="${y + barH * 0.7}" text-anchor="end" font-size="12" fill="${ink}">${esc(clip(x.label))}</text>
+      <rect class="hbar" style="--i:${i}" x="${bx}" y="${y}" width="${Math.max(w, 1)}" height="${barH}" rx="4" fill="${bar}"></rect>
+      <text x="${Math.max(bx + w, x0) + 6}" y="${y + barH * 0.7}" font-size="12" fill="${muted}">${esc(x.v)}</text>
+      <text x="${Math.max(bx + w, x0) + 6 + String(x.v).length * 7 + 6}" y="${y + barH * 0.7}" font-size="12.5" font-weight="700" fill="${acc}">${esc(x.g)}</text></g>`;
+  }).join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, Segoe UI, sans-serif">
+      <rect width="${W}" height="${H}" fill="${css('--surface')}"/>
+      <line x1="${x0}" x2="${x0}" y1="0" y2="${H}" stroke="${axis}"></line>${bars}</svg>`;
+}
+
+/* ------------------------------------------------------------------ graphs (chart sections) */
+const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+const palette = () => ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'].map(css);
+const tipNum = v => esc(Number.isFinite(+v) ? String(+(+v).toPrecision(5)) : v);   // numbers in hover text
+const fmtTick = v => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toPrecision(4)).toString();
+
+function niceTicks(lo, hi, n = 5) {
+  if (!(hi > lo)) { hi = lo + 1; }
+  const raw = (hi - lo) / n;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw) || raw;
+  // the axis must cover the data: first tick at or below lo, last tick at or above hi
+  const start = Math.floor(lo / step + 1e-9) * step;
+  const end = Math.ceil(hi / step - 1e-9) * step;
+  const ticks = [];
+  for (let v = start; v <= end + step * 1e-9; v += step) ticks.push(+v.toFixed(10));
+  return ticks;
+}
+
+/** Shared frame: y axis with ticks + grid, x axis line, labels. Returns pixel mappers. */
+function frame(W, H, m, ylo, yhi, ylabel, ink, muted, grid) {
+  const ticks = niceTicks(ylo, yhi);
+  const y0 = ticks[0], y1 = ticks[ticks.length - 1];
+  const sy = v => m.t + (H - m.t - m.b) * (1 - (v - y0) / ((y1 - y0) || 1));
+  let g = ticks.map(v => `<line x1="${m.l}" x2="${W - m.r}" y1="${sy(v)}" y2="${sy(v)}" stroke="${grid}" stroke-width="1"/>
+    <text x="${m.l - 6}" y="${sy(v) + 4}" text-anchor="end" font-size="11" fill="${muted}">${esc(fmtTick(v))}</text>`).join('');
+  g += `<line x1="${m.l}" x2="${m.l}" y1="${m.t}" y2="${H - m.b}" stroke="${ink}" stroke-width="1.2"/>
+    <line x1="${m.l}" x2="${W - m.r}" y1="${H - m.b}" y2="${H - m.b}" stroke="${ink}" stroke-width="1.2"/>`;
+  if (ylabel) g += `<text transform="translate(14 ${(m.t + H - m.b) / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="${ink}">${esc(ylabel)}</text>`;
+  return { g, sy, y0, y1 };
+}
+
+function xLabels(names, cx, base, W, ink) {
+  const longest = Math.max(...names.map(n => String(n).length));
+  const slot = (W - 80) / Math.max(1, names.length);
+  const rotate = longest * 6.5 > slot;
+  return {
+    svg: names.map((n, i) => rotate
+      ? `<text transform="translate(${cx(i)} ${base + 12}) rotate(-35)" text-anchor="end" font-size="11" fill="${ink}">${esc(String(n).slice(0, 24))}</text>`
+      : `<text x="${cx(i)}" y="${base + 16}" text-anchor="middle" font-size="11" fill="${ink}">${esc(n)}</text>`).join(''),
+    extra: rotate ? Math.min(110, longest * 5.5) : 0,
+  };
+}
+
+/* ---------- 3D views: orthographic projection, painter's algorithm, drag / arrow keys to rotate ---------- */
+const angle = (v, d) => (v === undefined || v === '' ? d : +v);
+const YLGN = ['#ffffcc', '#d9f0a3', '#addd8e', '#78c679', '#41ab5d', '#238443', '#005a32'];
+function ramp(t) {
+  const x = Math.min(1, Math.max(0, t)) * (YLGN.length - 1);
+  const i = Math.min(YLGN.length - 2, Math.floor(x)), f = x - i;
+  const c = k => parseInt(YLGN[i].slice(1 + 2 * k, 3 + 2 * k), 16) * (1 - f) + parseInt(YLGN[i + 1].slice(1 + 2 * k, 3 + 2 * k), 16) * f;
+  return `rgb(${Math.round(c(0))},${Math.round(c(1))},${Math.round(c(2))})`;
+}
+
+function view3d(sec, W, opts, th) {
+  const s = sec.spec, { ink, muted, grid, pal, head } = th;
+  if (sec.kind === 'surface3d' && opts.view === 'contour') return contourMap(sec, W, th);
+  const az = angle(opts.az, -38) * Math.PI / 180, el = angle(opts.el, 24) * Math.PI / 180;
+  const H = Math.round(Math.min(560, Math.max(320, W * 0.72)));
+  let xs, ys, zs;
+  if (sec.kind === 'surface3d') {
+    xs = s.x; ys = s.y; zs = s.z.flat().concat(s.points.map(p => p[2]));
+  } else {
+    xs = s.points.map(p => p.x); ys = s.points.map(p => p.y); zs = s.points.map(p => p.z);
+  }
+  const rng = a => { const lo = Math.min(...a), hi = Math.max(...a); return [lo, hi, (hi - lo) || 1]; };
+  const [x0, , xr] = rng(xs), [y0, , yr] = rng(ys), [z0, , zr] = rng(zs);
+  const nx = v => (v - x0) / xr * 2 - 1, ny = v => (v - y0) / yr * 2 - 1, nz = v => (v - z0) / zr * 1.4 - 0.7;
+  const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
+  // rotated axes plus labels reach ~2.05 S from the centre; keep that inside the width
+  const S = Math.min(H * 0.3, (W / 2 - 24) / 2.05), cx = W / 2, cy = H / 2 + 10;
+  const P = (x, y, z) => {                 // normalised coords -> [screenX, screenY, closeness to viewer]
+    const x1 = x * ca - y * sa, y1 = x * sa + y * ca;
+    return [cx + S * x1, cy - S * (y1 * se + z * ce), -y1 * ce + z * se];
+  };
+  const pt = p => `${p[0].toFixed(1)},${p[1].toFixed(1)}`;
+  let out = '';
+  // floor grid and box edges
+  const fz = -0.7;
+  for (let k = 0; k <= 4; k++) {
+    const t = -1 + k / 2;
+    out += `<line x1="${P(t, -1, fz)[0]}" y1="${P(t, -1, fz)[1]}" x2="${P(t, 1, fz)[0]}" y2="${P(t, 1, fz)[1]}" stroke="${grid}"/>`;
+    out += `<line x1="${P(-1, t, fz)[0]}" y1="${P(-1, t, fz)[1]}" x2="${P(1, t, fz)[0]}" y2="${P(1, t, fz)[1]}" stroke="${grid}"/>`;
+  }
+  // vertical axis on the corner furthest from the viewer
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]];
+  const back = corners.reduce((a, c) => (P(c[0], c[1], 0)[2] < P(a[0], a[1], 0)[2] ? c : a));
+  out += `<line x1="${P(back[0], back[1], fz)[0]}" y1="${P(back[0], back[1], fz)[1]}" x2="${P(back[0], back[1], 0.7)[0]}" y2="${P(back[0], back[1], 0.7)[1]}" stroke="${ink}" stroke-width="1"/>`;
+  const tick = (a, b, z, label, anchor = 'middle') => { const p = P(a, b, z); return `<text x="${p[0]}" y="${p[1]}" font-size="10.5" fill="${muted}" text-anchor="${anchor}">${esc(label)}</text>`; };
+  [0, 0.5, 1].forEach(f => {
+    out += tick(-1 + 2 * f, -1.18, fz, fmtTick(x0 + f * xr)) + tick(1.18, -1 + 2 * f, fz, fmtTick(y0 + f * yr), 'start')
+      + tick(back[0] * 1.12, back[1] * 1.12, -0.7 + 1.4 * f, fmtTick(z0 + f * zr), 'end');
+  });
+  out += tick(0, -1.42, fz, s.xlabel || 'X') + tick(1.42, 0, fz, s.ylabel || 'Y', 'start')
+    + tick(back[0] * 1.12, back[1] * 1.12, 0.92, s.zlabel || 'Z', 'end');
+  const items = [];
+  if (sec.kind === 'surface3d') {
+    const zm = s.z;
+    for (let j = 0; j < s.y.length - 1; j++) {
+      for (let i = 0; i < s.x.length - 1; i++) {
+        const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => P(nx(s.x[a]), ny(s.y[b]), nz(zm[b][a])));
+        const zmean = (zm[j][i] + zm[j][i + 1] + zm[j + 1][i + 1] + zm[j + 1][i]) / 4;
+        items.push({ d: (q[0][2] + q[1][2] + q[2][2] + q[3][2]) / 4,
+          svg: `<polygon points="${q.map(pt).join(' ')}" fill="${ramp((zmean - z0) / zr)}" stroke="rgba(0,0,0,0.12)" stroke-width="0.4"><title>Predicted ${esc(s.zlabel || 'response')}: ${tipNum(zmean)}\n${esc(s.xlabel || 'X')}: ${tipNum((s.x[i] + s.x[i + 1]) / 2)}\n${esc(s.ylabel || 'Y')}: ${tipNum((s.y[j] + s.y[j + 1]) / 2)}</title></polygon>` });
+      }
+    }
+    s.points.forEach(p => {
+      const a = P(nx(p[0]), ny(p[1]), nz(p[2])), b = P(nx(p[0]), ny(p[1]), fz);
+      items.push({ d: a[2] + 0.02, svg: `<line x1="${b[0]}" y1="${b[1]}" x2="${a[0]}" y2="${a[1]}" stroke="${muted}" stroke-width="0.6" stroke-dasharray="2 2"/><circle cx="${a[0]}" cy="${a[1]}" r="2.6" fill="${ink}"><title>Observed mean\n${esc(s.xlabel)}: ${tipNum(p[0])}\n${esc(s.ylabel)}: ${tipNum(p[1])}\n${esc(s.zlabel || 'Response')}: ${tipNum(p[2])}</title></circle>` });
+    });
+    if (s.optimum) {
+      const o = P(nx(s.optimum[0]), ny(s.optimum[1]), nz(s.optimum[2]));
+      items.push({ d: 99, svg: `<circle cx="${o[0]}" cy="${o[1]}" r="6" fill="${pal[1]}" stroke="${ink}" stroke-width="1.4"><title>${esc(s.optimum_label || 'Optimum')}\n${esc(s.xlabel)}: ${tipNum(s.optimum[0])}\n${esc(s.ylabel)}: ${tipNum(s.optimum[1])}\nPredicted ${esc(s.zlabel || 'response')}: ${tipNum(s.optimum[2])}</title></circle>` });
+    }
+  } else {
+    s.points.forEach(p => {
+      const a = P(nx(p.x), ny(p.y), nz(p.z));
+      items.push({ d: a[2], svg: `<circle cx="${a[0]}" cy="${a[1]}" r="${(3.2 + a[2] * 0.8).toFixed(2)}" fill="${pal[(p.group || 0) % pal.length]}" fill-opacity="0.85" stroke="${th.bg}" stroke-width="0.8"><title>${esc(p.label)}\n${esc(s.xlabel || 'X')}: ${tipNum(p.x)}\n${esc(s.ylabel || 'Y')}: ${tipNum(p.y)}\n${esc(s.zlabel || 'Z')}: ${tipNum(p.z)}</title></circle>` });
+    });
+    const vmax = Math.max(...(s.vectors || []).map(v => Math.hypot(v.x, v.y, v.z)), 1e-9);
+    (s.vectors || []).forEach(v => {
+      const k = 0.95 / vmax, o = P(0, 0, 0), e = P(v.x * k, v.y * k, v.z * k * 0.7);
+      items.push({ d: e[2], svg: `<line x1="${o[0]}" y1="${o[1]}" x2="${e[0]}" y2="${e[1]}" stroke="${pal[1]}" stroke-width="1.6"/><text x="${e[0]}" y="${e[1] - 4}" font-size="11" fill="${ink}" text-anchor="middle">${esc(v.label)}</text>` });
+    });
+  }
+  items.sort((a, b) => a.d - b.d);
+  out += items.map(i => i.svg).join('');
+  let legend = '';
+  if (sec.kind === 'surface3d') {
+    const lw = Math.min(160, W * 0.3);
+    for (let k = 0; k < 20; k++) legend += `<rect x="${W - lw - 14 + k * lw / 20}" y="10" width="${lw / 20 + 0.5}" height="9" fill="${ramp(k / 19)}"/>`;
+    legend += `<text x="${W - lw - 14}" y="32" font-size="10.5" fill="${muted}">${esc(fmtTick(z0))}</text><text x="${W - 14}" y="32" font-size="10.5" fill="${muted}" text-anchor="end">${esc(fmtTick(z0 + zr))}</text>`;
+  }
+  const hint = opts.export ? '' : `<text x="12" y="${H - 10}" font-size="10.5" fill="${muted}">Drag or use arrow keys to rotate</text>`;
+  return head(H) + out + legend + hint + '</svg>';
+}
+
+/** Filled contour map with iso-lines (marching squares) for a surface grid. */
+function contourMap(sec, W, th) {
+  const s = sec.spec, { ink, muted, pal, head } = th;
+  const H = Math.round(Math.min(520, Math.max(300, W * 0.7)));
+  const m = { l: 60, r: 70, t: 14, b: 46 };
+  const zf = s.z.flat(), zlo = Math.min(...zf), zhi = Math.max(...zf), zr = (zhi - zlo) || 1;
+  const nxs = s.x.length, nys = s.y.length;
+  const X = i => m.l + (W - m.l - m.r) * i / (nxs - 1), Y = j => H - m.b - (H - m.t - m.b) * j / (nys - 1);
+  const xv = v => m.l + (W - m.l - m.r) * (v - s.x[0]) / ((s.x[nxs - 1] - s.x[0]) || 1);
+  const yv = v => H - m.b - (H - m.t - m.b) * (v - s.y[0]) / ((s.y[nys - 1] - s.y[0]) || 1);
+  let out = '';
+  for (let j = 0; j < nys - 1; j++) {
+    for (let i = 0; i < nxs - 1; i++) {
+      const zmean = (s.z[j][i] + s.z[j][i + 1] + s.z[j + 1][i] + s.z[j + 1][i + 1]) / 4;
+      out += `<rect x="${X(i)}" y="${Y(j + 1)}" width="${X(i + 1) - X(i) + 0.4}" height="${Y(j) - Y(j + 1) + 0.4}" fill="${ramp((zmean - zlo) / zr)}"><title>Predicted ${esc(s.zlabel || 'response')}: ${tipNum(zmean)}\n${esc(s.xlabel)}: ${tipNum((s.x[i] + s.x[i + 1]) / 2)}\n${esc(s.ylabel)}: ${tipNum((s.y[j] + s.y[j + 1]) / 2)}</title></rect>`;
+    }
+  }
+  const levels = niceTicks(zlo, zhi, 8).filter(v => v > zlo && v < zhi);
+  levels.forEach(L => {
+    let d = '';
+    for (let j = 0; j < nys - 1; j++) {
+      for (let i = 0; i < nxs - 1; i++) {
+        const c = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]];
+        const v = c.map(([a, b]) => s.z[b][a]);
+        const pts = [];
+        for (let e = 0; e < 4; e++) {
+          const a = v[e], b = v[(e + 1) % 4];
+          if ((a < L) !== (b < L)) {
+            const f = (L - a) / (b - a);
+            const [i0, j0] = c[e], [i1, j1] = c[(e + 1) % 4];
+            pts.push([X(i0 + (i1 - i0) * f), Y(j0 + (j1 - j0) * f)]);
+          }
+        }
+        for (let k = 0; k + 1 < pts.length; k += 2) d += `M${pts[k][0].toFixed(1)} ${pts[k][1].toFixed(1)}L${pts[k + 1][0].toFixed(1)} ${pts[k + 1][1].toFixed(1)}`;
+      }
+    }
+    if (d) out += `<path d="${d}" fill="none" stroke="${ink}" stroke-opacity="0.55" stroke-width="0.9"/>`;
+  });
+  s.points.forEach(p => { out += `<circle cx="${xv(p[0])}" cy="${yv(p[1])}" r="2.4" fill="${ink}" fill-opacity="0.7"/>`; });
+  if (s.optimum) out += `<circle cx="${xv(s.optimum[0])}" cy="${yv(s.optimum[1])}" r="6" fill="${pal[1]}" stroke="${ink}" stroke-width="1.4"><title>${esc(s.optimum_label || 'Optimum')}</title></circle>`;
+  out += `<rect x="${m.l}" y="${m.t}" width="${W - m.l - m.r}" height="${H - m.t - m.b}" fill="none" stroke="${ink}"/>`;
+  niceTicks(s.x[0], s.x[nxs - 1], 5).filter(v => v >= s.x[0] - 1e-9 && v <= s.x[nxs - 1] + 1e-9).forEach(v => {
+    out += `<text x="${xv(v)}" y="${H - m.b + 15}" font-size="10.5" fill="${muted}" text-anchor="middle">${esc(fmtTick(v))}</text>`;
+  });
+  niceTicks(s.y[0], s.y[nys - 1], 5).filter(v => v >= s.y[0] - 1e-9 && v <= s.y[nys - 1] + 1e-9).forEach(v => {
+    out += `<text x="${m.l - 6}" y="${yv(v) + 4}" font-size="10.5" fill="${muted}" text-anchor="end">${esc(fmtTick(v))}</text>`;
+  });
+  out += `<text x="${(m.l + W - m.r) / 2}" y="${H - 8}" font-size="12" fill="${ink}" text-anchor="middle">${esc(s.xlabel)}</text>
+    <text transform="translate(16 ${(m.t + H - m.b) / 2}) rotate(-90)" font-size="12" fill="${ink}" text-anchor="middle">${esc(s.ylabel)}</text>`;
+  for (let k = 0; k < 24; k++) out += `<rect x="${W - m.r + 18}" y="${m.t + (H - m.t - m.b) * (1 - (k + 1) / 24)}" width="14" height="${(H - m.t - m.b) / 24 + 0.5}" fill="${ramp(k / 23)}"/>`;
+  out += `<text x="${W - m.r + 36}" y="${m.t + 10}" font-size="10.5" fill="${muted}">${esc(fmtTick(zhi))}</text>
+    <text x="${W - m.r + 36}" y="${H - m.b}" font-size="10.5" fill="${muted}">${esc(fmtTick(zlo))}</text>`;
+  return head(H) + out + '</svg>';
+}
+
+/** Field map of a randomized layout: one coloured cell per plot. Wide fields scroll inside the figure. */
+function fieldMap(sec, W, th) {
+  const s = sec.spec, { ink, muted, bg, pal, head } = th;
+  const gut = s.group_rows ? 58 : 0;                     // left gutter for block labels
+  const cw = Math.max(52, Math.min(110, (W - 30 - gut) / s.cols)), ch = 46, gap = s.group_rows ? 10 : 4, pad = 14;
+  const width = Math.max(W, pad * 2 + gut + s.cols * cw);
+  const legendRows = Math.ceil(s.legend.length / Math.max(1, Math.floor((width - 2 * pad) / 120)));
+  const H = pad * 2 + s.rows * (ch + gap) + legendRows * 20 + 8;
+  const shade = k => pal[k % pal.length];
+  const op = k => (k < pal.length ? 0.35 : 0.65);
+  let out = '';
+  s.plots.forEach((p, n) => {
+    const x = pad + gut + (p.col - 1) * cw, y = pad + (p.row - 1) * (ch + gap);
+    const lab = String(p.label);
+    const fit = Math.floor((cw - 8) / 6.5);
+    out += `<g><title>Plot ${esc(p.plot)}\nTreatment: ${esc(lab)}\nRow ${esc(p.row)}, column ${esc(p.col)}${p.block ? ` (block ${esc(p.block)})` : ''}</title><rect class="gpt" style="--i:${n}" x="${x + 1.5}" y="${y}" width="${cw - 3}" height="${ch}" rx="5" fill="${shade(p.key)}" fill-opacity="${op(p.key)}" stroke="${shade(p.key)}" stroke-width="1.4"/>
+      <text x="${x + 6}" y="${y + 14}" font-size="10" fill="${muted}">${esc(p.plot)}</text>
+      <text x="${x + cw / 2}" y="${y + 33}" font-size="12" font-weight="650" fill="${ink}" text-anchor="middle">${esc(lab.length > fit ? lab.slice(0, fit - 1) + '…' : lab)}</text></g>`;
+  });
+  if (s.group_rows) {
+    for (let r = 1; r <= s.rows; r++) out += `<text x="${pad + gut - 8}" y="${pad + (r - 1) * (ch + gap) + ch / 2 + 4}" font-size="11" fill="${muted}" text-anchor="end">Block ${r}</text>`;
+  }
+  const per = Math.max(1, Math.floor((width - 2 * pad - gut) / 120));
+  const ly = pad + s.rows * (ch + gap) + 6;
+  s.legend.forEach((n, k) => {
+    out += `<rect x="${pad + gut + (k % per) * 120}" y="${ly + Math.floor(k / per) * 20}" width="12" height="12" rx="2" fill="${shade(k)}" fill-opacity="${op(k)}" stroke="${shade(k)}"/>
+      <text x="${pad + gut + (k % per) * 120 + 17}" y="${ly + Math.floor(k / per) * 20 + 10}" font-size="11" fill="${ink}">${esc(String(n).slice(0, 15))}</text>`;
+  });
+  return head(H).replace(`width="${W}"`, `width="${width}"`).replace(`viewBox="0 0 ${W} ${H}"`, `viewBox="0 0 ${width} ${H}"`).replace(`<rect width="${W}"`, `<rect width="${width}"`) + out + '</svg>';
+}
+
+function graphSVG(sec, W, opts) {
+  const s = sec.spec, ink = css('--ink'), muted = css('--muted'), grid = css('--line'), bg = css('--surface'), pal = palette();
+  const head = (H) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, Segoe UI, sans-serif"><rect width="${W}" height="${H}" fill="${bg}"/>`;
+  if (sec.kind === 'bars' || sec.kind === 'box') {
+    const gs = s.groups;
+    const vals = sec.kind === 'bars'
+      ? gs.flatMap(g => [g.mean - g.err, g.mean + g.err, ...(g.points || [])])
+      : gs.flatMap(g => [g.min, g.max]);
+    const lo = Math.min(0, ...vals), hi = Math.max(...vals);
+    const names = gs.map(g => g.name);
+    let H = 300;
+    const probe = xLabels(names, () => 0, 0, W, ink);
+    const m = { l: 56, r: 14, t: 14, b: 30 + probe.extra };
+    H += probe.extra;
+    const f = frame(W, H, m, lo, hi + (hi - lo) * 0.06, s.ylabel || '', ink, muted, grid);
+    const slot = (W - m.l - m.r) / gs.length;
+    const cx = i => m.l + slot * (i + 0.5);
+    const bw = Math.min(56, slot * 0.6);
+    let body = '';
+    gs.forEach((g, i) => {
+      const col = pal[i % pal.length];
+      if (sec.kind === 'bars') {
+        const top = f.sy(g.mean), zero = f.sy(Math.max(f.y0, 0));
+        const e1 = f.sy(g.mean + g.err), e2 = f.sy(g.mean - g.err);
+        const n = (g.points || []).length;
+        body += `<g><title>${esc(g.name)}\nMean: ${tipNum(g.mean)}\n${esc((s.err_label || 'Mean ± error').replace(/^Mean\s*/, ''))}: ${tipNum(g.err)}${n ? `\nn: ${n}` : ''}</title>
+          <rect class="gbar" style="--i:${i}" x="${cx(i) - bw / 2}" y="${Math.min(top, zero)}" width="${bw}" height="${Math.abs(zero - top)}" fill="${col}" fill-opacity="0.28" stroke="${col}" stroke-width="1.5"/>
+          <line x1="${cx(i)}" x2="${cx(i)}" y1="${e1}" y2="${e2}" stroke="${ink}" stroke-width="1.4"/>
+          <line x1="${cx(i) - bw / 5}" x2="${cx(i) + bw / 5}" y1="${e1}" y2="${e1}" stroke="${ink}" stroke-width="1.4"/>
+          <line x1="${cx(i) - bw / 5}" x2="${cx(i) + bw / 5}" y1="${e2}" y2="${e2}" stroke="${ink}" stroke-width="1.4"/></g>`;
+        (g.points || []).forEach((v, k) => {
+          const jit = ((k * 37) % 11 - 5) / 5 * bw * 0.28;      // deterministic jitter
+          body += `<circle class="gpt" style="--i:${i}" cx="${cx(i) + jit}" cy="${f.sy(v)}" r="3" fill="${col}" stroke="${bg}" stroke-width="0.8"><title>${esc(g.name)}\nValue ${k + 1} of ${n}: ${tipNum(v)}</title></circle>`;
+        });
+      } else {
+        body += `<g><title>${esc(g.name)}\nMaximum: ${tipNum(g.max)}\n75th percentile: ${tipNum(g.q3)}\nMedian: ${tipNum(g.median)}\n25th percentile: ${tipNum(g.q1)}\nMinimum: ${tipNum(g.min)}</title>
+          <line x1="${cx(i)}" x2="${cx(i)}" y1="${f.sy(g.max)}" y2="${f.sy(g.q3)}" stroke="${ink}"/>
+          <line x1="${cx(i)}" x2="${cx(i)}" y1="${f.sy(g.q1)}" y2="${f.sy(g.min)}" stroke="${ink}"/>
+          <line x1="${cx(i) - bw / 4}" x2="${cx(i) + bw / 4}" y1="${f.sy(g.max)}" y2="${f.sy(g.max)}" stroke="${ink}"/>
+          <line x1="${cx(i) - bw / 4}" x2="${cx(i) + bw / 4}" y1="${f.sy(g.min)}" y2="${f.sy(g.min)}" stroke="${ink}"/>
+          <rect class="gbar" style="--i:${i}" x="${cx(i) - bw / 2}" y="${f.sy(g.q3)}" width="${bw}" height="${Math.max(1, f.sy(g.q1) - f.sy(g.q3))}" fill="${col}" fill-opacity="0.28" stroke="${col}" stroke-width="1.5"/>
+          <line x1="${cx(i) - bw / 2}" x2="${cx(i) + bw / 2}" y1="${f.sy(g.median)}" y2="${f.sy(g.median)}" stroke="${ink}" stroke-width="2"/></g>`;
+      }
+    });
+    const xl = xLabels(names, cx, H - m.b, W, ink);
+    const cap = s.err_label ? `<text x="${W - m.r}" y="${m.t + 2}" text-anchor="end" font-size="11" fill="${muted}">${esc(s.err_label)}</text>` : '';
+    return head(H) + f.g + body + xl.svg + cap + '</svg>';
+  }
+  if (sec.kind === 'grouped') {
+    const cats = s.categories, ser = s.series;
+    const vals = ser.flatMap(x => x.means.flatMap((v, i) => [v - x.errs[i], v + x.errs[i]]));
+    const lo = Math.min(0, ...vals), hi = Math.max(...vals);
+    const legendRows = Math.ceil(ser.length / Math.max(1, Math.floor((W - 60) / 120)));
+    const m = { l: 56, r: 14, t: 16 + legendRows * 18, b: 34 };
+    const H = 300 + legendRows * 18;
+    const f = frame(W, H, m, lo, hi + (hi - lo) * 0.06, s.ylabel || '', ink, muted, grid);
+    const slot = (W - m.l - m.r) / cats.length;
+    const bw = Math.min(40, slot * 0.8 / ser.length);
+    const cx = i => m.l + slot * (i + 0.5);
+    let body = '';
+    ser.forEach((x, k) => {
+      const col = pal[k % pal.length];
+      x.means.forEach((v, i) => {
+        const bx = cx(i) - (ser.length * bw) / 2 + k * bw;
+        const top = f.sy(v), zero = f.sy(Math.max(f.y0, 0));
+        body += `<rect class="gbar" style="--i:${i}" x="${bx + 1}" y="${Math.min(top, zero)}" width="${bw - 2}" height="${Math.abs(zero - top)}" fill="${col}" fill-opacity="0.8"><title>${esc(cats[i])} · ${esc(x.name)}\nMean: ${tipNum(v)}\n${esc((s.err_label || 'Mean ± error').replace(/^Mean\s*/, ''))}: ${tipNum(x.errs[i])}</title></rect>`;
+        const e1 = f.sy(v + x.errs[i]), e2 = f.sy(v - x.errs[i]), mx = bx + bw / 2;
+        body += `<line x1="${mx}" x2="${mx}" y1="${e1}" y2="${e2}" stroke="${ink}" stroke-width="1.2"/>
+          <line x1="${mx - bw / 5}" x2="${mx + bw / 5}" y1="${e1}" y2="${e1}" stroke="${ink}" stroke-width="1.2"/>`;
+      });
+    });
+    const per = Math.max(1, Math.floor((W - 60) / 120));
+    const legend = ser.map((x, k) => `<rect x="${m.l + (k % per) * 120}" y="${6 + Math.floor(k / per) * 18}" width="11" height="11" fill="${pal[k % pal.length]}"/>
+      <text x="${m.l + (k % per) * 120 + 16}" y="${15 + Math.floor(k / per) * 18}" font-size="11.5" fill="${ink}">${esc(String(x.name).slice(0, 16))}</text>`).join('');
+    const xl = xLabels(cats, cx, H - m.b, W, ink);
+    return head(H) + f.g + body + legend + xl.svg + `<text x="${W - m.r}" y="${m.t - 4}" text-anchor="end" font-size="11" fill="${muted}">${esc(s.err_label || '')}</text></svg>`;
+  }
+  if (sec.kind === 'surface3d' || sec.kind === 'scatter3d') return view3d(sec, W, opts || {}, { ink, muted, grid, bg, pal, head });
+  if (sec.kind === 'field') return fieldMap(sec, W, { ink, muted, bg, pal, head });
+  // xy and step share a numeric x axis
+  const all = (s.series || []).flatMap(x => x.points.concat(x.censored || [])).concat((s.curves || []).flatMap(c => c.points));
+  const xs = all.map(p => p[0]), ys = all.map(p => p[1]);
+  const xlo = Math.min(...xs), xhi = Math.max(...xs);
+  const ylo = sec.kind === 'step' ? 0 : (s.ymin ?? Math.min(...ys)), yhi = sec.kind === 'step' ? 1 : (s.ymax ?? Math.max(...ys));
+  const nLegend = (s.series || []).length + (s.curves || []).length;
+  const perRow = Math.max(1, Math.floor((W - 60) / 140));
+  const legendRows = (s.series || []).length > 1 || (s.curves || []).length ? Math.ceil(nLegend / perRow) : 0;
+  const m = { l: 56, r: 16, t: 14 + legendRows * 18, b: 44 };
+  const H = 320;
+  const f = frame(W, H, m, ylo, yhi + (sec.kind === 'step' || s.ymax != null ? 0 : (yhi - ylo) * 0.05), s.ylabel || '', ink, muted, grid);
+  const xt = niceTicks(xlo, xhi);
+  const x0 = xt[0], x1 = xt[xt.length - 1];
+  const sx = v => m.l + (W - m.l - m.r) * (v - x0) / ((x1 - x0) || 1);
+  let body = xt.map(v => `<text x="${sx(v)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="${muted}">${esc(fmtTick(v))}</text>
+    <line x1="${sx(v)}" x2="${sx(v)}" y1="${H - m.b}" y2="${H - m.b + 4}" stroke="${ink}"/>`).join('');
+  body += `<text x="${(m.l + W - m.r) / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${ink}">${esc(s.xlabel || '')}</text>`;
+  const legendItems = [];
+  if (s.hline != null) {
+    body += `<line x1="${m.l}" x2="${W - m.r}" y1="${f.sy(s.hline)}" y2="${f.sy(s.hline)}" stroke="${muted}" stroke-dasharray="5 4"/>
+      <text x="${W - m.r}" y="${f.sy(s.hline) - 4}" font-size="10.5" fill="${muted}" text-anchor="end">${esc(s.hline * 100)}%</text>`;
+  }
+  if (sec.kind === 'step') {
+    s.series.forEach((x, k) => {
+      const col = pal[k % pal.length];
+      let d = '';
+      x.points.forEach(([t, v], i) => { d += i ? `H${sx(t)}V${f.sy(v)}` : `M${sx(t)} ${f.sy(v)}`; });
+      const tmax = Math.max(...x.points.map(p => p[0]), ...(x.censored || []).map(p => p[0]));
+      d += `H${sx(tmax)}`;
+      body += `<path class="gline" pathLength="1" d="${d}" fill="none" stroke="${col}" stroke-width="2"><title>${esc(x.name)}</title></path>`;
+      // invisible hit targets at every step so each event can be inspected
+      x.points.forEach(([t, v], i) => {
+        if (!i) return;
+        body += `<circle cx="${sx(t)}" cy="${f.sy(v)}" r="7" fill="${col}" fill-opacity="0"><title>${esc(x.name)}\nTime: ${tipNum(t)}\nSurviving: ${tipNum(v * 100)}%</title></circle>`;
+      });
+      (x.censored || []).forEach(([t, v]) => { body += `<line x1="${sx(t)}" x2="${sx(t)}" y1="${f.sy(v) - 5}" y2="${f.sy(v) + 5}" stroke="${col}" stroke-width="1.6"><title>${esc(x.name)}\nCensored at time ${tipNum(t)}\nSurviving: ${tipNum(v * 100)}%</title></line>`; });
+      legendItems.push([x.name, col]);
+    });
+  } else {
+    (s.series || []).forEach((x, k) => {
+      const col = pal[k % pal.length];
+      x.points.forEach(([a, b]) => { body += `<circle cx="${sx(a)}" cy="${f.sy(b)}" r="3.4" fill="${col}" fill-opacity="0.75" class="gpt"><title>${esc(x.name)}\n${esc(s.xlabel || 'X')}: ${tipNum(a)}\n${esc(s.ylabel || 'Y')}: ${tipNum(b)}</title></circle>`; });
+      legendItems.push([x.name, col]);
+    });
+    (s.curves || []).forEach((c, k) => {
+      const col = pal[(k + 1) % pal.length];
+      body += `<path d="${c.points.map(([a, b], i) => `${i ? 'L' : 'M'}${sx(a)} ${f.sy(b)}`).join('')}" fill="none" stroke="${col}" stroke-width="2.2" class="gline" pathLength="1"><title>${esc(c.name)}</title></path>`;
+      if (c.points.length <= 60) {        // short curves (e.g. power by replications): inspect every point
+        c.points.forEach(([a, b]) => { body += `<circle cx="${sx(a)}" cy="${f.sy(b)}" r="6" fill="${col}" fill-opacity="0"><title>${esc(c.name)}\n${esc(s.xlabel || 'X')}: ${tipNum(a)}\n${esc(s.ylabel || 'Y')}: ${tipNum(b)}</title></circle>`; });
+      }
+      legendItems.push([c.name, col]);
+    });
+  }
+  if (legendRows) body += legendItems.map(([n, col], k) => `<rect x="${m.l + (k % perRow) * 140}" y="${6 + Math.floor(k / perRow) * 18}" width="11" height="11" fill="${col}"/>
+    <text x="${m.l + (k % perRow) * 140 + 16}" y="${15 + Math.floor(k / perRow) * 18}" font-size="11.5" fill="${ink}">${esc(String(n).slice(0, 18))}</text>`).join('');
+  return head(H) + f.g + body + '</svg>';
+}
+
+/** Move each SVG <title> into data-tip so our instant tooltip replaces the slow native one. */
+function liveTips(fig) {
+  fig.querySelectorAll('title').forEach(t => {
+    if (t.parentNode && t.parentNode.tagName !== 'svg') t.parentNode.setAttribute('data-tip', t.textContent);
+    t.remove();
+  });
+}
+
+let tipEl = null;
+function showTip(target, x, y) {
+  const host = target && target.closest && target.closest('[data-tip]');
+  if (!host || !host.closest('#out .chart')) { hideTip(); return; }
+  if (!tipEl) {
+    tipEl = document.createElement('div');
+    tipEl.className = 'chart-tip';
+    tipEl.setAttribute('role', 'tooltip');
+    document.body.appendChild(tipEl);
+  }
+  const [head, ...rest] = host.getAttribute('data-tip').split('\n');
+  tipEl.innerHTML = `<b>${esc(head)}</b>${rest.map(l => `<span>${esc(l)}</span>`).join('')}`;
+  tipEl.hidden = false;
+  const r = tipEl.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
+  let left = x + 14, top = y + 14;
+  if (left + r.width > vw - 8) left = Math.max(8, x - r.width - 14);   // keep the tooltip on screen
+  if (top + r.height > vh - 8) top = Math.max(8, y - r.height - 14);
+  tipEl.style.left = `${left}px`;
+  tipEl.style.top = `${top}px`;
+}
+function hideTip() { if (tipEl) tipEl.hidden = true; }
+
+function drawCharts(force = false) {
+  if (!state.lastResult) return;
+  $$('#out .chart').forEach(fig => {
+    if (fig.hidden) return;
+    const sec = state.lastResult.sections[+fig.dataset.i];
+    const W = Math.max(260, Math.min(sec.type === 'chart' ? 820 : 760, Math.floor(fig.clientWidth)));
+    if (!force && fig.dataset.w === String(W)) return;
+    if (sec.type === 'chart') fig.innerHTML = graphSVG(sec, W, fig.dataset);
+    else { const items = chartItems(sec); if (!items) return; fig.innerHTML = chartSVG(items, W); }
+    liveTips(fig);
+    fig.dataset.w = String(W);
+  });
+}
+
+let rotFrame = 0;
+function rotate(fig, az, el) {
+  fig.dataset.az = String(((az + 540) % 360) - 180);
+  fig.dataset.el = String(Math.max(-5, Math.min(89, el)));
+  cancelAnimationFrame(rotFrame);
+  rotFrame = requestAnimationFrame(() => redraw(fig));
+}
+function redraw(fig) {
+  const sec = state.lastResult.sections[+fig.dataset.i];
+  const W = Math.max(260, Math.min(820, Math.floor(fig.clientWidth)));
+  fig.innerHTML = graphSVG(sec, W, fig.dataset);
+  liveTips(fig);
+  fig.dataset.w = String(W);
+}
+
+/* ---------- exports: graphs are re-drawn in the light theme at a fixed publication width ---------- */
+const EXPORT_FONT = 'Arial, Helvetica, sans-serif';
+const EXPORT_W = 860;
+
+function withLightTheme(fn) {
+  const root = document.documentElement, prev = root.dataset.theme;
+  root.dataset.theme = 'light';
+  try { return fn(); } finally { if (prev === undefined) delete root.dataset.theme; else root.dataset.theme = prev; }
+}
+
+/** Light-theme SVG of the graph in section i (a chart section or a mean-comparison table). */
+function exportChart(i, W = EXPORT_W) {
+  const sec = state.lastResult.sections[i];
+  const fig = $(`#sec${i} .chart`);
+  const svg = withLightTheme(() => (sec.type === 'chart'
+    ? graphSVG(sec, W, { ...(fig ? fig.dataset : {}), export: true })
+    : chartSVG(chartItems(sec), W)));
+  const m = svg.match(/width="([\d.]+)" height="([\d.]+)"/);
+  return { svg: svg.replace(/font-family="[^"]*"/, `font-family="${EXPORT_FONT}"`), w: +m[1], h: +m[2],
+           title: sec.type === 'chart' ? sec.title : sec.heading };
+}
+
+/** Publication frame: white page, title, analysis name, and a small source line. */
+function framedSVG(i) {
+  const { svg, w, h, title } = exportChart(i);
+  const pad = 28, top = 66, foot = 30, W = w + pad * 2, H = h + top + foot;
+  const inner = svg.replace(/^<svg/, `<svg x="${pad}" y="${top}"`);
+  const date = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  return { w: W, h: H, svg: `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="${EXPORT_FONT}">
+  <rect width="${W}" height="${H}" fill="#ffffff"/>
+  <text x="${pad}" y="32" font-size="18" font-weight="700" fill="#1b2a20">${esc(title)}</text>
+  <text x="${pad}" y="52" font-size="12.5" fill="#56665a">${esc(state.lastResult.title)}</text>
+  <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#2e6b3f" stroke-width="1.5"/>
+  ${inner}
+  <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)}</text>
+</svg>` };
+}
+
+function svgToPng(svg, w, h, scale = 3) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = Math.round(w * scale); c.height = Math.round(h * scale);
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, c.width, c.height);
+      ctx.scale(scale, scale);
+      ctx.drawImage(img, 0, 0);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => (b ? resolve(b) : reject(new Error('PNG failed'))), 'image/png');
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('SVG could not be rendered')); };
+    img.src = url;
+  });
+}
+
+const blobToB64 = b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(String(fr.result).split(',')[1]); fr.readAsDataURL(b); });
+const fileStem = s => String(s).replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 48) || 'chart';
+
+async function downloadChart(i, kind) {
+  const f = framedSVG(i);
+  const name = `${state.current.id}_${fileStem(state.lastResult.sections[i].title || state.lastResult.sections[i].heading)}`;
+  if (kind === 'svg') { download(new Blob([f.svg], { type: 'image/svg+xml' }), name + '.svg'); toast('SVG downloaded'); return; }
+  try { download(await svgToPng(f.svg, f.w, f.h, 3), name + '.png'); toast('PNG downloaded (300 dpi at print size)'); }
+  catch (e) { toast('PNG export failed — try SVG'); }
+}
+
+/** Settings and data that produced the result, for the report header and the Excel "Input data" sheet. */
+function inputSummary() {
+  return state.current.fields.map(f => {
+    const el = $('#f_' + f.name);
+    let v = el ? el.value : '';
+    if (f.type === 'select' && el) v = el.options[el.selectedIndex] ? el.options[el.selectedIndex].text : v;
+    return [f.label, v];
+  });
+}
+
+function render(res) {
+  const out = $('#out');
+  const tables = res.sections.filter(s => s.type === 'table');
+  let html = printHeader(res) + `<div class="res-head"><div><p class="crumb">Results</p><h2>${esc(res.title)}</h2></div>
+    <div class="res-actions">
+      <button class="mini" data-act="copy-all">Copy all</button>
+      <button class="mini" data-act="xlsx">Excel</button>
+      <button class="mini" data-act="csv">CSV</button>
+      <button class="mini" data-act="print">Print / PDF</button>
+    </div></div>`;
+  if (tables.length > 4) {
+    html += `<nav class="toc" aria-label="Result sections">${res.sections.map((s, i) => s.type === 'table'
+      ? `<a href="#sec${i}">${esc(s.heading.length > 42 ? s.heading.slice(0, 40) + '…' : s.heading)}</a>` : '').join('')}</nav>`;
+  }
+  res.sections.forEach((s, i) => {
+    if (s.type === 'table') {
+      const chart = chartItems(s) !== null;
+      html += `<section class="sec" id="sec${i}">
+        <div class="sec-head"><h3>${esc(s.heading)}</h3>
+          <div class="sec-tools">${chart ? `<button class="mini" data-act="toggle-chart" data-i="${i}">Hide chart</button>
+            <button class="mini" data-act="svg" data-i="${i}">SVG</button><button class="mini" data-act="png" data-i="${i}">PNG</button>` : ''}
+          <button class="mini" data-act="copy" data-i="${i}">Copy</button></div></div>
+        ${chart ? `<figure class="chart" data-i="${i}" role="img" aria-label="Bar chart of ${esc(s.heading)}"></figure>` : ''}
+        <div class="tbl" tabindex="0" role="region" aria-label="${esc(s.heading)}"><table>
+          <thead><tr>${s.columns.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
+          <tbody>${s.rows.map(r => `<tr>${r.map((v, j) => {
+            const tip = starTip(v);
+            return `<td class="${cellClass(s.columns[j] || '', v)}${tip ? ' has-tip' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(v)}</td>`;
+          }).join('')}</tr>`).join('')}</tbody>
+        </table></div>${sigKey(s.rows)}</section>`;
+    } else if (s.type === 'chart') {
+      html += `<section class="sec" id="sec${i}">
+        <div class="sec-head"><h3>${esc(s.title)}</h3>
+          <div class="sec-tools">${s.kind === 'surface3d' ? `<button class="mini" data-act="contour" data-i="${i}">Contour view</button>` : ''}
+          ${/3d$/.test(s.kind) ? `<button class="mini" data-act="reset3d" data-i="${i}">Reset view</button>` : ''}
+          <button class="mini" data-act="svg" data-i="${i}">SVG</button>
+          <button class="mini" data-act="png" data-i="${i}">PNG</button></div></div>
+        <figure class="chart graph${/3d$/.test(s.kind) ? ' rot' : ''}${s.kind === 'field' ? ' scrollx' : ''}" data-i="${i}" data-kind="${esc(s.kind)}"
+          role="img" aria-label="${esc(s.title)}${/3d$/.test(s.kind) ? ' — drag or use the arrow keys to rotate' : ''}" ${/3d$/.test(s.kind) ? 'tabindex="0"' : ''}></figure></section>`;
+    } else if (s.type === 'note') {
+      const warn = /warning/i.test(s.heading || '');
+      html += `<div class="note${warn ? ' warn' : ''}">${s.heading ? `<b>${esc(s.heading)}:</b> ` : ''}${esc(s.text)}</div>`;
+    }
+  });
+  out.innerHTML = html;
+  out.hidden = false;
+  enter(out);
+  $$('.sec', out).forEach((sec, k) => sec.style.setProperty('--si', String(Math.min(k, 12))));
+  animateCharts(out);
+  drawCharts();
+  out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
+async function copyText(text, what) {
+  try { await navigator.clipboard.writeText(text); toast(`${what} copied — paste into Excel or Word`); }
+  catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+}
+function downloadCSV() {
+  const q = v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
+  let csv = q(state.lastResult.title) + '\n\n';
+  state.lastResult.sections.forEach(s => {
+    if (s.type === 'table') csv += q(s.heading) + '\n' + [s.columns, ...s.rows].map(r => r.map(q).join(',')).join('\n') + '\n\n';
+    else if (s.type === 'note') csv += q(s.text) + '\n\n';
+  });
+  download(new Blob(['﻿' + csv], { type: 'text/csv' }), state.current.id + '_results.csv');
+}
+async function downloadXLSX() {
+  toast('Preparing Excel file…');
+  const charts = [];
+  for (const fig of $$('#out .chart')) {
+    const i = +fig.dataset.i;
+    try {
+      const c = exportChart(i, 760);
+      charts.push({ i, png: await blobToB64(await svgToPng(c.svg, c.w, c.h, 2)), w: c.w, h: c.h,
+                    title: state.lastResult.sections[i].type === 'chart' ? c.title : '' });
+    } catch (e) { /* a graph that cannot be rendered is left out; the tables still export */ }
+  }
+  const r = await fetch('/api/export/xlsx', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ result: state.lastResult, charts, inputs: inputSummary(), module: state.current.name }) });
+  if (!r.ok) { toast('Excel export failed'); return; }
+  download(await r.blob(), `${state.current.id}_${fileStem(state.lastResult.title)}.xlsx`);
+  toast('Excel file downloaded');
+}
+
+/* ---------- print / PDF: light theme, report header, graphs re-drawn for paper ---------- */
+let printState = null;
+function beforePrint() {
+  if (!state.lastResult || printState) return;
+  printState = { title: document.title, theme: document.documentElement.dataset.theme };
+  document.documentElement.dataset.theme = 'light';
+  document.title = `${state.lastResult.title} — SK Stat`;      // browsers use it as the PDF file name
+  drawCharts(true);
+}
+function afterPrint() {
+  if (!printState) return;
+  document.title = printState.title;
+  if (printState.theme === undefined) delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = printState.theme;
+  printState = null;
+  drawCharts(true);
+}
+
+function printHeader(res) {
+  const now = new Date().toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+  const rows = inputSummary().map(([label, v]) => {
+    const text = String(v);
+    if (text.includes('\n')) {
+      const lines = text.trim().split('\n');
+      const blocks = text.trim().split(/\n\s*\n/).length;
+      return [label, `${lines.filter(l => l.trim()).length} rows${blocks > 1 ? ` in ${blocks} blocks` : ''} of data`];
+    }
+    return [label, text || '—'];
+  });
+  return `<div class="print-head">
+    <div class="ph-brand"><span class="ph-logo"></span>SK Stat <span>· statistics for agricultural research</span></div>
+    <h1>${esc(res.title)}</h1>
+    <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
+    <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+  </div>`;
+}
+
+/* ------------------------------------------------------------------ upload */
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+    fr.onerror = () => reject(fr.error);
+    fr.readAsDataURL(file);
+  });
+}
+
+async function startUpload(file, target, sheet = null) {
+  if (!file) return;
+  if (file.size > 5 * 1024 * 1024) { toast('File is larger than 5 MB'); return; }
+  let b64;
+  try { b64 = await readAsBase64(file); } catch (e) { toast('Could not read the file'); return; }
+  const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ filename: file.name, content_b64: b64, sheet }) });
+  const j = await r.json().catch(() => ({ detail: 'Upload failed' }));
+  if (!r.ok) {
+    const err = $('#err');
+    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(String(j.detail).replace(/^File problem:\s*/, ''))}</div></div>`;
+    return;
+  }
+  const hasNames = state.current.fields.some(f => f.name === 'names');
+  state.upload = { file, target, data: j, skipHeader: j.header_guess, skipCol: j.label_col_guess, namesFrom: 'none', hasNames };
+  if (state.current.raw) {
+    // this module reads headings and label columns itself, so import the sheet unchanged
+    Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false });
+  } else if (hasNames && !isLabelField(state.current.fields.find(f => f.name === target))) {
+    state.upload.namesFrom = j.label_col_guess ? 'col' : j.header_guess ? 'header' : 'none';
+  }
+  renderUpload();
+  const dlg = $('#uploadDlg');
+  if (!dlg.open) dlg.showModal();
+}
+
+function uploadRows() {
+  const u = state.upload;
+  let seenFirst = false;
+  return u.data.rows.map(r => {
+    if (!r.length) return { blank: true, cells: [] };
+    const header = !seenFirst;
+    seenFirst = true;
+    return { header, cells: r };
+  });
+}
+
+function renderUpload() {
+  const u = state.upload;
+  const d = u.data;
+  $('#uploadInfo').textContent = `${u.file.name} — ${d.n_rows} rows × ${d.n_cols} columns${d.sheet ? ` (sheet “${d.sheet}”)` : ''}.`;
+  const opts = [];
+  if (d.sheets && d.sheets.length > 1) {
+    opts.push(`<label>Sheet <select id="upSheet">${d.sheets.map(s => `<option ${s === d.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`);
+  }
+  opts.push(`<label><input type="checkbox" id="upHeader" ${u.skipHeader ? 'checked' : ''}> First row is a heading — leave it out</label>`);
+  opts.push(`<label><input type="checkbox" id="upCol" ${u.skipCol ? 'checked' : ''}> First column holds labels — leave it out</label>`);
+  if (u.hasNames) {
+    opts.push(`<label>Use as names <select id="upNames">
+      <option value="none" ${u.namesFrom === 'none' ? 'selected' : ''}>Don't change names</option>
+      <option value="col" ${u.namesFrom === 'col' ? 'selected' : ''}>First column (row labels)</option>
+      <option value="header" ${u.namesFrom === 'header' ? 'selected' : ''}>Heading row (column labels)</option></select></label>`);
+  }
+  $('#uploadOpts').innerHTML = opts.join('');
+  const rows = uploadRows().slice(0, 14);
+  const ncol = d.n_cols;
+  $('#uploadPreview').innerHTML = `<table><tbody>${rows.map(r => r.blank
+    ? `<tr class="blank"><td colspan="${ncol}"></td></tr>`
+    : `<tr class="${r.header && u.skipHeader ? 'cut' : ''}">${Array.from({ length: ncol }, (_, j) =>
+      `<td class="${j === 0 && u.skipCol ? 'cut' : ''}">${esc(r.cells[j] ?? '')}</td>`).join('')}</tr>`).join('')}
+    ${d.rows.length > 14 ? `<tr><td colspan="${ncol}" class="na">… ${d.rows.length - 14} more rows</td></tr>` : ''}</tbody></table>`;
+  const sheetSel = $('#upSheet');
+  if (sheetSel) sheetSel.onchange = () => startUpload(u.file, u.target, sheetSel.value);
+  $('#upHeader').onchange = e => { u.skipHeader = e.target.checked; renderUpload(); };
+  $('#upCol').onchange = e => { u.skipCol = e.target.checked; renderUpload(); };
+  const ns = $('#upNames');
+  if (ns) ns.onchange = e => { u.namesFrom = e.target.value; };
+}
+
+function insertUpload() {
+  const u = state.upload;
+  const rows = uploadRows();
+  const body = rows.filter(r => r.blank || !(r.header && u.skipHeader));
+  const lines = body.map(r => (r.blank ? '' : (u.skipCol ? r.cells.slice(1) : r.cells).join('\t')));
+  const ta = $('#f_' + u.target);
+  ta.value = lines.join('\n').replace(/^\n+|\n+$/g, '');
+  if (u.hasNames && u.namesFrom !== 'none') {
+    let names = [];
+    if (u.namesFrom === 'col') names = body.filter(r => !r.blank).map(r => r.cells[0]).filter(Boolean);
+    else { const h = rows.find(r => r.header); if (h) names = (u.skipCol ? h.cells.slice(1) : h.cells).filter(Boolean); }
+    // multi-block inputs repeat the row labels per block; keep the first block's set
+    names = [...new Set(names)];
+    if (names.length) $('#f_names').value = names.join(', ');
+  }
+  updateStatus(ta);
+  saveDraft();
+  const n = body.filter(r => !r.blank).length;
+  toast(`Imported ${n} rows into “${state.current.fields.find(f => f.name === u.target).label}”`);
+  ta.focus();
+}
+
+/* ------------------------------------------------------------------ events */
+/* ---------- adjustable menu width (desktop only; on phones the menu is a drawer) ---------- */
+const NAV_W = { min: 220, max: 480, def: 280, step: 16 };
+
+function setNavWidth(w, save = true) {
+  w = Math.round(Math.min(NAV_W.max, Math.max(NAV_W.min, w)));
+  document.documentElement.style.setProperty('--nav-w', w + 'px');
+  $('#navResizer').setAttribute('aria-valuenow', String(w));
+  if (save) store.set('opstat-nav-w', w);
+  return w;
+}
+
+function bindNavResizer() {
+  const handle = $('#navResizer');
+  const desktop = () => !matchMedia('(max-width: 900px)').matches;
+  let redraw = 0;
+  const changed = w => { setNavWidth(w); clearTimeout(redraw); redraw = setTimeout(() => drawCharts(true), 150); };
+  handle.addEventListener('pointerdown', e => {
+    if (!desktop() || e.button !== 0) return;
+    e.preventDefault();
+    handle.setPointerCapture(e.pointerId);
+    document.body.classList.add('resizing');
+    const left = $('#nav').getBoundingClientRect().left;
+    const move = ev => setNavWidth(ev.clientX - left, false);
+    const up = ev => {
+      handle.removeEventListener('pointermove', move);
+      handle.removeEventListener('pointerup', up);
+      handle.removeEventListener('pointercancel', up);
+      document.body.classList.remove('resizing');
+      changed(ev.clientX - left);
+    };
+    handle.addEventListener('pointermove', move);
+    handle.addEventListener('pointerup', up);
+    handle.addEventListener('pointercancel', up);
+  });
+  handle.addEventListener('dblclick', () => changed(NAV_W.def));
+  handle.addEventListener('keydown', e => {
+    const cur = Number(handle.getAttribute('aria-valuenow')) || NAV_W.def;
+    const next = { ArrowLeft: cur - NAV_W.step, ArrowRight: cur + NAV_W.step, Home: NAV_W.min, End: NAV_W.max }[e.key];
+    if (next === undefined) return;
+    e.preventDefault();
+    changed(next);
+  });
+}
+
+function bind() {
+  bindNavResizer();
+  $('#themeBtn').addEventListener('click', cycleTheme);
+  $('#helpBtn').addEventListener('click', () => $('#helpDlg').showModal());
+  // feedback can be opened from the header, the footer links and the help dialog
+  document.addEventListener('click', e => {
+    const t = e.target.closest('[data-feedback]');
+    if (t) { e.preventDefault(); openFeedback(t.dataset.feedback); return; }
+    if (e.target.closest('#feedbackDlg [data-close]')) $('#feedbackDlg').close();
+  });
+  $('#feedbackForm').addEventListener('submit', sendFeedback);
+  $('#feedbackForm').addEventListener('change', e => { if (e.target.name === 'kind') updateFeedbackPrompt(); });
+  $('#fbMessage').addEventListener('input', e => { $('#fbCount').textContent = String(e.target.value.length); });
+  $('#menuBtn').addEventListener('click', () => openNav(!$('#nav').classList.contains('open')));
+  $('#scrim').addEventListener('click', () => openNav(false));
+  $('#brand').addEventListener('click', e => {
+    e.preventDefault();
+    if (location.hash) history.pushState(null, '', location.pathname);   // Back returns to the analysis
+    showHome();
+  });
+  $('#search').addEventListener('input', e => buildNav(e.target.value));
+  $('#search').addEventListener('keydown', e => {
+    if (e.key === 'Enter') { const first = $('.nav-item'); if (first) select(first.dataset.id); }
+  });
+  $('#navList').addEventListener('click', e => {
+    const item = e.target.closest('.nav-item');
+    if (item) { select(item.dataset.id); $('#main').focus({ preventScroll: true }); return; }
+    const g = e.target.closest('.nav-group > button');
+    if (g) toggleGroup(g.parentElement.dataset.group);
+  });
+  window.addEventListener('hashchange', () => { const id = location.hash.slice(1); if (!state.current || id !== state.current.id) route(); });
+  $('#home').addEventListener('input', e => { if (e.target.id === 'homeSearch') homeSearch(e.target.value); });
+  $('#home').addEventListener('keydown', e => {
+    if (e.target.id === 'homeSearch' && e.key === 'Enter') { const first = $('#homeResults a'); if (first) location.hash = first.getAttribute('href'); }
+  });
+  $('#home').addEventListener('click', e => {
+    if (e.target.closest('[data-home=browse]')) $('#allAnalyses').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
+  const card = $('#formCard');
+  card.addEventListener('submit', e => { e.preventDefault(); run(); });
+  card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); saveDraft(); });
+  card.addEventListener('change', saveDraft);
+  card.addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const m = state.current;
+    const act = b.dataset.act;
+    if (act === 'upload') { const fi = $('#fileInput'); fi.dataset.target = b.dataset.target; fi.value = ''; fi.click(); }
+    else if (act === 'example' || act === 'clear') {
+      const ta = $('#f_' + b.dataset.target);
+      ta.value = act === 'example' ? (m.fields.find(f => f.name === b.dataset.target).default || '') : '';
+      updateStatus(ta); saveDraft(); ta.focus();
+    } else if (act === 'example-all') {
+      store.del(draftKey(m.id)); setValues(defaults(m)); $('#draftSlot').innerHTML = '';
+      $$('textarea', card).forEach(updateStatus); toast('Example data loaded');
+    } else if (act === 'clear-all') {
+      m.fields.filter(f => f.type === 'textarea').forEach(f => { $('#f_' + f.name).value = ''; });
+      $$('textarea', card).forEach(updateStatus); saveDraft();
+    }
+  });
+  card.addEventListener('change', e => {
+    if (e.target.id !== 'fileInput') return;
+    const fallback = state.current.fields.find(f => f.type === 'textarea');
+    startUpload(e.target.files[0], e.target.dataset.target || (fallback && fallback.name));
+  });
+  ['dragenter', 'dragover'].forEach(ev => card.addEventListener(ev, e => {
+    const d = e.target.closest('.drop');
+    if (!d || !e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return;
+    e.preventDefault(); d.classList.add('over');
+  }));
+  ['dragleave', 'drop'].forEach(ev => card.addEventListener(ev, e => {
+    const d = e.target.closest('.drop');
+    if (!d) return;
+    d.classList.remove('over');
+    if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); startUpload(e.dataTransfer.files[0], d.dataset.target); }
+  }));
+
+  $('#out').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]');
+    if (!b) return;
+    const res = state.lastResult;
+    const act = b.dataset.act;
+    if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table');
+    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results');
+    else if (act === 'csv') downloadCSV();
+    else if (act === 'xlsx') downloadXLSX();
+    else if (act === 'print') window.print();
+    else if (act === 'svg' || act === 'png') downloadChart(+b.dataset.i, act);
+    else if (act === 'reset3d' || act === 'contour') {
+      const fig = $(`#sec${b.dataset.i} .chart`);
+      if (act === 'reset3d') { delete fig.dataset.az; delete fig.dataset.el; delete fig.dataset.view; }
+      else { fig.dataset.view = fig.dataset.view === 'contour' ? '' : 'contour'; b.textContent = fig.dataset.view ? '3D view' : 'Contour view'; }
+      if (act === 'reset3d') { const cb = $(`#sec${b.dataset.i} [data-act=contour]`); if (cb) cb.textContent = 'Contour view'; }
+      redraw(fig);
+    }
+    else if (act === 'toggle-chart') {
+      const fig = $(`#sec${b.dataset.i} .chart`);
+      fig.hidden = !fig.hidden;
+      b.textContent = fig.hidden ? 'Show chart' : 'Hide chart';
+      drawCharts();
+    }
+  });
+
+  // 3D: drag (mouse, pen or touch) or arrow keys rotate the view
+  let drag = null;
+  $('#out').addEventListener('pointerdown', e => {
+    const fig = e.target.closest('.chart.rot');
+    if (!fig || fig.dataset.view === 'contour') return;
+    drag = { fig, x: e.clientX, y: e.clientY, az: angle(fig.dataset.az, -38), el: angle(fig.dataset.el, 24) };
+    fig.setPointerCapture(e.pointerId);
+    fig.classList.add('dragging');
+  });
+  $('#out').addEventListener('pointermove', e => {
+    if (!drag) {                                   // hover details for any mark in any graph
+      if (e.pointerType !== 'touch') showTip(e.target, e.clientX, e.clientY);
+      return;
+    }
+    hideTip();
+    rotate(drag.fig, drag.az + (e.clientX - drag.x) * 0.5, drag.el + (e.clientY - drag.y) * 0.4);
+  });
+  // touch screens have no hover: a tap shows the details, a tap elsewhere hides them
+  $('#out').addEventListener('click', e => { if (e.target.closest('.chart')) showTip(e.target, e.clientX, e.clientY); });
+  $('#out').addEventListener('pointerleave', hideTip);
+  window.addEventListener('scroll', hideTip, { passive: true });
+  const endDrag = () => { if (drag) { drag.fig.classList.remove('dragging'); drag = null; } };
+  $('#out').addEventListener('pointerup', endDrag);
+  $('#out').addEventListener('pointercancel', endDrag);
+  $('#out').addEventListener('keydown', e => {
+    const fig = e.target.closest('.chart.rot');
+    const d = { ArrowLeft: [-6, 0], ArrowRight: [6, 0], ArrowUp: [0, 5], ArrowDown: [0, -5] }[e.key];
+    if (!fig || !d || fig.dataset.view === 'contour') return;
+    e.preventDefault();
+    rotate(fig, angle(fig.dataset.az, -38) + d[0], angle(fig.dataset.el, 24) + d[1]);
+  });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => drawCharts(true));
+  window.addEventListener('beforeprint', beforePrint);
+  window.addEventListener('afterprint', afterPrint);
+  let resizeTimer;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(drawCharts, 150); });
+
+  $('#uploadDlg').addEventListener('close', () => { if ($('#uploadDlg').returnValue === 'ok' && state.upload) insertUpload(); });
+
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && state.current) { e.preventDefault(); run(); }
+    else if (e.key === '/' && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName) && !$('dialog[open]')) {
+      e.preventDefault();
+      if (document.body.classList.contains('home')) $('#homeSearch').focus();
+      else if (matchMedia('(max-width: 900px)').matches) openNav(true); else $('#search').focus();
+    } else if (e.key === 'Escape' && $('#nav').classList.contains('open')) openNav(false);
+  });
+}
+
+async function init() {
+  applyTheme(savedTheme());
+  setNavWidth(store.get('opstat-nav-w', NAV_W.def), false);
+  $('#year').textContent = new Date().getFullYear();
+  bind();
+  try {
+    state.modules = await (await fetch('/api/modules')).json();
+  } catch (e) {
+    $('#formCard').innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the analyses. Is the server running?</div></div>`;
+    return;
+  }
+  route();
+}
+
+/** '#rbd' opens that analysis; no hash (or '#home') shows the landing page. */
+function route() {
+  const id = location.hash.slice(1);
+  if (id && id !== 'home' && state.modules.some(m => m.id === id)) select(id, { push: false });
+  else showHome();
+}
+init();

@@ -1,0 +1,153 @@
+"""Response surface methodology for two factors (e.g. N and P fertilizer rates): full second-order model,
+ANOVA with lack of fit, canonical analysis of the stationary point, the best point inside the tested region,
+the economic optimum, and a 3D surface for the UI."""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+from scipy import stats
+
+from .common import Result, sig_mark
+
+
+
+def _design(x1, x2):
+    return np.column_stack([np.ones_like(x1), x1, x2, x1 ** 2, x2 ** 2, x1 * x2])
+
+
+def _fit(X, y):
+    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    r = y - X @ beta
+    return beta, float(r @ r)
+
+
+def response_surface(rows: list[list[float]], names=("X1", "X2"), response: str = "Response",
+                     price: float | None = None, costs: tuple[float, float] | None = None) -> Result:
+    """rows: x1, x2, y per observation (replicated design points allowed)."""
+    D = np.asarray(rows, float)
+    if D.ndim != 2 or D.shape[1] != 3:
+        raise ValueError("Each row needs three values: level of factor 1, level of factor 2, response.")
+    if not np.isfinite(D).all():
+        raise ValueError("All values must be numbers; remove rows with missing observations.")
+    x1, x2, y = D[:, 0], D[:, 1], D[:, 2]
+    n = len(y)
+    pts = {(a, b) for a, b in zip(x1, x2)}
+    if len(set(x1)) < 3 or len(set(x2)) < 3:
+        raise ValueError("Each factor needs at least three levels to fit curvature (a quadratic surface).")
+    if len(pts) < 6 or n < 7:
+        raise ValueError("A second-order model needs at least 6 different design points and 7 observations.")
+    A, B = names
+    X = _design(x1, x2)
+    beta, sse = _fit(X, y)
+    dfe = n - 6
+    mse = sse / dfe
+    sst = float(((y - y.mean()) ** 2).sum())
+    cov = mse * np.linalg.inv(X.T @ X)
+    se = np.sqrt(np.diag(cov))
+    tv = beta / se
+    pv = 2 * stats.t.sf(np.abs(tv), dfe)
+    res = Result(f"Response Surface Analysis — {response} vs {A} and {B}")
+    labels = ["Intercept", A, B, f"{A}²", f"{B}²", f"{A} × {B}"]
+    res.table("Second-order model coefficients (original units)", ["Term", "Estimate", "SE", "t", "p-value", "Sig."],
+              [[lab, b, s, t, p, sig_mark(p)] for lab, b, s, t, p in zip(labels, beta, se, tv, pv)])
+    eq = (f"{response} = {beta[0]:.6g} {beta[1]:+.6g}·{A} {beta[2]:+.6g}·{B} {beta[3]:+.6g}·{A}² "
+          f"{beta[4]:+.6g}·{B}² {beta[5]:+.6g}·{A}·{B}")
+    res.note(eq, "Fitted equation")
+    # sequential sums of squares: linear, quadratic, cross-product
+    ss_lin = sst - _fit(X[:, :3], y)[1]
+    ss_quad = _fit(X[:, :3], y)[1] - _fit(X[:, :5], y)[1]
+    ss_cross = _fit(X[:, :5], y)[1] - sse
+    rows_a = []
+    for src, ss, df in (("Linear", ss_lin, 2), ("Quadratic", ss_quad, 2), ("Cross-product", ss_cross, 1)):
+        F = (ss / df) / mse
+        p = float(stats.f.sf(F, df, dfe))
+        rows_a.append([src, df, ss, ss / df, F, p, sig_mark(p)])
+    Freg = ((sst - sse) / 5) / mse
+    preg = float(stats.f.sf(Freg, 5, dfe))
+    rows_a.insert(0, ["Regression (total)", 5, sst - sse, (sst - sse) / 5, Freg, preg, sig_mark(preg)])
+    rows_a.append(["Residual", dfe, sse, mse, None, None, None])
+    # lack of fit against pure error when design points are replicated
+    cells = {}
+    for a, b, v in zip(x1, x2, y):
+        cells.setdefault((a, b), []).append(v)
+    df_pe = n - len(cells)
+    lof = None
+    if df_pe > 0 and len(cells) > 6:
+        ss_pe = float(sum(((np.asarray(v) - np.mean(v)) ** 2).sum() for v in cells.values()))
+        ss_lof = sse - ss_pe
+        df_lof = len(cells) - 6
+        F = (ss_lof / df_lof) / (ss_pe / df_pe) if ss_pe > 0 else float("nan")
+        p = float(stats.f.sf(F, df_lof, df_pe)) if ss_pe > 0 else float("nan")
+        lof = (ss_lof, df_lof, F, p)
+        rows_a += [["   Lack of fit", df_lof, ss_lof, ss_lof / df_lof, F, p, sig_mark(p)],
+                   ["   Pure error", df_pe, ss_pe, ss_pe / df_pe, None, None, None]]
+    rows_a.append(["Total", n - 1, sst, None, None, None, None])
+    res.table("ANOVA of the response surface", ["Source", "df", "SS", "MS", "F", "p-value", "Sig."], rows_a)
+    r2 = 1 - sse / sst
+    res.table("Fit", ["R²", "Adjusted R²", "Root MSE", "Observations", "Design points"],
+              [[r2, 1 - (1 - r2) * (n - 1) / dfe, math.sqrt(mse), n, len(cells)]])
+
+    # canonical analysis: gradient b + 2·Bm·x = 0
+    b = beta[1:3]
+    Bm = np.array([[beta[3], beta[5] / 2], [beta[5] / 2, beta[4]]])
+    eig = np.linalg.eigvalsh(Bm)
+    lo1, hi1, lo2, hi2 = x1.min(), x1.max(), x2.min(), x2.max()
+
+    def predict(a, c):
+        return float((_design(np.array([a]), np.array([c])) @ beta)[0])
+    stat_rows = []
+    if abs(np.linalg.det(Bm)) > 1e-14 * max(1.0, np.abs(Bm).max() ** 2):
+        xs = np.linalg.solve(Bm, -b / 2)
+        nature = "maximum" if (eig < 0).all() else "minimum" if (eig > 0).all() else "saddle point"
+        inside = lo1 <= xs[0] <= hi1 and lo2 <= xs[1] <= hi2
+        stat_rows.append(["Stationary point", xs[0], xs[1], predict(*xs), nature, "Yes" if inside else "No (extrapolated)"])
+        res.data("stationary", [float(xs[0]), float(xs[1]), predict(*xs)])
+    else:
+        nature = "ridge (no unique stationary point)"
+        stat_rows.append(["Stationary point", "NA", "NA", "NA", nature, "NA"])
+    # best predicted response inside the tested region (fine grid)
+    g1 = np.linspace(lo1, hi1, 201)
+    g2 = np.linspace(lo2, hi2, 201)
+    G1, G2 = np.meshgrid(g1, g2)
+    Z = (_design(G1.ravel(), G2.ravel()) @ beta).reshape(G1.shape)
+    k = int(np.argmax(Z))
+    best = (float(G1.ravel()[k]), float(G2.ravel()[k]), float(Z.ravel()[k]))
+    stat_rows.append(["Highest predicted response within tested levels", best[0], best[1], best[2], "", "Yes"])
+    econ = None
+    if price and costs:
+        c1, c2 = costs
+        profit = price * Z - c1 * G1 - c2 * G2
+        j = int(np.argmax(profit))
+        econ = (float(G1.ravel()[j]), float(G2.ravel()[j]), float(Z.ravel()[j]), float(profit.ravel()[j]))
+        stat_rows.append([f"Economic optimum (price {price:g}; costs {c1:g}, {c2:g} per unit)", econ[0], econ[1], econ[2],
+                          f"net return {econ[3]:.4g}", "Yes"])
+    res.table("Optimum", ["Point", A, B, f"Predicted {response}", "Nature", "Inside tested region?"], stat_rows)
+    res.table("Canonical analysis (eigenvalues of the quadratic part)", ["λ₁", "λ₂", "Interpretation"],
+              [[float(eig[0]), float(eig[1]),
+                "both negative: the surface rises to a peak" if (eig < 0).all() else
+                "both positive: the surface falls to a trough" if (eig > 0).all() else
+                "opposite signs: saddle — the optimum lies on the boundary of the region"]])
+    notes = ("Model: y = b₀ + b₁x₁ + b₂x₂ + b₁₁x₁² + b₂₂x₂² + b₁₂x₁x₂ fitted by least squares. The stationary point "
+             "solves ∂y/∂x = 0; its nature follows from the eigenvalues. When it lies outside the tested levels, use "
+             "the highest predicted point within the region instead of extrapolating.")
+    if econ:
+        notes += " The economic optimum maximises price × predicted response − cost of the two inputs over the tested region."
+    if lof and lof[3] < 0.05:
+        notes += " Lack of fit is significant: a quadratic surface may not describe the response adequately."
+    res.note(notes)
+    m = 31
+    sx, sy = np.linspace(lo1, hi1, m), np.linspace(lo2, hi2, m)
+    SX, SY = np.meshgrid(sx, sy)
+    SZ = (_design(SX.ravel(), SY.ravel()) @ beta).reshape(SX.shape)
+    mean_pts = [[float(a), float(c), float(np.mean(v))] for (a, c), v in cells.items()]
+    res.chart("surface3d", f"Response surface of {response}", {
+        "x": sx.tolist(), "y": sy.tolist(), "z": SZ.tolist(), "points": mean_pts,
+        "xlabel": A, "ylabel": B, "zlabel": response,
+        "optimum": list(best), "optimum_label": "Highest predicted (within region)"})
+    res.data("beta", beta.tolist())
+    res.data("best", list(best))
+    res.data("lof", list(lof) if lof else None)
+    res.data("eig", eig.tolist())
+    res.data("econ", list(econ) if econ else None)
+    return res

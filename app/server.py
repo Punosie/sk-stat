@@ -1,0 +1,188 @@
+"""SK Stat web server.  Run:  python server.py  then open http://127.0.0.1:8000"""
+from __future__ import annotations
+
+import html
+import json
+import logging
+import re
+import time
+import traceback
+from datetime import datetime, timezone
+from pathlib import Path
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from fileio import export_xlsx, parse_upload
+from modules import BY_ID, catalog
+from opstat_engine import __version__
+
+ROOT = Path(__file__).parent
+app = FastAPI(title="SK Stat", version=__version__)
+log = logging.getLogger("uvicorn.error")
+SLOW_MS = 1000
+
+
+@app.middleware("http")
+async def timing(request: Request, call_next):
+    """Log duration and payload size of every analysis call; flag slow ones."""
+    t0 = time.perf_counter()
+    response = await call_next(request)
+    if request.url.path.startswith("/api/analyze/"):
+        ms = (time.perf_counter() - t0) * 1000
+        size = request.headers.get("content-length", "?")
+        msg = f"analyze {request.url.path.rsplit('/', 1)[-1]} -> {response.status_code} in {ms:.1f} ms ({size} B)"
+        (log.warning if ms > SLOW_MS else log.info)(("SLOW " if ms > SLOW_MS else "") + msg)
+    return response
+
+
+class AnalyzeRequest(BaseModel):
+    fields: dict[str, str]
+
+
+class UploadRequest(BaseModel):
+    filename: str
+    content_b64: str
+    sheet: str | None = None
+
+
+class FeedbackRequest(BaseModel):
+    kind: str
+    message: str
+    name: str = ""
+    email: str = ""
+    module: str = ""
+    website: str = ""                # honeypot: people never see or fill it, simple bots do
+
+
+FEEDBACK_FILE = ROOT / "data" / "feedback.jsonl"
+FEEDBACK_KINDS = {"feature": "Feature request", "feedback": "Feedback", "bug": "Bug report"}
+_feedback_times: dict[str, list[float]] = {}
+
+
+class ExportRequest(BaseModel):
+    result: dict
+    charts: list[dict] = []          # [{i: section index, png: base64, w, h, title}]
+    inputs: list[list[str]] = []     # [[label, value]] of the form that produced the result
+    module: str | None = None
+
+
+@app.get("/api/modules")
+def list_modules():
+    return catalog()
+
+
+@app.get("/api/version")
+def version():
+    return {"version": __version__}
+
+
+@app.post("/api/upload")
+def upload(req: UploadRequest):
+    """Parse an uploaded CSV/TSV/TXT/XLSX file into a grid the UI can paste into a field."""
+    try:
+        return parse_upload(req.filename, req.content_b64, req.sheet)
+    except ValueError as e:
+        raise HTTPException(400, f"File problem: {e}")
+
+
+@app.post("/api/feedback")
+def feedback(req: FeedbackRequest, request: Request):
+    """Store a feature request / feedback / bug report as one JSON line."""
+    if req.website:                                   # bot filled the hidden field: accept silently, store nothing
+        return {"ok": True}
+    kind = req.kind if req.kind in FEEDBACK_KINDS else "feedback"
+    message = req.message.strip()
+    if len(message) < 5:
+        raise HTTPException(400, "Please write a little more (at least 5 characters).")
+    if len(message) > 5000 or len(req.name) > 80 or len(req.email) > 120 or len(req.module) > 120:
+        raise HTTPException(400, "That message is too long (5,000 characters at most).")
+    email = req.email.strip()
+    if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+        raise HTTPException(400, "That email address does not look right — leave it empty if you prefer.")
+    ip = request.client.host if request.client else "?"
+    now = time.time()
+    recent = [t for t in _feedback_times.get(ip, []) if now - t < 3600]
+    if len(recent) >= 10:
+        raise HTTPException(429, "Thanks — you have sent a lot of messages in the last hour. Please try again later.")
+    _feedback_times[ip] = recent + [now]
+    entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": kind, "message": message,
+             "name": req.name.strip(), "email": email, "module": req.module.strip(), "version": __version__}
+    FEEDBACK_FILE.parent.mkdir(exist_ok=True)
+    with FEEDBACK_FILE.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    log.info(f"feedback received: {FEEDBACK_KINDS[kind]} ({len(message)} chars)")
+    return {"ok": True}
+
+
+@app.get("/feedback", response_class=HTMLResponse, include_in_schema=False)
+def feedback_inbox(request: Request):
+    """Read submitted feedback. Only from the computer running SK Stat, so users cannot read each other's messages."""
+    if not request.client or request.client.host not in ("127.0.0.1", "::1", "localhost", "testclient"):
+        raise HTTPException(403, "Feedback can only be read on the computer that runs SK Stat.")
+    items = []
+    if FEEDBACK_FILE.exists():
+        for line in FEEDBACK_FILE.read_text(encoding="utf-8").splitlines():
+            try:
+                items.append(json.loads(line))
+            except ValueError:
+                continue
+    rows = "".join(
+        f"<tr><td>{html.escape(i.get('time', ''))}</td><td><b>{html.escape(FEEDBACK_KINDS.get(i.get('kind'), i.get('kind', '')))}</b></td>"
+        f"<td style='white-space:pre-wrap'>{html.escape(i.get('message', ''))}</td><td>{html.escape(i.get('name', ''))}"
+        f"<br><small>{html.escape(i.get('email', ''))}</small></td><td>{html.escape(i.get('module', ''))}</td></tr>"
+        for i in reversed(items))
+    return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Feedback — SK Stat</title><link rel="icon" href="/static/logo.svg"><style>
+body{{font:14px/1.5 system-ui,Segoe UI,sans-serif;margin:24px;color:#1b2a20;background:#f5f4ee}} h1{{color:#2e6b3f;margin:0 0 4px}}
+p{{color:#56665a}} table{{border-collapse:collapse;width:100%;background:#fff}} th{{background:#2e6b3f;color:#fff;text-align:left}}
+th,td{{border:1px solid #dddcd0;padding:8px;vertical-align:top}} tr:nth-child(even) td{{background:#f3f6ef}}</style></head>
+<body><h1>Feedback inbox</h1><p>{len(items)} message(s), newest first · stored in app/data/feedback.jsonl</p>
+<table><thead><tr><th>Received (UTC)</th><th>Type</th><th>Message</th><th>From</th><th>Analysis</th></tr></thead>
+<tbody>{rows or '<tr><td colspan="5">No feedback yet.</td></tr>'}</tbody></table></body></html>"""
+
+
+@app.post("/api/export/xlsx")
+def export(req: ExportRequest):
+    if len(req.charts) > 60 or sum(len(c.get("png", "")) for c in req.charts) > 40_000_000:
+        raise HTTPException(400, "Too many or too large chart images for one workbook.")
+    data = export_xlsx(req.result, req.charts, req.inputs, req.module)
+    name = "".join(ch if ch.isalnum() else "_" for ch in req.result.get("title", "results"))[:60].strip("_") or "results"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}.xlsx"'})
+
+
+@app.post("/api/analyze/{module_id}")
+def analyze(module_id: str, req: AnalyzeRequest):
+    mod = BY_ID.get(module_id)
+    if not mod:
+        raise HTTPException(404, f"Unknown module {module_id}")
+    try:
+        return mod["run"](req.fields).to_dict()
+    except (ValueError, IndexError, KeyError, ZeroDivisionError) as e:
+        raise HTTPException(400, f"Input problem: {e}")
+    except Exception as e:  # pragma: no cover
+        traceback.print_exc()
+        raise HTTPException(500, f"Analysis failed: {e}")
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    # browsers ask for /favicon.ico regardless of the <link> tags
+    return FileResponse(ROOT / "static" / "icons" / "favicon.ico", media_type="image/x-icon")
+
+
+@app.get("/", response_class=HTMLResponse)
+def index():
+    # stamp asset URLs with the version so browsers never run a stale app.js after an update
+    html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
+    return html.replace("{{v}}", __version__)
+
+
+app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="127.0.0.1", port=8000)

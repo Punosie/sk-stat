@@ -1,0 +1,553 @@
+"""Advanced analyses with publication graphs: column statistics and normality, outliers, one-way and two-way ANOVA
+with multiple comparisons, Fisher's exact test, dose-response (4PL) curve fitting and survival
+(Kaplan-Meier, log-rank). Results carry chart sections that the UI draws as graphs."""
+from __future__ import annotations
+
+import itertools
+import math
+
+import numpy as np
+from scipy import optimize, stats
+
+from .common import Result, labels
+from .compare import srange_cdf, srange_ppf
+
+POSTHOC = {"tukey": "Tukey", "bonferroni": "Bonferroni", "sidak": "Šidák", "holm": "Holm-Šidák",
+           "dunnett": "Dunnett (vs control)", "fisher": "Fisher's LSD (uncorrected)"}
+
+
+def stars(p) -> str:
+    """Significance summary: ns, *, **, ***, ****."""
+    if p is None or (isinstance(p, float) and math.isnan(p)):
+        return ""
+    return "****" if p <= 1e-4 else "***" if p <= 1e-3 else "**" if p <= 0.01 else "*" if p <= 0.05 else "ns"
+
+
+def _clean_groups(groups, names, min_n=2):
+    gs = [np.asarray([v for v in g if not math.isnan(v)], float) for g in groups]
+    names = labels("Group ", len(gs), names)
+    for nm, g in zip(names, gs):
+        if len(g) < min_n:
+            raise ValueError(f"'{nm}' needs at least {min_n} values.")
+    return gs, names
+
+
+def _err(g, kind):
+    """Half-width of the error bar for a sample."""
+    n = len(g)
+    sd = g.std(ddof=1) if n > 1 else 0.0
+    if kind == "sem":
+        return sd / math.sqrt(n)
+    if kind == "ci":
+        return stats.t.ppf(0.975, n - 1) * sd / math.sqrt(n) if n > 1 else 0.0
+    return sd
+
+
+ERR_LABEL = {"sd": "Mean ± SD", "sem": "Mean ± SEM", "ci": "Mean with 95% CI"}
+
+
+def _bars_chart(res, title, names, gs, err="sd", ylabel="Value"):
+    res.chart("bars", title, {
+        "ylabel": ylabel, "err_label": ERR_LABEL[err],
+        "groups": [{"name": nm, "mean": float(g.mean()), "err": float(_err(g, err)), "points": [float(v) for v in g]}
+                   for nm, g in zip(names, gs)]})
+
+
+# ---------------------------------------------------------------- column statistics & normality
+def _anderson_darling(x):
+    """A² for normality with estimated mean/SD and its p-value (D'Agostino & Stephens 1986)."""
+    n = len(x)
+    z = np.sort((x - x.mean()) / x.std(ddof=1))
+    F = np.clip(stats.norm.cdf(z), 1e-300, 1 - 1e-16)
+    i = np.arange(1, n + 1)
+    a2 = -n - np.sum((2 * i - 1) * (np.log(F) + np.log(1 - F[::-1]))) / n
+    a2s = a2 * (1 + 0.75 / n + 2.25 / n ** 2)
+    if a2s >= 0.6:
+        p = math.exp(1.2937 - 5.709 * a2s + 0.0186 * a2s ** 2)
+    elif a2s >= 0.34:
+        p = math.exp(0.9177 - 4.279 * a2s - 1.38 * a2s ** 2)
+    elif a2s >= 0.2:
+        p = 1 - math.exp(-8.318 + 42.796 * a2s - 59.938 * a2s ** 2)
+    else:
+        p = 1 - math.exp(-13.436 + 101.14 * a2s - 223.73 * a2s ** 2)
+    return float(a2), float(min(max(p, 0.0), 1.0))
+
+
+def column_stats(columns: list[list[float]], names: list[str] | None = None, err: str = "sd") -> Result:
+    gs, names = _clean_groups(columns, names, min_n=3)
+    res = Result("Column Statistics and Normality Tests")
+    rows = []
+    for nm, g in zip(names, gs):
+        n = len(g)
+        sd = g.std(ddof=1)
+        sem = sd / math.sqrt(n)
+        h = stats.t.ppf(0.975, n - 1) * sem
+        q1, med, q3 = np.percentile(g, [25, 50, 75])
+        gmean = float(stats.gmean(g)) if (g > 0).all() else "NA"
+        rows.append([nm, n, g.min(), q1, med, q3, g.max(), g.max() - g.min(), g.mean(), sd, sem, g.mean() - h,
+                     g.mean() + h, sd / g.mean() * 100 if g.mean() else "NA", gmean,
+                     float(stats.skew(g, bias=False)), float(stats.kurtosis(g, bias=False)) if n > 3 else "NA", g.sum()])
+    res.table("Descriptive statistics", ["Column", "N", "Minimum", "25% percentile", "Median", "75% percentile",
+                                         "Maximum", "Range", "Mean", "SD", "SEM", "Lower 95% CI", "Upper 95% CI",
+                                         "CV (%)", "Geometric mean", "Skewness", "Kurtosis", "Sum"], rows)
+    nrows = []
+    for nm, g in zip(names, gs):
+        sw = stats.shapiro(g)
+        a2, pad = _anderson_darling(g)
+        if len(g) >= 8:
+            k2 = stats.normaltest(g)
+            dp = [float(k2.statistic), float(k2.pvalue), "Yes" if k2.pvalue > 0.05 else "No"]
+        else:
+            dp = ["NA (n < 8)", "NA", "NA"]
+        nrows.append([nm, float(sw.statistic), float(sw.pvalue), "Yes" if sw.pvalue > 0.05 else "No",
+                      *dp, a2, pad, "Yes" if pad > 0.05 else "No"])
+    res.table("Normality tests (α = 0.05)", ["Column", "Shapiro-Wilk W", "p", "Passed?", "D'Agostino-Pearson K²", "p",
+                                             "Passed?", "Anderson-Darling A²", "p", "Passed?"], nrows)
+    res.note("“Passed” means the data are consistent with a normal distribution (p > 0.05); it does not prove "
+             "normality. Percentiles use linear interpolation. 95% CI of the mean uses t on n − 1 df.")
+    _bars_chart(res, "Column means", names, gs, err)
+    res.chart("box", "Box and whiskers (min to max)", {"groups": [
+        {"name": nm, "min": float(g.min()), "q1": float(np.percentile(g, 25)), "median": float(np.median(g)),
+         "q3": float(np.percentile(g, 75)), "max": float(g.max())} for nm, g in zip(names, gs)]})
+    res.data("rows", rows)
+    return res
+
+
+def grubbs(x: list[float], alpha: float = 0.05) -> Result:
+    """Iterative two-sided Grubbs' test (extreme studentized deviate)."""
+    data = [v for v in x if not math.isnan(v)]
+    if len(data) < 3:
+        raise ValueError("Grubbs' test needs at least 3 values.")
+    res = Result("Outlier Detection — Grubbs' Test (two-sided, iterative)")
+    removed, steps = [], []
+    work = list(data)
+    while len(work) >= 3:
+        a = np.asarray(work)
+        n = len(a)
+        sd = a.std(ddof=1)
+        if sd == 0:
+            break
+        idx = int(np.argmax(np.abs(a - a.mean())))
+        G = abs(a[idx] - a.mean()) / sd
+        tc = stats.t.ppf(1 - alpha / (2 * n), n - 2)
+        Gcrit = (n - 1) / math.sqrt(n) * math.sqrt(tc ** 2 / (n - 2 + tc ** 2))
+        denom = (n - 1) ** 2 - n * G ** 2
+        p = 1.0 if denom <= 0 else min(1.0, 2 * n * stats.t.sf(math.sqrt(n * (n - 2) * G ** 2 / denom), n - 2))
+        out = G > Gcrit
+        steps.append([len(steps) + 1, n, float(a[idx]), a.mean(), sd, G, Gcrit, p, "Outlier" if out else "Not an outlier"])
+        if not out:
+            break
+        removed.append(float(a[idx]))
+        work.pop(idx)
+    res.table("Steps", ["Step", "N", "Most extreme value", "Mean", "SD", "G", f"Critical G (α = {alpha})", "p (approx.)",
+                        "Decision"], steps)
+    res.table("Summary", ["Outliers found", "Outlier values", "Values kept"],
+              [[len(removed), ", ".join(f"{v:g}" for v in removed) or "none", len(work)]])
+    res.note("G = max|xᵢ − x̄| / SD. Critical G = ((n − 1)/√n)·√(t²/(n − 2 + t²)) with t at α/(2n) on n − 2 df. "
+             "The test assumes the data, apart from outliers, are sampled from a normal distribution; detected "
+             "outliers are removed one at a time and the test repeated.")
+    res.data("removed", removed)
+    return res
+
+
+# ---------------------------------------------------------------- one-way ANOVA
+def _pairwise(method, names, means, ns, mse, dfe, alpha=0.05):
+    """All-pairs multiple comparisons with pooled variance. Returns (rows, number of comparisons)."""
+    k = len(means)
+    pairs = list(itertools.combinations(range(k), 2))
+    m = len(pairs)
+    out = []
+    raw = []
+    for i, j in pairs:
+        d = means[i] - means[j]
+        se = math.sqrt(mse * (1 / ns[i] + 1 / ns[j]))
+        t = d / se
+        p_unadj = 2 * stats.t.sf(abs(t), dfe)
+        raw.append((i, j, d, se, t, p_unadj))
+    order = np.argsort([r[5] for r in raw])
+    holm = [None] * m
+    if method == "holm":
+        running = 0.0
+        for rank, idx in enumerate(order):
+            adj = 1 - (1 - raw[idx][5]) ** (m - rank)
+            running = max(running, adj)
+            holm[idx] = min(1.0, running)
+    for n_, (i, j, d, se, t, pu) in enumerate(raw):
+        if method == "tukey":
+            q = abs(d) / (se / math.sqrt(2))
+            p = max(0.0, 1 - srange_cdf(q, k, dfe))
+            h = srange_ppf(1 - alpha, k, float(dfe)) / math.sqrt(2) * se
+            stat = q
+        elif method == "bonferroni":
+            p = min(1.0, pu * m)
+            h = stats.t.ppf(1 - alpha / (2 * m), dfe) * se
+            stat = t
+        elif method == "sidak":
+            p = 1 - (1 - pu) ** m
+            h = stats.t.ppf(1 - (1 - (1 - alpha) ** (1 / m)) / 2, dfe) * se
+            stat = t
+        elif method == "holm":
+            p = holm[n_]
+            h = None
+            stat = t
+        else:  # fisher
+            p = pu
+            h = stats.t.ppf(1 - alpha / 2, dfe) * se
+            stat = t
+        out.append([f"{names[i]} vs. {names[j]}", d, d - h if h is not None else "NA", d + h if h is not None else "NA",
+                    stat, p, stars(p), "Yes" if p <= alpha else "No"])
+    return out, m
+
+
+def one_way_anova(groups: list[list[float]], names: list[str] | None = None, posthoc: str = "tukey",
+                  control: int = 1, err: str = "sd") -> Result:
+    gs, names = _clean_groups(groups, names)
+    k = len(gs)
+    if k < 2:
+        raise ValueError("One-way ANOVA needs at least two groups (columns).")
+    ns = np.array([len(g) for g in gs])
+    means = np.array([g.mean() for g in gs])
+    N = ns.sum()
+    allv = np.concatenate(gs)
+    gm = allv.mean()
+    ssb = float((ns * (means - gm) ** 2).sum())
+    ssw = float(sum(((g - g.mean()) ** 2).sum() for g in gs))
+    dfb, dfw = k - 1, int(N - k)
+    if dfw < 1:
+        raise ValueError("Not enough replicates to estimate the residual variance.")
+    msb, msw = ssb / dfb, ssw / dfw
+    F = msb / msw if msw > 0 else float("inf")
+    p = float(stats.f.sf(F, dfb, dfw)) if msw > 0 else 0.0
+    res = Result("One-way ANOVA")
+    res.table("Data summary", ["Group", "N", "Mean", "SD", "SEM", "Lower 95% CI", "Upper 95% CI"],
+              [[nm, len(g), g.mean(), g.std(ddof=1), g.std(ddof=1) / math.sqrt(len(g)),
+                g.mean() - _err(g, "ci"), g.mean() + _err(g, "ci")] for nm, g in zip(names, gs)])
+    res.table("ANOVA table", ["Source of variation", "SS", "DF", "MS", "F (DFn, DFd)", "P value", "Summary"],
+              [["Treatment (between columns)", ssb, dfb, msb, f"F ({dfb}, {dfw}) = {F:.4g}", p, stars(p)],
+               ["Residual (within columns)", ssw, dfw, msw, None, None, None],
+               ["Total", ssb + ssw, int(N - 1), None, None, None, None]])
+    # Welch's ANOVA (unequal variances)
+    var = np.array([g.var(ddof=1) for g in gs])
+    rows_v = []
+    if (var > 0).all():
+        w = ns / var
+        mw = (w * means).sum() / w.sum()
+        A = (w * (means - mw) ** 2).sum() / (k - 1)
+        lam = ((1 - w / w.sum()) ** 2 / (ns - 1)).sum()
+        Fw = A / (1 + 2 * (k - 2) / (k ** 2 - 1) * lam)
+        dfw2 = (k ** 2 - 1) / (3 * lam)
+        pw = float(stats.f.sf(Fw, k - 1, dfw2))
+        bf = stats.levene(*gs, center="median")
+        bt = stats.bartlett(*gs)
+        rows_v = [["Brown-Forsythe test", float(bf.statistic), f"({k - 1}, {dfw})", float(bf.pvalue), stars(bf.pvalue)],
+                  ["Bartlett's test", float(bt.statistic), str(k - 1), float(bt.pvalue), stars(bt.pvalue)],
+                  ["Welch's ANOVA (does not assume equal SDs)", float(Fw), f"({k - 1}, {dfw2:.2f})", pw, stars(pw)]]
+        res.table("Equal-variance tests and Welch's ANOVA", ["Test", "Statistic", "DF", "P value", "Summary"], rows_v)
+    res.table("Goodness of fit", ["R squared", "Number of groups", "Total values"], [[ssb / (ssb + ssw), k, int(N)]])
+    if posthoc and posthoc != "none":
+        title = f"Multiple comparisons — {POSTHOC[posthoc]}"
+        if posthoc == "dunnett":
+            ci = max(1, min(int(control), k)) - 1
+            others = [i for i in range(k) if i != ci]
+            dn = stats.dunnett(*[gs[i] for i in others], control=gs[ci])
+            cint = dn.confidence_interval(0.95)
+            rows = []
+            for n_, i in enumerate(others):
+                d = means[i] - means[ci]
+                rows.append([f"{names[i]} vs. {names[ci]}", d, float(cint.low[n_]), float(cint.high[n_]),
+                             float(dn.statistic[n_]), float(dn.pvalue[n_]), stars(dn.pvalue[n_]),
+                             "Yes" if dn.pvalue[n_] <= 0.05 else "No"])
+            stat_lab = "t"
+        else:
+            rows, _ = _pairwise(posthoc, names, means, ns, msw, dfw)
+            stat_lab = "q" if posthoc == "tukey" else "t"
+        res.table(title, ["Comparison", "Mean diff.", "95% CI lower", "95% CI upper", stat_lab, "Adjusted P value",
+                          "Summary", "Significant?"], rows)
+        res.note("P values are adjusted for multiple comparisons (family-wise α = 0.05) and use the pooled residual "
+                 "SD from the ANOVA. Tukey uses Tukey-Kramer for unequal n; Holm-Šidák gives no confidence intervals. "
+                 "Summary: ns P > 0.05, * P ≤ 0.05, ** P ≤ 0.01, *** P ≤ 0.001, **** P ≤ 0.0001.")
+    _bars_chart(res, "Group means", names, gs, err)
+    res.data("anova", {"ssb": ssb, "ssw": ssw, "F": F, "p": p, "dfb": dfb, "dfw": dfw})
+    if rows_v:
+        res.data("welch", {"F": float(Fw), "df2": float(dfw2), "p": pw})
+    return res
+
+
+# ---------------------------------------------------------------- two-way ANOVA
+def _effect_coding(levels: np.ndarray, k: int) -> np.ndarray:
+    X = np.zeros((len(levels), k - 1))
+    for c in range(k - 1):
+        X[:, c] = (levels == c).astype(float) - (levels == k - 1).astype(float)
+    return X
+
+
+def _sse(X, y):
+    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
+    r = y - X @ beta
+    return float(r @ r)
+
+
+def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = None, col_names: list[str] | None = None,
+                  factor_names=("Row factor", "Column factor"), posthoc: str = "sidak", compare: str = "cols_in_rows",
+                  err: str = "sd") -> Result:
+    """Grouped table: rows = levels of factor A; columns = levels of factor B, each with `reps`
+    sub-columns of replicate values (blank/NaN allowed). Type III sums of squares (unbalanced data OK)."""
+    G = np.asarray(grid, float)
+    a = G.shape[0]
+    if reps < 1 or G.shape[1] % reps:
+        raise ValueError(f"The number of data columns ({G.shape[1]}) must be a multiple of the replicates per cell ({reps}).")
+    b = G.shape[1] // reps
+    if a < 2 or b < 2:
+        raise ValueError("Two-way ANOVA needs at least 2 rows (levels of the row factor) and 2 column groups.")
+    A, B = factor_names
+    rn = labels(f"{A} ", a, row_names)
+    cn = labels(f"{B} ", b, col_names)
+    ia, ib, y = [], [], []
+    cells = {}
+    for i in range(a):
+        for j in range(b):
+            vals = [v for v in G[i, j * reps:(j + 1) * reps] if not math.isnan(v)]
+            if not vals:
+                raise ValueError(f"Cell {rn[i]} / {cn[j]} has no values.")
+            cells[(i, j)] = np.asarray(vals)
+            ia += [i] * len(vals)
+            ib += [j] * len(vals)
+            y += vals
+    ia, ib, y = np.array(ia), np.array(ib), np.array(y, float)
+    N = len(y)
+    one = np.ones((N, 1))
+    XA, XB = _effect_coding(ia, a), _effect_coding(ib, b)
+    XAB = np.column_stack([XA[:, p] * XB[:, q] for p in range(a - 1) for q in range(b - 1)])
+    interaction = N > a * b
+    full = np.hstack([one, XA, XB, XAB]) if interaction else np.hstack([one, XA, XB])
+    sse = _sse(full, y)
+    dfe = N - full.shape[1]
+    if dfe < 1:
+        raise ValueError("No residual degrees of freedom: add replicates.")
+    mse = sse / dfe
+    sst = float(((y - y.mean()) ** 2).sum())
+    if interaction:
+        ss_ab = _sse(np.hstack([one, XA, XB]), y) - sse
+        ss_a = _sse(np.hstack([one, XB, XAB]), y) - sse
+        ss_b = _sse(np.hstack([one, XA, XAB]), y) - sse
+    else:
+        ss_ab = None
+        ss_a = _sse(np.hstack([one, XB]), y) - sse
+        ss_b = _sse(np.hstack([one, XA]), y) - sse
+    res = Result("Two-way ANOVA" + ("" if interaction else " (no replicates — additive model, no interaction)"))
+    rows, pct = [], []
+    entries = ([("Interaction", ss_ab, (a - 1) * (b - 1))] if interaction else []) + \
+              [(A, ss_a, a - 1), (B, ss_b, b - 1)]
+    stats_out = {}
+    for src, ss, df in entries:
+        F = (ss / df) / mse
+        p = float(stats.f.sf(F, df, dfe))
+        stats_out[src] = (ss, df, F, p)
+        rows.append([src, ss, df, ss / df, f"F ({df}, {dfe}) = {F:.4g}", p, stars(p), ss / sst * 100])
+    rows.append(["Residual", sse, dfe, mse, None, None, None, sse / sst * 100])
+    res.table("ANOVA table (Type III sums of squares)", ["Source of variation", "SS", "DF", "MS", "F (DFn, DFd)",
+                                                          "P value", "Summary", "% of total variation"], rows)
+    balanced = len({len(v) for v in cells.values()}) == 1
+    res.table("Data summary", ["Number of rows", "Number of column groups", "Total values", "Balanced"],
+              [[a, b, N, "Yes" if balanced else "No (Type III SS used)"]])
+    res.table("Cell means", [f"{A} \\ {B}"] + [f"{c} (mean ± SD, n)" for c in cn],
+              [[rn[i]] + [f"{cells[(i, j)].mean():.4g} ± {cells[(i, j)].std(ddof=1) if len(cells[(i, j)]) > 1 else 0:.4g} "
+                           f"(n={len(cells[(i, j)])})" for j in range(b)] for i in range(a)])
+    if posthoc and posthoc != "none" and posthoc in ("tukey", "sidak", "bonferroni", "fisher"):
+        out = []
+        if compare == "rows_in_cols":
+            families = [(cn[j], [rn[i] for i in range(a)], [cells[(i, j)] for i in range(a)]) for j in range(b)]
+            fam_label = f"Within each {B}, compare {A}"
+        else:
+            families = [(rn[i], [cn[j] for j in range(b)], [cells[(i, j)] for j in range(b)]) for i in range(a)]
+            fam_label = f"Within each {A}, compare {B}"
+        for fam, nms, cg in families:
+            rws, _ = _pairwise(posthoc, nms, [c.mean() for c in cg], [len(c) for c in cg], mse, dfe)
+            out += [[fam] + r for r in rws]
+        res.table(f"Multiple comparisons — {POSTHOC[posthoc]}: {fam_label}",
+                  ["Family", "Comparison", "Mean diff.", "95% CI lower", "95% CI upper", "q" if posthoc == "tukey" else "t",
+                   "Adjusted P value", "Summary", "Significant?"], out)
+        res.note("Comparisons use the pooled residual MS of the two-way ANOVA; P values are adjusted within each "
+                 "family. Summary: ns P > 0.05, * ≤ 0.05, ** ≤ 0.01, *** ≤ 0.001, **** ≤ 0.0001.")
+    res.chart("grouped", "Cell means", {
+        "err_label": ERR_LABEL[err], "categories": rn,
+        "series": [{"name": cn[j], "means": [float(cells[(i, j)].mean()) for i in range(a)],
+                    "errs": [float(_err(cells[(i, j)], err)) for i in range(a)]} for j in range(b)]})
+    res.data("anova", {k: {"ss": v[0], "df": v[1], "F": v[2], "p": v[3]} for k, v in stats_out.items()})
+    res.data("mse", mse)
+    return res
+
+
+# ---------------------------------------------------------------- contingency
+def fisher_exact(table: list[list[float]]) -> Result:
+    T = np.asarray(table, float)
+    if T.shape != (2, 2) or (T < 0).any() or (T != np.round(T)).any():
+        raise ValueError("Enter a 2 x 2 table of counts (whole numbers).")
+    T = T.astype(int)
+    p = float(stats.fisher_exact(T).pvalue)
+    orc = stats.contingency.odds_ratio(T, kind="conditional")
+    oci = orc.confidence_interval(0.95)
+    a_, b_, c_, d_ = T.ravel()
+    res = Result("Fisher's Exact Test (2 x 2)")
+    res.table("Contingency table", ["", "Outcome 1", "Outcome 2", "Total"],
+              [["Group 1", a_, b_, a_ + b_], ["Group 2", c_, d_, c_ + d_], ["Total", a_ + c_, b_ + d_, T.sum()]])
+    rows = [["Fisher's exact test (two-sided)", p, stars(p)]]
+    if (T.sum(axis=0) > 0).all() and (T.sum(axis=1) > 0).all():
+        chi = stats.chi2_contingency(T, correction=True)
+        rows.append(["Chi-square with Yates correction (for comparison)", float(chi.pvalue), stars(chi.pvalue)])
+    res.table("P values", ["Test", "P value", "Summary"], rows)
+    eff = [["Odds ratio (conditional MLE)", float(orc.statistic), float(oci.low), float(oci.high)]]
+    if a_ + b_ > 0 and c_ + d_ > 0 and c_ > 0 and a_ > 0:
+        rr = (a_ / (a_ + b_)) / (c_ / (c_ + d_))
+        se = math.sqrt(1 / a_ - 1 / (a_ + b_) + 1 / c_ - 1 / (c_ + d_))
+        eff.append(["Relative risk (Katz log method)", rr, rr * math.exp(-1.96 * se), rr * math.exp(1.96 * se)])
+    res.table("Effect size", ["Measure", "Value", "95% CI lower", "95% CI upper"], eff)
+    res.note("The conditional maximum-likelihood odds ratio and its exact interval match R's fisher.test.")
+    res.data("p", p)
+    res.data("or", float(orc.statistic))
+    return res
+
+
+# ---------------------------------------------------------------- dose-response
+def _4pl(x, bottom, top, logec50, hill):
+    """x = log10(concentration); -inf (zero dose) takes the model's limit: Bottom if Hill > 0, Top if Hill < 0."""
+    x = np.asarray(x, float)
+    fin = np.isfinite(x)
+    z = np.empty_like(x)
+    with np.errstate(over="ignore"):
+        z[fin] = 10 ** ((logec50 - x[fin]) * hill)
+    z[~fin] = 0.0 if hill < 0 else (np.inf if hill > 0 else 1.0)
+    return bottom + (top - bottom) / (1 + z)
+
+
+def dose_response(x: list[float], ys: list[list[float]], x_is_log: bool = False) -> Result:
+    """Four-parameter logistic: Y = Bottom + (Top − Bottom)/(1 + 10^((LogEC50 − X)·HillSlope)), X = log10(conc).
+    x: concentrations (zero allowed: the curve's limit is used, as in R's drc) or log10 concentrations;
+    ys: replicate responses per x (NaN allowed)."""
+    xv, yv = [], []
+    for xi, row in zip(x, ys):
+        for v in row:
+            if not math.isnan(v):
+                if not x_is_log and xi < 0:
+                    raise ValueError("Concentrations cannot be negative.")
+                xv.append(xi if x_is_log else (math.log10(xi) if xi > 0 else -math.inf))
+                yv.append(v)
+    X, Y = np.asarray(xv), np.asarray(yv)
+    if len(np.unique(X)) < 4 or len(Y) < 5:
+        raise ValueError("A four-parameter fit needs at least 4 different concentrations and 5 values.")
+    lo, hi = float(Y.min()), float(Y.max())
+    fin = np.isfinite(X)
+    xs = np.unique(X[fin])
+    mid = xs[np.argmin(np.abs([Y[X == u].mean() - (lo + hi) / 2 for u in xs]))]
+    slope0 = 1.0 if np.corrcoef(np.where(fin, X, xs.min() - 1), Y)[0, 1] >= 0 else -1.0
+    try:
+        popt, pcov = optimize.curve_fit(_4pl, X, Y, p0=[lo, hi, mid, slope0], maxfev=20000, check_finite=False)
+    except RuntimeError:
+        raise ValueError("The curve fit did not converge; check that the data follow a sigmoidal dose-response.") from None
+    resid = Y - _4pl(X, *popt)
+    df = len(Y) - 4
+    if df < 1:
+        raise ValueError("Not enough points for a four-parameter fit.")
+    ssr = float(resid @ resid)
+    sst = float(((Y - Y.mean()) ** 2).sum())
+    se = np.sqrt(np.diag(pcov))
+    tq = stats.t.ppf(0.975, df)
+    names = ["Bottom", "Top", "LogEC50", "HillSlope"]
+    res = Result("Nonlinear Regression — Dose-Response (Four-Parameter Logistic)")
+    res.table("Best-fit values", ["Parameter", "Best-fit value", "Std. error", "95% CI lower", "95% CI upper"],
+              [[n, v, s, v - tq * s, v + tq * s] for n, v, s in zip(names, popt, se)] +
+              [["EC50", 10 ** popt[2], None, 10 ** (popt[2] - tq * se[2]), 10 ** (popt[2] + tq * se[2])],
+               ["Span (Top − Bottom)", popt[1] - popt[0], math.sqrt(pcov[0, 0] + pcov[1, 1] - 2 * pcov[0, 1]), None, None]])
+    res.table("Goodness of fit", ["Degrees of freedom", "R squared", "Sum of squares", "Sy.x"],
+              [[df, 1 - ssr / sst, ssr, math.sqrt(ssr / df)]])
+    res.note("Least-squares fit of all replicate values. Confidence intervals are asymptotic (SE × t on N − 4 df); "
+             "the EC50 interval is the antilog of the LogEC50 interval, so it is asymmetric.", "Model")
+    grid = np.linspace(X[fin].min(), X[fin].max(), 120)
+    if not fin.all():
+        res.note(f"{int((~fin).sum())} zero-dose value(s) were fitted at the curve's limit "
+                 f"({'Bottom' if popt[3] > 0 else 'Top'}) and are not drawn on the log axis.")
+    res.chart("xy", "Dose-response curve", {
+        "xlabel": "log10(concentration)", "ylabel": "Response",
+        "series": [{"name": "Data", "points": [[float(a_), float(b_)] for a_, b_ in zip(X[fin], Y[fin])]}],
+        "curves": [{"name": "4PL fit", "points": [[float(g), float(_4pl(g, *popt))] for g in grid]}]})
+    res.data("params", popt.tolist())
+    res.data("se", se.tolist())
+    return res
+
+
+# ---------------------------------------------------------------- survival
+def _km(times, events):
+    order = np.argsort(times, kind="stable")
+    t, e = times[order], events[order]
+    uniq = np.unique(t[e == 1])
+    n_at, S, var_sum = len(t), 1.0, 0.0
+    rows, curve, cens = [], [[0.0, 1.0]], []
+    for u in np.unique(t):
+        d = int(((t == u) & (e == 1)).sum())
+        c = int(((t == u) & (e == 0)).sum())
+        n = int((t >= u).sum())
+        if d:
+            S *= 1 - d / n
+            var_sum += d / (n * (n - d)) if n > d else float("inf")
+            se = S * math.sqrt(var_sum) if math.isfinite(var_sum) else float("nan")
+            rows.append([float(u), n, d, c, S, se])
+            curve.append([float(u), S])
+        if c:
+            cens.append([float(u), S])
+    median = "Undefined"
+    for u, s in curve[1:]:
+        if s <= 0.5:
+            median = u
+            break
+    return rows, curve, cens, median, uniq
+
+
+def survival(records: list[tuple[float, int, str]]) -> Result:
+    """records: (time, event 1/0, group). Kaplan-Meier per group; log-rank (Mantel-Cox) test."""
+    if len(records) < 2:
+        raise ValueError("Enter at least two subjects: time, event (1 = event, 0 = censored), group.")
+    groups = []
+    for _, _, g in records:
+        if g not in groups:
+            groups.append(g)
+    res = Result("Survival Analysis — Kaplan-Meier and Log-rank (Mantel-Cox) Test")
+    series, summ = [], []
+    T = np.array([r[0] for r in records], float)
+    E = np.array([r[1] for r in records], int)
+    Gi = np.array([groups.index(r[2]) for r in records])
+    if not set(np.unique(E)) <= {0, 1}:
+        raise ValueError("Event must be 1 (event happened) or 0 (censored).")
+    for k, g in enumerate(groups):
+        rows, curve, cens, median, _ = _km(T[Gi == k], E[Gi == k])
+        res.table(f"Kaplan-Meier estimate — {g}", ["Time", "At risk", "Events", "Censored", "Survival", "SE (Greenwood)"], rows)
+        summ.append([g, int((Gi == k).sum()), int(E[Gi == k].sum()), median])
+        series.append({"name": str(g), "points": curve, "censored": cens})
+    res.table("Summary", ["Group", "Subjects", "Events", "Median survival"], summ)
+    if len(groups) >= 2:
+        k = len(groups)
+        O = np.zeros(k)
+        Ex = np.zeros(k)
+        V = np.zeros((k, k))
+        for u in np.unique(T[E == 1]):
+            at = np.array([((T >= u) & (Gi == g)).sum() for g in range(k)], float)
+            dg = np.array([((T == u) & (E == 1) & (Gi == g)).sum() for g in range(k)], float)
+            n, d = at.sum(), dg.sum()
+            O += dg
+            Ex += d * at / n
+            if n > 1:
+                V += d * (n - d) / (n - 1) * (np.diag(at / n) - np.outer(at, at) / n ** 2)
+        diff = (O - Ex)[:-1]
+        chi = float(diff @ np.linalg.pinv(V[:-1, :-1]) @ diff)
+        p = float(stats.chi2.sf(chi, k - 1))
+        res.table("Log-rank (Mantel-Cox) test", ["Chi square", "df", "P value", "Summary"], [[chi, k - 1, p, stars(p)]])
+        res.table("Observed and expected events", ["Group", "Observed", "Expected", "O/E"],
+                  [[groups[g], O[g], Ex[g], O[g] / Ex[g] if Ex[g] else "NA"] for g in range(k)])
+        if k == 2 and Ex[0] > 0 and Ex[1] > 0:
+            hr = (O[0] / Ex[0]) / (O[1] / Ex[1])
+            sl = math.sqrt(1 / Ex[0] + 1 / Ex[1])
+            res.table("Hazard ratio (log-rank, O/E method)", ["Ratio", "Hazard ratio", "95% CI lower", "95% CI upper"],
+                      [[f"{groups[0]} / {groups[1]}", hr, hr * math.exp(-1.96 * sl), hr * math.exp(1.96 * sl)]])
+        res.data("logrank", {"chi": chi, "p": p})
+    res.chart("step", "Survival curves (Kaplan-Meier)", {"xlabel": "Time", "ylabel": "Fraction surviving", "series": series})
+    res.data("median", [s[3] for s in summ])
+    return res

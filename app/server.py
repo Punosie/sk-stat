@@ -18,13 +18,14 @@ from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx,
                     parse_upload)
 from modules import BY_ID, catalog, explain_error
+from seo_pages import Pages
 from opstat_engine import __version__
 
 ROOT = Path(__file__).parent
@@ -88,6 +89,7 @@ async def security_headers(request: Request, call_next):
 SITE_URL = os.environ.get("SITE_URL", "https://sk-stat.vercel.app").rstrip("/")
 # Google Search Console "HTML tag" verification: set GOOGLE_SITE_VERIFICATION to the content="…" value it gives you
 GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
+SEO = Pages(ROOT, SITE_URL, __version__)
 
 
 @app.get("/robots.txt", include_in_schema=False)
@@ -96,12 +98,60 @@ def robots():
                     media_type="text/plain")
 
 
+# old or alternative addresses that should send visitors (and search engines) to the canonical site
+REDIRECT_HOSTS = {h.strip().lower() for h in os.environ.get("REDIRECT_HOSTS", "skstat.vercel.app").split(",") if h.strip()}
+
+
+@app.middleware("http")
+async def canonical_host(request: Request, call_next):
+    if request.headers.get("host", "").split(":")[0].lower() in REDIRECT_HOSTS:
+        target = SITE_URL + request.url.path + (f"?{request.url.query}" if request.url.query else "")
+        return RedirectResponse(target, status_code=301)
+    response = await call_next(request)
+    if request.url.path.startswith("/static/"):
+        # versioned files (?v=…) never change, so browsers may keep them; others are re-checked after an hour
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if "v=" in request.url.query \
+            else "public, max-age=3600"
+    return response
+
+
+@app.get("/google{token}.html", include_in_schema=False)
+def google_verification(token: str):
+    """Google Search Console file verification; the files live in static/verify/."""
+    path = ROOT / "static" / "verify" / f"google{token}.html"
+    if not re.fullmatch(r"[0-9a-f]{8,32}", token) or not path.is_file():
+        raise HTTPException(404, "Not found")
+    return Response(path.read_text(encoding="utf-8"), media_type="text/html")
+
+
+@app.get("/analyses", response_class=HTMLResponse, include_in_schema=False)
+def analyses_index():
+    return HTMLResponse(SEO.index())
+
+
+@app.get("/analyses/section/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def analyses_section(slug: str):
+    page = SEO.section(slug)
+    if page is None:
+        raise HTTPException(404, "No such section")
+    return HTMLResponse(page)
+
+
+@app.get("/analyses/{mid}", response_class=HTMLResponse, include_in_schema=False)
+def analysis_page(mid: str):
+    page = SEO.analysis(mid)
+    if page is None:
+        raise HTTPException(404, "No such analysis")
+    return HTMLResponse(page)
+
+
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     """The pages a search engine should index. Analyses live behind #fragments on the home page, so they are part
     of '/' rather than separate entries."""
     static = ROOT / "static"
     pages = [("/", static / "index.html", "weekly", "1.0")] + \
+            [(path, ROOT / "modules.py", "monthly", "0.8" if path.count("/") == 2 else "0.7") for path in SEO.urls()] + \
             [(f"/{slug}", static / "legal" / f"{slug}.html", "yearly", "0.3") for slug in LEGAL]
     urls = "".join(
         f"  <url><loc>{SITE_URL}{path}</loc>"
@@ -357,7 +407,8 @@ CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
 def _legal_page(slug: str) -> str:
     folder = ROOT / "static" / "legal"
     nav = "".join(f'<a href="/{s}"{" aria-current=\"page\"" if s == slug else ""}>{t}</a>' for s, t in LEGAL.items())
-    footnav = "".join(f'<a href="/{s}">{t.split()[0] if s != "licenses" else "Licenses"}</a>' for s, t in LEGAL.items())
+    footnav = '<a href="/analyses">Analyses</a>' + "".join(
+        f'<a href="/{s}">{t.split()[0] if s != "licenses" else "Licenses"}</a>' for s, t in LEGAL.items())
     page = (folder / "shell.html").read_text(encoding="utf-8")
     for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
                        "{{nav}}": nav, "{{footnav}}": footnav, "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,

@@ -1,0 +1,23 @@
+/* Analysis pages for search engines: built on the legal-page layout. */
+.seo-doc h1 { margin: 2px 0 8px; font-size: clamp(24px, 3.2vw, 32px); line-height: 1.2; }
+.seo-doc h2 a { color: var(--ink); text-decoration: none; }
+.seo-doc h2 a:hover { color: var(--primary); }
+.seo-crumbs { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
+.seo-crumbs a { color: var(--muted); text-decoration: none; }
+.seo-crumbs a:hover { color: var(--primary); text-decoration: underline; }
+.seo-kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); }
+.seo-lead { font-size: 16.5px; color: var(--muted); max-width: 90ch; }
+.seo-doc .btn { text-decoration: none; color: var(--primary-ink); }
+.seo-free { margin-left: 12px; font-size: 13px; color: var(--muted); }
+.seo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; margin: 10px 0 6px; }
+.seo-card { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px;
+  border-left: 3px solid var(--primary); background: var(--surface); color: var(--ink); text-decoration: none; }
+.seo-card:hover { border-color: var(--primary); }
+.seo-card small { color: var(--muted); font-size: 13px; line-height: 1.45; }
+.seo-doc .seo-card b { color: var(--ink); }
+.seo-fields { display: grid; grid-template-columns: minmax(160px, 240px) minmax(0, 1fr); gap: 10px 20px; margin: 10px 0; }
+.seo-fields dt { font-weight: 650; }
+.seo-fields dd { margin: 0; color: var(--ink); }
+.seo-fields dd ul { margin: 6px 0 0; padding-left: 18px; }
+.seo-fields dd li { font-size: 14px; }
+@media (max-width: 720px) { .seo-fields { grid-template-columns: minmax(0, 1fr); gap: 2px; } .seo-fields dd { margin-bottom: 10px; } }

@@ -42,6 +42,7 @@ def _load_env(path: Path) -> None:
         os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
 
 
+_load_env(ROOT / ".env.local")        # e.g. written by `vercel env pull`; read first, so it wins over .env
 _load_env(ROOT / ".env")
 app = FastAPI(title="SK Stat", version=__version__)
 log = logging.getLogger("uvicorn.error")

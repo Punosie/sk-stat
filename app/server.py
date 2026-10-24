@@ -4,7 +4,11 @@ from __future__ import annotations
 import html
 import json
 import logging
+import os
 import re
+import smtplib
+import ssl
+from email.message import EmailMessage
 import time
 import traceback
 from datetime import datetime, timezone
@@ -58,6 +62,9 @@ class FeedbackRequest(BaseModel):
 
 
 FEEDBACK_FILE = ROOT / "data" / "feedback.jsonl"
+# Feedback is emailed when these are set (e.g. on Vercel); otherwise it is saved to FEEDBACK_FILE.
+# Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER=you@gmail.com, SMTP_PASSWORD=<16-letter app password>
+SMTP = {k: os.environ.get(k, "") for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "FEEDBACK_TO")}
 FEEDBACK_KINDS = {"feature": "Feature request", "feedback": "Feedback", "bug": "Bug report"}
 _feedback_times: dict[str, list[float]] = {}
 
@@ -110,11 +117,50 @@ def feedback(req: FeedbackRequest, request: Request):
     _feedback_times[ip] = recent + [now]
     entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": kind, "message": message,
              "name": req.name.strip(), "email": email, "module": req.module.strip(), "version": __version__}
-    FEEDBACK_FILE.parent.mkdir(exist_ok=True)
-    with FEEDBACK_FILE.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    if email_configured():
+        try:
+            send_feedback_email(entry)
+        except (OSError, smtplib.SMTPException) as e:
+            log.error(f"feedback email failed: {e}")
+            raise HTTPException(502, "Sorry — your message could not be sent just now. Please try again in a few minutes.")
+    else:
+        try:
+            FEEDBACK_FILE.parent.mkdir(exist_ok=True)
+            with FEEDBACK_FILE.open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+        except OSError:                                # read-only hosting with no email set up
+            raise HTTPException(503, "Feedback is not set up on this site yet. Please try again later.")
     log.info(f"feedback received: {FEEDBACK_KINDS[kind]} ({len(message)} chars)")
     return {"ok": True}
+
+
+def email_configured() -> bool:
+    return all(SMTP[k] for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "FEEDBACK_TO"))
+
+
+def send_feedback_email(entry: dict) -> None:
+    """Email one feedback entry to FEEDBACK_TO; replying goes straight to the sender when they gave an address."""
+    msg = EmailMessage()
+    who = entry["name"] or "Someone"
+    msg["Subject"] = f"[SK Stat] {FEEDBACK_KINDS[entry['kind']]} from {who}"
+    msg["From"] = f"SK Stat <{SMTP['SMTP_USER']}>"
+    msg["To"] = SMTP["FEEDBACK_TO"]
+    if entry["email"]:
+        msg["Reply-To"] = entry["email"]
+    msg.set_content(
+        f"{entry['message']}\n\n---\n"
+        f"Type: {FEEDBACK_KINDS[entry['kind']]}\nName: {entry['name'] or '-'}\nEmail: {entry['email'] or '-'}\n"
+        f"Analysis: {entry['module'] or '-'}\nVersion: {entry['version']}\nReceived (UTC): {entry['time']}\n")
+    port = int(SMTP["SMTP_PORT"] or 465)
+    if port == 465:
+        with smtplib.SMTP_SSL(SMTP["SMTP_HOST"], port, context=ssl.create_default_context(), timeout=15) as s:
+            s.login(SMTP["SMTP_USER"], SMTP["SMTP_PASSWORD"])
+            s.send_message(msg)
+    else:
+        with smtplib.SMTP(SMTP["SMTP_HOST"], port, timeout=15) as s:
+            s.starttls(context=ssl.create_default_context())
+            s.login(SMTP["SMTP_USER"], SMTP["SMTP_PASSWORD"])
+            s.send_message(msg)
 
 
 @app.get("/feedback", response_class=HTMLResponse, include_in_schema=False)

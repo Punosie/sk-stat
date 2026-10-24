@@ -1,0 +1,32 @@
+name: Bug report
+description: Something is wrong — a crash, a wrong number or a confusing screen.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Security problems? Please email shubhankar.kaushik2003@gmail.com instead (see SECURITY.md)."
+  - type: input
+    id: analysis
+    attributes:
+      label: Analysis
+      description: Which analysis were you using?
+      placeholder: e.g. Factorial (2 or 3 factors)
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: data
+    attributes:
+      label: Data and options
+      description: A small copy of the data (no confidential data) and the options you chose.
+      render: text
+  - type: input
+    id: browser
+    attributes:
+      label: Browser and device
+      placeholder: e.g. Chrome 130 on Windows 11

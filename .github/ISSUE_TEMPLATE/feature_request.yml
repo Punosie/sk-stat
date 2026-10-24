@@ -1,0 +1,16 @@
+name: Feature request
+description: Suggest an analysis, an option or an improvement.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What would you like to do?
+      description: The analysis or task, and how you do it today (e.g. in OPSTAT, R or Prism).
+    validations:
+      required: true
+  - type: textarea
+    id: reference
+    attributes:
+      label: Reference
+      description: A book, paper or software output that shows the expected method or result, if you have one.

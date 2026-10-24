@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{title}} — SK Stat</title>
+<meta name="description" content="{{title}} for SK Stat, a free statistics app for agricultural research.">
+<link rel="icon" href="/static/logo.svg?v={{v}}" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={{v}}">
+<link rel="stylesheet" href="/static/legal/legal.css?v={{v}}">
+<script>
+  try { const t = localStorage.getItem('opstat-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
+</script>
+</head>
+<body class="legal-body">
+<header class="legal-top">
+  <a class="legal-brand" href="/"><img src="/static/logo.svg?v={{v}}" width="26" height="26" alt="">SK Stat</a>
+  <a class="legal-back" href="/">← Back to the app</a>
+</header>
+<main class="legal-wrap">
+  <nav class="legal-nav" aria-label="Legal pages">{{nav}}</nav>
+  <article class="legal-doc">
+    <p class="legal-kicker">Legal</p>
+    <h1>{{title}}</h1>
+    <p class="legal-date">Last updated: {{updated}}</p>
+{{body}}
+    <section class="legal-contact">
+      <h2>Contact</h2>
+      <p>Questions, requests or concerns about this page: <a href="mailto:{{email}}">{{email}}</a>.</p>
+    </section>
+  </article>
+</main>
+<footer class="site-foot legal-foot">
+  <span class="sf-brand"><img src="/static/logo.svg?v={{v}}" width="18" height="18" alt="">SK Stat</span>
+  <span class="sf-credit">© {{year}} · Made by Shubhankar &amp; Shashank</span>
+  <nav class="sf-links" aria-label="Legal">{{footnav}}<a href="mailto:{{email}}">Contact</a></nav>
+</footer>
+</body>
+</html>

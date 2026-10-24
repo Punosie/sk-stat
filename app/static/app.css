@@ -52,6 +52,14 @@
 [hidden] { display: none !important; }      /* the hidden attribute always wins over component display rules */
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.55 var(--font); overflow-wrap: anywhere; }
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background-image:
+    radial-gradient(color-mix(in srgb, var(--ink) 13%, transparent) 1px, transparent 1.4px),
+    linear-gradient(color-mix(in srgb, var(--primary) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(90deg, color-mix(in srgb, var(--primary) 9%, transparent) 1px, transparent 1px);
+  background-size: 24px 24px, 120px 96px, 120px 96px;
+  -webkit-mask-image: radial-gradient(ellipse 90% 75% at 50% 0%, #000 30%, rgba(0, 0, 0, .25) 100%);
+          mask-image: radial-gradient(ellipse 90% 75% at 50% 0%, #000 30%, rgba(0, 0, 0, .25) 100%); }
 svg { display: block; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
@@ -253,7 +261,18 @@ body.home main { max-width: 1240px; }
 .home-results[hidden] { display: none; }
 .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
 .hero-actions a.btn, .tpl-actions a.btn, a.tool { text-decoration: none; }
-.hero-art .art { width: 100%; height: auto; max-height: 320px; display: block; }
+.hero-3d { position: relative; width: 100%; aspect-ratio: 4 / 3; max-height: 380px; }
+.hero-3d canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.hero-chip { position: absolute; padding: 6px 12px; border-radius: 999px; font: 600 12.5px var(--mono); color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 62%, transparent); border: 1px solid color-mix(in srgb, var(--primary) 35%, var(--line));
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 6px 22px rgba(0, 0, 0, .12);
+  animation: chipFloat 6s ease-in-out infinite; }
+.hero-chip b { color: var(--primary); margin-right: 4px; }
+.hero-chip.c1 { top: 8%; left: 2%; }
+.hero-chip.c2 { top: 2%; right: 4%; animation-delay: -2s; }
+.hero-chip.c3 { bottom: 6%; right: 10%; animation-delay: -4s; }
+@keyframes chipFloat { 0%, 100% { translate: 0 0; } 50% { translate: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .hero-chip { animation: none; } }
 .home-sec { margin: 0 0 32px; }
 .mod-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
 .mod-card { display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px;
@@ -311,7 +330,7 @@ body.home main { max-width: 1240px; }
 .tpl-actions .btn svg { width: 18px; height: 18px; }
 @media (max-width: 760px) {
   .hero { grid-template-columns: minmax(0, 1fr); }
-  .hero-art { display: none; }
+  .hero-3d { max-height: 230px; aspect-ratio: 16 / 10; }
 }
 
 /* ---------------------------------------------------------------- results */
@@ -518,11 +537,7 @@ body.home .site-foot { grid-column: 1 / -1; }
 .home.enter .hero-text > :nth-child(3) { animation-delay: .14s; }
 .home.enter .hero-text > :nth-child(4) { animation-delay: .21s; }
 .home.enter .hero-text > :nth-child(5), .home.enter .hero-text > :nth-child(6) { animation-delay: .28s; }
-.home.enter .hero-art .plot { transform-box: fill-box; transform-origin: center; animation: pop .45s var(--ease-out) both;
-  animation-delay: calc(var(--i) * 35ms + .2s); }
-.home.enter .hero-art .bar { transform-box: fill-box; transform-origin: bottom; animation: growY .8s var(--ease-out) both;
-  animation-delay: calc(var(--i) * 90ms + .35s); }
-.home.enter .hero-art .lt { animation: fadeIn .4s ease-out both; animation-delay: calc(var(--i) * 90ms + 1s); }
+.home.enter .hero-art { animation: fadeIn .9s ease-out both; animation-delay: .15s; }
 
 /* sections and cards fade up as they scroll into view */
 .reveal { opacity: 0; transform: translateY(18px); transition: opacity .55s var(--ease-out), transform .55s var(--ease-out); transition-delay: var(--d, 0ms); }
@@ -577,6 +592,7 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 @media print {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html, body { background: #fff !important; }
+  body::before { display: none; }
   body { font-size: 10pt; color: #1b2a20; }
   .topbar, .nav, .scrim, #formCard, .res-actions, .sec-tools, .toc, .site-foot, .toast, .skip, dialog, .res-head .crumb { display: none !important; }
   .layout { display: block; }

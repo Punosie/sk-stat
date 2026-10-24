@@ -6,3 +6,5 @@ data
 run.bat
 requirements-dev.txt
 pytest.ini
+.env
+.env.*

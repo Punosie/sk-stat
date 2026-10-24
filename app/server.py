@@ -10,6 +10,7 @@ import smtplib
 import ssl
 from email.message import EmailMessage
 import time
+import urllib.request
 import traceback
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,6 +27,22 @@ from modules import BY_ID, catalog, explain_error
 from opstat_engine import __version__
 
 ROOT = Path(__file__).parent
+
+
+def _load_env(path: Path) -> None:
+    """Read KEY=value lines from a local .env file (never committed) into the environment; real environment
+    variables, such as those set on Vercel, win."""
+    if not path.is_file():
+        return
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_env(ROOT / ".env")
 app = FastAPI(title="SK Stat", version=__version__)
 log = logging.getLogger("uvicorn.error")
 SLOW_MS = 1000
@@ -42,6 +59,32 @@ async def timing(request: Request, call_next):
         msg = f"analyze {request.url.path.rsplit('/', 1)[-1]} -> {response.status_code} in {ms:.1f} ms ({size} B)"
         (log.warning if ms > SLOW_MS else log.info)(("SLOW " if ms > SLOW_MS else "") + msg)
     return response
+
+
+# Everything the page needs comes from this site; inline style attributes and the small theme script in <head> are
+# allowed, images may be data:/blob: URLs (graph exports). HTTPS (HSTS) is enforced by the host.
+SECURITY_HEADERS = {
+    "Content-Security-Policy": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                               "img-src 'self' data: blob:; connect-src 'self'; font-src 'self'; object-src 'none'; "
+                               "base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+    "X-Frame-Options": "DENY",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    response = await call_next(request)
+    for k, v in SECURITY_HEADERS.items():
+        response.headers.setdefault(k, v)
+    return response
+
+
+@app.get("/robots.txt", include_in_schema=False)
+def robots():
+    return Response("User-agent: *\nAllow: /\nDisallow: /api/\nDisallow: /feedback\n", media_type="text/plain")
 
 
 class AnalyzeRequest(BaseModel):
@@ -64,9 +107,12 @@ class FeedbackRequest(BaseModel):
 
 
 FEEDBACK_FILE = ROOT / "data" / "feedback.jsonl"
-# Feedback is emailed when these are set (e.g. on Vercel); otherwise it is saved to FEEDBACK_FILE.
-# Gmail: SMTP_HOST=smtp.gmail.com, SMTP_PORT=465, SMTP_USER=you@gmail.com, SMTP_PASSWORD=<16-letter app password>
-SMTP = {k: os.environ.get(k, "") for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD", "FEEDBACK_TO")}
+# Feedback is emailed when email is set up (see .env.example); otherwise it is saved to FEEDBACK_FILE.
+# Preferred: RESEND_API_KEY, a send-only key that cannot read any mailbox. Fallback: SMTP_* (e.g. a Gmail app password).
+RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
+FEEDBACK_TO = os.environ.get("FEEDBACK_TO", "shubhankar.kaushik2003@gmail.com")
+FEEDBACK_FROM = os.environ.get("FEEDBACK_FROM", "SK Stat <onboarding@resend.dev>")
+SMTP = {k: os.environ.get(k, "") for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")}
 FEEDBACK_KINDS = {"feature": "Feature request", "feedback": "Feedback", "bug": "Bug report"}
 _feedback_times: dict[str, list[float]] = {}
 
@@ -132,27 +178,39 @@ def feedback(req: FeedbackRequest, request: Request):
                 fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
         except OSError:                                # read-only hosting with no email set up
             raise HTTPException(503, "Feedback is not set up on this site yet. Please try again later.")
-    log.info(f"feedback received: {FEEDBACK_KINDS[kind]} ({len(message)} chars)")
+    log.info(f"feedback {'emailed' if email_configured() else 'saved'}: {FEEDBACK_KINDS[kind]} ({len(message)} chars)")
     return {"ok": True}
 
 
 def email_configured() -> bool:
-    return all(SMTP[k] for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD", "FEEDBACK_TO"))
+    return bool(RESEND_API_KEY) or all(SMTP[k] for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
 
 
 def send_feedback_email(entry: dict) -> None:
     """Email one feedback entry to FEEDBACK_TO; replying goes straight to the sender when they gave an address."""
-    msg = EmailMessage()
     who = entry["name"] or "Someone"
-    msg["Subject"] = f"[SK Stat] {FEEDBACK_KINDS[entry['kind']]} from {who}"
+    subject = f"[SK Stat] {FEEDBACK_KINDS[entry['kind']]} from {who}"
+    body = (f"{entry['message']}\n\n---\n"
+            f"Type: {FEEDBACK_KINDS[entry['kind']]}\nName: {entry['name'] or '-'}\nEmail: {entry['email'] or '-'}\n"
+            f"Analysis: {entry['module'] or '-'}\nVersion: {entry['version']}\nReceived (UTC): {entry['time']}\n")
+    if RESEND_API_KEY:
+        payload = {"from": FEEDBACK_FROM, "to": [FEEDBACK_TO], "subject": subject, "text": body}
+        if entry["email"]:
+            payload["reply_to"] = entry["email"]
+        req = urllib.request.Request("https://api.resend.com/emails", data=json.dumps(payload).encode("utf-8"),
+                                     headers={"Authorization": f"Bearer {RESEND_API_KEY}",
+                                              "Content-Type": "application/json", "User-Agent": "sk-stat"},
+                                     method="POST")
+        with urllib.request.urlopen(req, timeout=15) as r:      # HTTPError (4xx/5xx) is an OSError
+            r.read()
+        return
+    msg = EmailMessage()
+    msg["Subject"] = subject
     msg["From"] = f"SK Stat <{SMTP['SMTP_USER']}>"
-    msg["To"] = SMTP["FEEDBACK_TO"]
+    msg["To"] = FEEDBACK_TO
     if entry["email"]:
         msg["Reply-To"] = entry["email"]
-    msg.set_content(
-        f"{entry['message']}\n\n---\n"
-        f"Type: {FEEDBACK_KINDS[entry['kind']]}\nName: {entry['name'] or '-'}\nEmail: {entry['email'] or '-'}\n"
-        f"Analysis: {entry['module'] or '-'}\nVersion: {entry['version']}\nReceived (UTC): {entry['time']}\n")
+    msg.set_content(body)
     port = int(SMTP["SMTP_PORT"] or 465)
     if port == 465:
         with smtplib.SMTP_SSL(SMTP["SMTP_HOST"], port, context=ssl.create_default_context(), timeout=15) as s:
@@ -261,6 +319,29 @@ def index():
     # stamp asset URLs with the version so browsers never run a stale app.js after an update
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     return html.replace("{{v}}", __version__)
+
+
+# ---- legal pages: one shell, one body file per page in static/legal/
+LEGAL = {"terms": "Terms of Use", "privacy": "Privacy Policy", "disclaimer": "Disclaimer", "licenses": "Open-source licenses"}
+LEGAL_UPDATED = "25 October 2026"
+CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
+
+
+def _legal_page(slug: str) -> str:
+    folder = ROOT / "static" / "legal"
+    nav = "".join(f'<a href="/{s}"{" aria-current=\"page\"" if s == slug else ""}>{t}</a>' for s, t in LEGAL.items())
+    footnav = "".join(f'<a href="/{s}">{t.split()[0] if s != "licenses" else "Licenses"}</a>' for s, t in LEGAL.items())
+    page = (folder / "shell.html").read_text(encoding="utf-8")
+    for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
+                       "{{nav}}": nav, "{{footnav}}": footnav, "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
+                       "{{year}}": str(datetime.now().year), "{{v}}": __version__}.items():
+        page = page.replace(key, value)
+    return page
+
+
+for _slug in LEGAL:
+    app.add_api_route(f"/{_slug}", (lambda s: lambda: HTMLResponse(_legal_page(s)))(_slug), methods=["GET"],
+                      include_in_schema=False)
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")

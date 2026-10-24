@@ -1,0 +1,36 @@
+SK Stat — Proprietary License (All Rights Reserved)
+
+Copyright (c) 2026 Shubhankar Kaushik and Shashank. All rights reserved.
+
+This repository contains the source code, design, documentation and other materials of SK Stat
+(the "Software"). The Software is the property of its authors and is protected by copyright law.
+
+1. No licence is granted. Except as expressly stated below, no right or licence is granted to any
+   person to use, copy, modify, merge, publish, distribute, sublicense, host, sell or create
+   derivative works of the Software, in whole or in part, by any means or in any medium.
+
+2. Permitted viewing. Where the authors have given you access to this repository, you may view the
+   source code for the purpose of evaluating, reviewing or contributing to the Software at the
+   authors' request. This does not permit copying or reusing it elsewhere.
+
+3. Use of the hosted service. Use of the public web application is governed by its Terms of Use,
+   Privacy Policy and Disclaimer (served at /terms, /privacy and /disclaimer). The Software is a
+   personal, non-commercial project and is not intended for professional use.
+
+4. Contributions. Unless agreed otherwise in writing, by submitting an issue, pull request or other
+   contribution you grant the authors a perpetual, worldwide, royalty-free, irrevocable licence to use,
+   modify and distribute that contribution as part of the Software.
+
+5. Third-party components. Open-source components used by the Software (for example FastAPI, NumPy,
+   SciPy, openpyxl and Pillow) remain under their own licences, which are listed at /licenses and in
+   their respective distributions. Nothing in this licence restricts rights granted by those licences.
+
+6. No warranty. THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED,
+   INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NON-INFRINGEMENT. IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+   WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE
+   SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+7. Governing law. This licence is governed by the laws of India.
+
+For permission to use the Software beyond the above, contact: shubhankar.kaushik2003@gmail.com

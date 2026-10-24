@@ -307,10 +307,9 @@ function showHome() {
   home.innerHTML = `
     <div class="hero">
       <div class="hero-text">
-        <p class="eyebrow">Free · No login · Your data stays on your computer</p>
-        <h1>Statistics for agricultural research, laid out the way your thesis needs it</h1>
-        <p class="lead">Designs, breeding and genetics analyses with ANOVA, SE(m), SE(d), C.D. and C.V. — plus publication
-          graphs, 3D response surfaces and trial planning. Every module is checked against R and published results.</p>
+        <p class="eyebrow">Free · No login · Nothing stored</p>
+        <h1>Statistics for agricultural research</h1>
+        <p class="lead">ANOVA, C.D. and thesis-ready tables for every common field design — in seconds.</p>
         <div class="hero-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
           <input id="homeSearch" type="search" placeholder="What do you want to analyse?  e.g. split plot, heritability, t-test"
@@ -354,6 +353,7 @@ function showHome() {
   home.hidden = false;
   enter(home);
   revealOnScroll(home);
+  startHero();
   buildNav($('#search').value);
   window.scrollTo(0, 0);
 }
@@ -443,22 +443,102 @@ async function showTemplate() {
   window.scrollTo(0, 0);
 }
 
+/* ---------- hero: a slowly turning 3D response surface (yield over two factors) with readouts ---------- */
 function heroArt() {
-  // decorative: mean-comparison bars with letters over a randomized field layout
-  const bars = [[0.62, 'b'], [0.88, 'a'], [0.45, 'c'], [0.78, 'ab'], [0.55, 'bc']];
-  const cols = ['--s1', '--s2', '--s3', '--s4', '--s5'];
-  let s = '<svg viewBox="0 0 360 300" class="art">';
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < 5; c++) {
-      s += `<rect class="plot" style="--i:${r * 5 + c}" x="${20 + c * 66}" y="${200 + r * 30}" width="60" height="24" rx="5" fill="var(${cols[(c * 2 + r) % 5]})" opacity=".28"/>`;
+  return `<div class="hero-3d"><canvas id="heroCanvas"></canvas>
+    <span class="hero-chip c1"><b>p</b> &lt; 0.001</span>
+    <span class="hero-chip c2"><b>R²</b> 0.97</span>
+    <span class="hero-chip c3"><b>C.D.</b> (5%) 1.48</span></div>`;
+}
+
+const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); const n = m ? parseInt(m[1], 16) : 0x2e6b3f; return [n >> 16, (n >> 8) & 255, n & 255]; };
+const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
+
+function startHero() {
+  const cv = $('#heroCanvas');
+  if (!cv) return;
+  const ctx = cv.getContext('2d');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const N = 24;
+  // yield response: a broad optimum, a second smaller rise, falling off at high doses
+  const f = (x, y) => 0.62 * Math.exp(-((x - 0.22) ** 2 + (y + 0.12) ** 2) * 1.7)
+    + 0.22 * Math.exp(-((x + 0.55) ** 2 + (y - 0.5) ** 2) * 3.2) - 0.06 * (x * x + y * y);
+  let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const obs = Array.from({ length: 26 }, () => { const x = rnd() * 2 - 1, y = rnd() * 2 - 1; return [x, y, f(x, y) + (rnd() - 0.5) * 0.16]; });
+  let colors = null, frame = 0, visible = true, raf = 0, W = 0, H = 0;
+  const readColors = () => {
+    const c = name => hexRgb(css(name));
+    colors = { low: c('--s6'), mid: c('--s1'), high: c('--s2'), ink: c('--ink'), muted: c('--muted') };
+  };
+  const size = () => {
+    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+    W = r.width; H = r.height;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  };
+  const draw = t => {
+    if (!cv.isConnected) { cancelAnimationFrame(raf); return; }
+    if (!colors || frame++ % 45 === 0) readColors();
+    ctx.clearRect(0, 0, W, H);
+    const az = still ? 0.75 : 0.6 + t * 0.00012, el = 0.92, s = Math.min(W, H) * 0.42, cx = W / 2, cy = H * 0.58;
+    const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
+    const P = (x, y, z) => {                     // rotate about the vertical axis, tilt, then perspective
+      const xr = x * ca - y * sa, yr = x * sa + y * ca;
+      const yv = yr * ce - z * 1.35 * se, depth = yr * se + z * 1.35 * ce;
+      const k = 3.2 / (3.2 + yr * 0.9);
+      return [cx + xr * s * k, cy + yv * s * k * 0.62, depth, yr];
+    };
+    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+    // floor grid
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= 8; i++) {
+      const u = -1 + i / 4;
+      for (const [a0, b0, a1, b1] of [[u, -1, u, 1], [-1, u, 1, u]]) {
+        const p = P(a0, b0, -0.32), q = P(a1, b1, -0.32);
+        ctx.strokeStyle = rgba(colors.muted, 0.16);
+        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
+      }
     }
-  }
-  bars.forEach(([h, l], i) => {
-    const x = 34 + i * 62, top = 180 - h * 150;
-    s += `<rect class="bar" style="--i:${i}" x="${x}" y="${top}" width="40" height="${180 - top}" rx="6" fill="var(--s1)" opacity="${0.55 + i * 0.08}"/>
-      <text class="lt" style="--i:${i}" x="${x + 20}" y="${top - 8}" text-anchor="middle" font-size="15" font-weight="700" fill="var(--accent)">${l}</text>`;
-  });
-  return s + '<line x1="20" x2="340" y1="180" y2="180" stroke="var(--line-strong)" stroke-width="2"/></svg>';
+    // surface wireframe, coloured by height, fainter at the back
+    const pt = (i, j) => { const x = -1 + 2 * i / N, y = -1 + 2 * j / N, z = f(x, y); return [P(x, y, z), z]; };
+    const grid = [];
+    for (let i = 0; i <= N; i++) { grid.push([]); for (let j = 0; j <= N; j++) grid[i].push(pt(i, j)); }
+    const seg = (A, B) => {
+      const z = (A[1] + B[1]) / 2, tz = Math.max(0, Math.min(1, (z + 0.05) / 0.62));
+      const col = tz < 0.55 ? mixRgb(colors.low, colors.mid, tz / 0.55) : mixRgb(colors.mid, colors.high, (tz - 0.55) / 0.45);
+      const back = (A[0][3] + B[0][3]) / 2;
+      ctx.strokeStyle = rgba(col, 0.25 + 0.55 * (1 - (back + 1) / 2));
+      ctx.beginPath(); ctx.moveTo(A[0][0], A[0][1]); ctx.lineTo(B[0][0], B[0][1]); ctx.stroke();
+    };
+    ctx.lineWidth = 1.15;
+    for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) { seg(grid[i][j], grid[i][j + 1]); seg(grid[j][i], grid[j + 1][i]); }
+    // observations: stems from the floor and points, like plots measured in the field
+    obs.forEach(([x, y, z]) => {
+      const p = P(x, y, z), q = P(x, y, -0.32);
+      ctx.strokeStyle = rgba(colors.muted, 0.22);
+      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+      ctx.fillStyle = rgba(colors.ink, 0.75);
+      ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, 7); ctx.fill();
+    });
+    // the optimum glows
+    const o = P(0.22, -0.12, f(0.22, -0.12)), pulse = still ? 1 : 1 + 0.25 * Math.sin(t / 420);
+    const g = ctx.createRadialGradient(o[0], o[1], 0, o[0], o[1], 18 * pulse);
+    g.addColorStop(0, rgba(colors.high, 0.95)); g.addColorStop(0.35, rgba(colors.high, 0.35)); g.addColorStop(1, rgba(colors.high, 0));
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.arc(o[0], o[1], 18 * pulse, 0, 7); ctx.fill();
+    ctx.fillStyle = rgba(colors.high, 1);
+    ctx.beginPath(); ctx.arc(o[0], o[1], 3.4, 0, 7); ctx.fill();
+    if (!still && visible) raf = requestAnimationFrame(draw);
+  };
+  size();
+  new ResizeObserver(() => { size(); if (still || !visible) draw(0); }).observe(cv);
+  new IntersectionObserver(([e]) => {
+    visible = e.isIntersecting;
+    cancelAnimationFrame(raf);
+    if (visible && !still) raf = requestAnimationFrame(draw);
+  }).observe(cv);
+  raf = requestAnimationFrame(draw);
 }
 
 function homeSearch(q) {

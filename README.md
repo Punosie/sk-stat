@@ -71,6 +71,19 @@ Grubbs' outlier test, Fisher's exact test, dose-response 4PL curve fitting (EC50
 log-rank test. Graphs: bars with SD / SEM / CI and data points, grouped bars, box plots, XY fits, survival curves.
 
 ## Feedback
-Use **Feedback** in the app (header, footer or the help dialog) to request a feature, report a bug or share
-feedback. Messages are saved on the computer running SK Stat in `app/data/feedback.jsonl`; open
-http://127.0.0.1:8000/feedback on that computer to read them.
+Use **Feedback** in the app (header or help dialog) to request a feature, report a bug or share feedback.
+
+- **Email (recommended):** set `RESEND_API_KEY` — a send-only [Resend](https://resend.com/api-keys) key — and messages
+  are emailed to `FEEDBACK_TO`. Locally, copy `app/.env.example` to `app/.env`; on Vercel, add the same variables
+  (mark the key *Sensitive*). SMTP (`SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`) works as a fallback.
+- **Without email:** messages are saved in `app/data/feedback.jsonl`; open http://127.0.0.1:8000/feedback on that
+  computer to read them.
+
+## Legal
+SK Stat is a personal, non-commercial project and is not intended for professional use. The app serves its
+[Terms of Use](/terms), [Privacy Policy](/privacy), [Disclaimer](/disclaimer) and [open-source licenses](/licenses)
+(sources in `app/static/legal/`). Contact: shubhankar.kaushik2003@gmail.com
+
+## License
+All rights reserved — see [LICENSE](LICENSE). Security reports: [SECURITY.md](SECURITY.md).
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md).

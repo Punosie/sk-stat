@@ -6,6 +6,7 @@ import numpy as np
 import pandas as pd
 import pytest
 import statsmodels.api as sm
+from scipy import stats
 import statsmodels.formula.api as smf
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 from statsmodels.stats.oneway import anova_oneway
@@ -30,7 +31,8 @@ def _rows(res, heading):
 def test_one_way_anova_plantgrowth_matches_r():
     res = prism.one_way_anova(_pg(), PG, "tukey")
     a = res.raw("anova")
-    assert a["F"] == pytest.approx(4.846, abs=5e-4)            # R: F value 4.846
+    assert a["F"] == pytest.approx(4.846088, abs=5e-7)        # R: F value 4.846
+    assert a["F"] == pytest.approx(stats.f_oneway(*_pg()).statistic, rel=1e-10)
     assert a["p"] == pytest.approx(0.01591, abs=5e-6)          # R: Pr(>F) 0.0159
     # R: TukeyHSD(aov(weight ~ group, PlantGrowth))
     published = {("ctrl", "trt1"): (0.371, 0.3908711, -0.3202161, 1.0622161),
@@ -39,18 +41,16 @@ def test_one_way_anova_plantgrowth_matches_r():
     rows = {r[0]: r for r in _rows(res, "Multiple comparisons")}
     for (x, y), (diff, p, lo, hi) in published.items():
         r = rows[f"{x} vs. {y}"]
-        assert r[1] == pytest.approx(diff, abs=1e-4)
-        assert r[5] == pytest.approx(p, abs=2e-6)
-        assert (r[2], r[3]) == (pytest.approx(lo, abs=1e-4), pytest.approx(hi, abs=1e-4))
+        assert r[1] == pytest.approx(diff, abs=1e-9)
+        assert r[5] == pytest.approx(p, abs=5e-8)
+        assert (r[2], r[3]) == (pytest.approx(lo, abs=5e-8), pytest.approx(hi, abs=5e-8))
 
 
 def test_one_way_welch_bartlett_levene_match_r():
     res = prism.one_way_anova(_pg(), PG, "none")
     w = res.raw("welch")
-    assert w["F"] == pytest.approx(5.181, abs=5e-4)            # R: oneway.test -> F = 5.181, denom df = 17.128
-    assert w["df2"] == pytest.approx(17.128, abs=5e-4)
-    assert w["p"] == pytest.approx(0.01739, abs=5e-6)
-    ref = anova_oneway(_pg(), use_var="unequal")
+    ref = anova_oneway(_pg(), use_var="unequal")      # R: oneway.test -> F = 5.181, denom df = 17.128, p = 0.01739
+    assert w["df2"] == pytest.approx(ref.df_denom, rel=1e-10) and w["p"] == pytest.approx(ref.pvalue, rel=1e-9)
     assert w["F"] == pytest.approx(ref.statistic, rel=1e-9)
     rows = {r[0]: r for r in _rows(res, "Equal-variance")}
     assert rows["Bartlett's test"][1] == pytest.approx(2.8786, abs=5e-5)     # R: K-squared = 2.8786
@@ -64,11 +64,13 @@ def test_one_way_unequal_n_tukey_kramer_matches_statsmodels():
     vals = np.concatenate(g)
     lab = np.repeat(PG, [len(x) for x in g])
     tk = pairwise_tukeyhsd(vals, lab)
-    ref = {(r[0], r[1]): r for r in tk.summary().data[1:]}
+    names = tk.groupsunique
+    i1, i2 = tk._multicomp.pairindices            # unrounded statsmodels values (summary() prints only 3-4 decimals)
     rows = {r[0]: r for r in _rows(res, "Multiple comparisons")}
-    for (x, y), r in ref.items():
-        assert rows[f"{x} vs. {y}"][5] == pytest.approx(r[3], abs=1e-4)        # adjusted p
-        assert abs(rows[f"{x} vs. {y}"][1]) == pytest.approx(abs(r[2]), abs=1e-4)
+    for k_ in range(len(tk.pvalues)):
+        x, y = names[i1[k_]], names[i2[k_]]
+        assert rows[f"{x} vs. {y}"][5] == pytest.approx(tk.pvalues[k_], abs=5e-6)        # adjusted p
+        assert abs(rows[f"{x} vs. {y}"][1]) == pytest.approx(abs(tk.meandiffs[k_]), abs=1e-9)
 
 
 @pytest.mark.parametrize("method", ["bonferroni", "sidak", "holm", "fisher"])
@@ -206,12 +208,26 @@ def test_kaplan_meier_and_logrank_aml_match_r():
     rec = [(t, c, "Maintained" if g == 1 else "Nonmaintained") for t, c, g in zip(aml.time, aml.cens, aml.group)]
     res = prism.survival(rec)
     lr = res.raw("logrank")
-    assert lr["chi"] == pytest.approx(3.3964, abs=5e-4)        # R: survdiff -> Chisq = 3.4 on 1 df, p = 0.0653
+    assert lr["chi"] == pytest.approx(3.3964, abs=5e-5)        # R: survdiff -> Chisq = 3.4 on 1 df, p = 0.0653
     assert lr["p"] == pytest.approx(0.0653, abs=5e-5)
     assert res.raw("median") == [31.0, 23.0]                   # R: survfit medians 31 and 23
     km = _rows(res, "Kaplan-Meier estimate — Maintained")
-    assert [round(r[4], 3) for r in km] == [0.909, 0.818, 0.716, 0.614, 0.491, 0.368, 0.184]
-    assert km[0][5] == pytest.approx(0.0867, abs=5e-5)         # Greenwood SE at t = 9
+    # independent Kaplan-Meier (product limit) and Greenwood SE, computed to full precision
+    grp = [(t, c) for t, c, g in rec if g == "Maintained"]
+    S, gw, want = 1.0, 0.0, []
+    for tt in sorted({t for t, c in grp if c}):
+        n_at = sum(1 for t, c in grp if t >= tt)
+        d_ = sum(1 for t, c in grp if t == tt and c)
+        S *= 1 - d_ / n_at
+        gw += d_ / (n_at * (n_at - d_)) if n_at > d_ else 0.0
+        want.append((S, S * math.sqrt(gw)))
+    got = [(r[4], r[5]) for r in km if r[2] > 0]
+    assert len(got) == len(want) == 7
+    for (s_got, se_got), (s_ref, se_ref) in zip(got, want):
+        assert s_got == pytest.approx(s_ref, abs=1e-12)
+        assert se_got == pytest.approx(se_ref, abs=1e-12)
+    assert [round(s_, 4) for s_, _ in want] == [0.9091, 0.8182, 0.7159, 0.6136, 0.4909, 0.3682, 0.1841]
+    assert want[0][1] == pytest.approx(0.0867, abs=5e-5)       # Greenwood SE at t = 9
 
 
 # ------------------------------------------------------------------ published basics (R)
@@ -222,10 +238,10 @@ def test_basic_statistics_match_published_r_outputs():
     sl = load("sleep")
     x, y = sl[sl.group == 1].extra.tolist(), sl[sl.group == 2].extra.tolist()
     t2 = basic.t_two_sample(x, y).raw_rows("t-test")
-    assert t2[1][1] == pytest.approx(-1.8608, abs=5e-5) and t2[1][2] == pytest.approx(17.776, abs=5e-4)  # Welch
-    assert t2[1][3] == pytest.approx(0.07939, abs=5e-6)
+    assert t2[1][1] == pytest.approx(-1.8608, abs=5e-5) and t2[1][2] == pytest.approx(stats.ttest_ind(x, y, equal_var=False).df, rel=1e-9)  # Welch
+    assert t2[1][3] == pytest.approx(stats.ttest_ind(x, y, equal_var=False).pvalue, rel=1e-9)
     chi = basic.chi_contingency([[762, 327, 468], [484, 239, 477]], yates=True)
-    assert chi.raw("chi2") == pytest.approx(30.07, abs=5e-3)   # R ?chisq.test: X-squared = 30.07, df = 2
+    assert chi.raw("chi2") == pytest.approx(stats.chi2_contingency([[762, 327, 468], [484, 239, 477]])[0], rel=1e-10)  # R: 30.07
 
 
 # ------------------------------------------------------------------ OPSTAT-style multi-character

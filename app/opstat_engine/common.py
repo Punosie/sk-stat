@@ -24,6 +24,7 @@ class Result:
             "heading": heading,
             "columns": cols,
             "rows": shown,
+            "_columns": list(columns),  # unrounded view for tests (with "_raw"); not sent to the browser
             "_raw": rows,           # unrounded values for tests; not sent to the browser
         })
         return self
@@ -58,7 +59,7 @@ class Result:
     def to_dict(self):
         out = {
             "title": self.title,
-            "sections": [{k: v for k, v in s.items() if k != "_raw"} for s in self.sections if s["type"] != "data"],
+            "sections": [{k: v for k, v in s.items() if k not in ("_raw", "_columns")} for s in self.sections if s["type"] != "data"],
         }
         if self.use:
             out["use"] = self.use

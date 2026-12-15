@@ -18,7 +18,29 @@ from statsmodels.stats.multicomp import pairwise_tukeyhsd
 
 from helpers import cell, groups, letters_consistent, load, table, tsv
 
-approx = lambda v, rel=2e-4: pytest.approx(v, rel=rel, abs=5.1e-5)  # output is rounded to >= 4 significant digits
+approx = lambda v, rel=1e-8: pytest.approx(v, rel=rel, abs=1e-9)   # compared on UNROUNDED engine values (see analyze below)
+
+
+@pytest.fixture(scope="session")
+def analyze():
+    """Run a module in-process and return the result with unrounded table values (rows and columns as the engine
+    computed them, before display rounding and p-value/significance-mark processing)."""
+    from modules import BY_ID
+
+    def _call(mid, **fields):
+        d = BY_ID[mid]["run"]({k: str(v) for k, v in fields.items()})
+        out = []
+        for s in d.sections:
+            if s["type"] == "table":
+                out.append({**{k: v for k, v in s.items() if k not in ("_raw", "_columns")},
+                            "columns": s["_columns"], "rows": s["_raw"]})
+            elif s["type"] != "data":
+                out.append(s)
+        return {"title": d.title, "sections": out}
+    return _call
+
+
+published = lambda v: pytest.approx(v, abs=5e-5)    # references printed with limited digits: 4 decimals
 
 
 def anova(formula, df):
@@ -50,7 +72,7 @@ def test_regression_correlation_descriptive(analyze):
     assert table(res, "Fit")["rows"][0][0] == approx(fit.rsquared)
     assert cell(res, "ANOVA", "Regression", "F") == approx(fit.fvalue)
     res = analyze("corr", data=tsv(mb[cols].values), names=", ".join(cols))
-    assert float(cell(res, "Correlation coefficients", "yield", "heads")) == pytest.approx(mb[cols].corr().values[0, 3], abs=1e-4)
+    assert float(cell(res, "Correlation coefficients", "yield", "heads")) == pytest.approx(mb[cols].corr().values[0, 3], rel=1e-9, abs=1e-12)
     res = analyze("descriptive", data=tsv(mb[cols].values), names=", ".join(cols))
     assert cell(res, "Summary", "tillers", "Skewness") == approx(stats.skew(mb.tillers, bias=False))
     assert cell(res, "Summary", "grains", "Kurtosis") == approx(stats.kurtosis(mb.grains, bias=False))
@@ -171,7 +193,7 @@ def test_split_plot_yates_oats_published(analyze):
     res = analyze("split", data=tsv(rows), a=3, b=4, names="Variety, Nitrogen", method="lsd")
     for src, ss in OATS_PUBLISHED.items():
         assert cell(res, "ANOVA", src, "SS") == pytest.approx(ss, abs=0.01)
-    assert cell(res, "ANOVA", "Main plot", "F cal.") == approx((1786.36 / 2) / (6013.31 / 10))
+    assert cell(res, "ANOVA", "Main plot", "F cal.") == published((1786.36 / 2) / (6013.31 / 10))
     assert cell(res, "ANOVA", "Sub plot", "F cal.") == approx((20020.5 / 3) / (7968.75 / 45))
     # B within each A: letters agree with pairwise LSD on Error (b), r = 6
     eb, dfb = 7968.75 / 45, 45
@@ -479,8 +501,11 @@ def test_rbd_50_entries_letters_and_speed(analyze):
     assert not letters_consistent(groups(res, "Mean comparison"), reject)
     res = analyze("rbd", data=tsv(M.values), names=", ".join(names), method="dmrt")
     assert time.perf_counter() - t0 < 5          # was > 4 s for DMRT alone before the fast quantile
-    ranges = [float(r[1]) for r in table(res, "DMRT critical ranges")["rows"]]
-    assert ranges[0] / math.sqrt(mse / 3) == pytest.approx(2.80, rel=0.01)   # Duncan's table, df ≈ 100
+    rows = table(res, "DMRT critical ranges")["rows"]
+    ranges = [float(r[1]) for r in rows]
+    for r in rows:        # Duncan: r_p = q(0.95^(p-1); p, df) * sqrt(MSE/r), q = studentized-range quantile (scipy)
+        p = int(r[0])
+        assert float(r[1]) / math.sqrt(mse / 3) == pytest.approx(stats.studentized_range.ppf(0.95 ** (p - 1), p, dfe), abs=5e-5)
     assert all(b >= x - 1e-9 for x, b in zip(ranges, ranges[1:]))
 
 

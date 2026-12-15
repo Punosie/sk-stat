@@ -303,3 +303,52 @@ def test_multichar_numeric_codes_and_clear_errors():
     assert res.raw("summary")[0][2] == pytest.approx(a.loc["C(trt)", "F"], rel=1e-9)
     with pytest.raises(ValueError, match="does not fit"):
         multichar.multi_character(text, 7, 8, 1, "rbd")
+
+
+# ------------------------------------------------------------------ Dunnett: exact multivariate-t integration
+def _ref_dunnett_cdf(d, ratios, df):
+    """Independent reference: nested scipy.integrate.quad over chi(df) and the shared control component."""
+    from scipy import integrate, stats as st
+    r = np.asarray(ratios, float)
+
+    def inner(s):
+        def f(z):
+            a = d * s * np.sqrt(1 + r)
+            return st.norm.pdf(z) * np.prod(st.norm.cdf(np.sqrt(r) * z + a) - st.norm.cdf(np.sqrt(r) * z - a))
+        return integrate.quad(f, -12, 12, epsabs=1e-13, epsrel=1e-13, limit=400)[0]
+
+    fs = lambda s: inner(s) * st.chi.pdf(s * math.sqrt(df), df) * math.sqrt(df)
+    return integrate.quad(fs, 0, 6, epsabs=1e-12, epsrel=1e-12, limit=400)[0]
+
+
+def test_dunnett_plantgrowth_exact_critical_value_and_pvalues():
+    from scipy import optimize
+    from opstat_engine.compare import dunnett_crit, dunnett_pvalue
+    crit = dunnett_crit([1, 1], 27)
+    ref = optimize.brentq(lambda d: _ref_dunnett_cdf(d, [1, 1], 27) - 0.95, 1.5, 4, xtol=1e-12)
+    assert crit == pytest.approx(ref, abs=5e-5)
+    assert crit == pytest.approx(2.333412, abs=5e-5)         # exact two-sided 95% Dunnett value, k=2, df=27
+    gs = _pg()
+    res = prism.one_way_anova(gs, PG, "dunnett", control=1)
+    rows = _rows(res, "Multiple comparisons")
+    msw = sum(((np.array(g) - np.mean(g)) ** 2).sum() for g in gs) / 27
+    se = math.sqrt(2 * msw / 10)
+    for row, g in zip(rows, gs[1:]):
+        diff = np.mean(g) - np.mean(gs[0])
+        assert row[1] == pytest.approx(diff, abs=1e-12)
+        assert row[4] == pytest.approx(diff / se, abs=1e-12)
+        assert row[5] == pytest.approx(1 - _ref_dunnett_cdf(abs(diff) / se, [1, 1], 27), abs=5e-5)
+        assert row[2] == pytest.approx(diff - ref * se, abs=5e-5)
+        assert row[3] == pytest.approx(diff + ref * se, abs=5e-5)
+    assert dunnett_pvalue(2.5, [1, 1], 27) == pytest.approx(1 - _ref_dunnett_cdf(2.5, [1, 1], 27), abs=5e-5)
+
+
+def test_dunnett_unequal_n_matches_reference_and_is_deterministic():
+    from opstat_engine.compare import dunnett_cdf
+    for ratios, df in (([0.5, 1.5, 2.0], 17), ([1, 1, 1, 1], 40), ([0.8], 6)):
+        assert dunnett_cdf(2.6, ratios, df) == pytest.approx(_ref_dunnett_cdf(2.6, ratios, df), abs=5e-5)
+    gs = _pg()
+    a = _rows(prism.one_way_anova(gs, PG, "dunnett", control=1), "Multiple comparisons")
+    b = _rows(prism.one_way_anova(gs, PG, "dunnett", control=1), "Multiple comparisons")
+    assert [r[1:6] for r in a] == [r[1:6] for r in b]
+

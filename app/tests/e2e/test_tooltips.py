@@ -27,7 +27,7 @@ def test_p_values_replace_significance_marks(app_page):
     open_and_run(app_page, "rbd")
     anova = app_page.locator("#out .sec").first
     expect(anova.locator("th", has_text="p-value")).to_be_visible()
-    expect(anova.locator("td.pval.sig2")).to_have_text("< 0.001")        # Treatments
+    expect(anova.locator("td.pval.sig2")).to_have_text("< 0.0001")        # Treatments
     expect(anova.locator("td.pval.ns")).to_have_text("0.7225")           # Replications, four decimals
     expect(app_page.locator("#out .sig-key").first).to_contain_text("p < 0.01: significant at 1%")
     assert app_page.locator("#out td", has_text=re.compile(r"^(\*{1,4}|NS|ns)$")).count() == 0

@@ -181,6 +181,7 @@ function openFeedback(kind = 'feedback') {
   $('#fbFoot').hidden = false;
   $('.fb-done', dlg)?.remove();
   $('#fbErr').innerHTML = '';
+  $('#fbConsent').checked = false;
   const radio = $(`#feedbackForm input[name=kind][value="${kind}"]`) || $('#feedbackForm input[name=kind][value=feedback]');
   radio.checked = true;
   updateFeedbackPrompt();
@@ -205,13 +206,18 @@ async function sendFeedback(e) {
     $('#fbMessage').focus();
     return;
   }
+  if (!$('#fbConsent').checked) {
+    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Please tick the consent box to send feedback.</div></div>`;
+    $('#fbConsent').focus();
+    return;
+  }
   const btn = $('#fbSend');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Sending…</span>';
   try {
     const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       kind: $('#feedbackForm input[name=kind]:checked').value, message: msg, name: $('#fbName').value, email: $('#fbEmail').value,
-      module: $('#fbContext').checked && state.current ? state.current.name : '', website: $('#fbWebsite').value }) });
+      module: $('#fbContext').checked && state.current ? state.current.name : '', consent: $('#fbConsent').checked, website: $('#fbWebsite').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>${esc(j.detail || 'Could not send — please try again.')}</div></div>`;
@@ -446,7 +452,7 @@ async function showTemplate() {
 /* ---------- hero: a slowly turning 3D response surface (yield over two factors) with readouts ---------- */
 function heroArt() {
   return `<div class="hero-3d"><canvas id="heroCanvas"></canvas>
-    <span class="hero-chip c1"><b>p</b> &lt; 0.001</span>
+    <span class="hero-chip c1"><b>p</b> &lt; 0.0001</span>
     <span class="hero-chip c2"><b>R²</b> 0.97</span>
     <span class="hero-chip c3"><b>C.D.</b> (5%) 1.48</span></div>`;
 }
@@ -869,7 +875,7 @@ function chartSVG(items, W) {
 /* ------------------------------------------------------------------ graphs (chart sections) */
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const palette = () => ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'].map(css);
-const tipNum = v => esc(Number.isFinite(+v) ? String(+(+v).toPrecision(5)) : v);   // numbers in hover text
+const tipNum = v => esc(Number.isFinite(+v) ? String(Math.abs(+v) < 1e-4 && +v !== 0 ? +(+v).toPrecision(5) : +(+v).toFixed(4)) : v);   // numbers in hover text
 const fmtTick = v => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toPrecision(4)).toString();
 
 function niceTicks(lo, hi, n = 5) {
@@ -1373,7 +1379,8 @@ function render(res) {
       <button class="mini" data-act="xlsx">Excel</button>
       <button class="mini" data-act="csv">CSV</button>
       <button class="mini" data-act="print">Print / PDF</button>
-    </div></div>`;
+    </div></div>
+    <p class="res-notice small muted">${resultNotice()}</p>`;
   if (res.use) {
     const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
     html += `<div class="use-bar"><div><b>Your data in the standard format</b>
@@ -1546,6 +1553,13 @@ function afterPrint() {
   drawCharts(true);
 }
 
+const APP_VERSION = (document.querySelector('meta[name=app-version]') || {}).content || '';
+/** The no-claim-of-accuracy line shown under every result, in print and (in server-side form) in Excel exports. */
+function resultNotice(link = true) {
+  const see = link ? `See the <a href="/disclaimer" target="_blank" rel="noopener">Disclaimer</a>.` : 'See the Disclaimer.';
+  return `Computed by SK Stat ${esc(APP_VERSION)}. Results are provided as is, without any claim of accuracy \u2014 verify before use in research or publication. ${see}`;
+}
+
 function printHeader(res) {
   const now = new Date().toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const rows = inputSummary().map(([label, v]) => {
@@ -1562,6 +1576,7 @@ function printHeader(res) {
     <h1>${esc(res.title)}</h1>
     <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
     <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+    <p class="ph-notice">${resultNotice(false)}</p>
   </div>`;
 }
 

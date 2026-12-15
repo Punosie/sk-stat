@@ -2,6 +2,7 @@
 import base64
 import io
 
+import pytest
 from openpyxl import load_workbook
 
 from fileio import _number_format, export_xlsx
@@ -23,9 +24,14 @@ def test_number_formats_keep_significant_digits():
     assert _number_format(0.09824, "SE") == "0.00000"
     assert _number_format(-0.001581, "Estimate") == "0.000000"
     assert _number_format(25.3, "Mean") == "0.0000"
-    assert _number_format(1.7523e-05, "p-value") == "0.00E+00"
+    assert _number_format(1.7523e-05, "p-value") == "0.0000E+00"
     assert _number_format(0.7225, "P value") == "0.0000"
-    assert _number_format(12345.678, "SS") == "#,##0.00"
+    assert _number_format(12345.678, "SS") == "#,##0.0000"
+    assert _number_format(2.5e9 + 0.5, "SS") == "#,##0.0000" and _number_format(5.5e12 + 0.25, "SS") == "#,##0.0000"
+    assert _number_format(3e9, "SS") == "#,##0"                      # whole numbers need no decimals
+    assert _number_format(3.2e-6, "Estimate") == "0.0000E+00"
+    assert _number_format(3.2e-6, "p-value") == "0.0000E+00" and _number_format(0.00012, "p-value") == "0.0000"
+    assert _number_format(0.0001, "SE") == "0.0000000"
     assert _number_format(8, "df") == "0"
 
 
@@ -38,14 +44,15 @@ def test_workbook_layout_formats_images_and_inputs():
     ws = wb["Results"]
     assert ws["A2"].value == "Randomized Block Design (RBD)"
     assert "RBD (One Factor)" in ws["A3"].value
+    assert "without any claim of accuracy" in ws["A4"].value and "verify before use" in ws["A4"].value
     cells = {c.value: c for row in ws.iter_rows() for c in row if c.value is not None}
     head = cells["Source of variation"]
     assert head.fill.fgColor.rgb.endswith("2E6B3F") and head.font.color.rgb.endswith("FFFFFF") and head.font.bold
-    # p values read '< 0.001' or carry four decimals; no significance marks
-    assert any(c.value == "< 0.001" for row in ws.iter_rows() for c in row)
+    # p values read '< 0.0001' or carry four decimals; no significance marks
+    assert any(c.value == "< 0.0001" for row in ws.iter_rows() for c in row)
     p_head = next(c for row in ws.iter_rows() for c in row if c.value == "p-value")
     p_vals = [ws.cell(row=r, column=p_head.column).value for r in range(p_head.row + 1, p_head.row + 3)]
-    assert all(v == "< 0.001" or (isinstance(v, float) and v == round(v, 4)) for v in p_vals if v is not None)
+    assert all(v == "< 0.0001" or (isinstance(v, float) and v == round(v, 4)) for v in p_vals if v is not None)
     assert not any(c.value in ("**", "*", "NS") for row in ws.iter_rows() for c in row)
     assert len(ws._images) == 1
     assert int(ws.page_setup.paperSize) == int(ws.PAPERSIZE_A4) and ws.sheet_properties.pageSetUpPr.fitToPage
@@ -59,3 +66,20 @@ def test_every_module_exports():
     for mid in ("oneway", "twoway", "rsm", "layout", "multichar", "splitsplit", "survival"):
         wb = load_workbook(io.BytesIO(export_xlsx(_run(mid))))
         assert wb["Results"].max_row > 5, mid
+
+
+def test_exported_cells_use_four_decimal_formats_at_every_magnitude():
+    from opstat_engine.common import Result
+    res = Result("magnitudes")
+    res.table("T", ["Name", "Value"], [["small", 3.2e-6], ["mid", 0.123456], ["unit", 12.34567], ["large", 98765.43219],
+                                       ["huge", 2.5e9 + 0.1234], ["whole", 4000000000.0]])
+    ws = load_workbook(io.BytesIO(export_xlsx(res.to_dict())))["Results"]
+    got = {ws.cell(row=r, column=1).value: ws.cell(row=r, column=2) for r in range(1, ws.max_row + 1)
+           if ws.cell(row=r, column=1).value in ("small", "mid", "unit", "large", "huge", "whole")}
+    assert got["small"].number_format == "0.0000E+00"
+    assert got["mid"].number_format == "0.0000"
+    assert got["unit"].number_format == "0.0000"
+    assert got["large"].number_format == "#,##0.0000"
+    assert got["huge"].number_format == "#,##0.0000"
+    assert got["whole"].number_format == "#,##0"
+    assert got["large"].value == pytest.approx(98765.4322, abs=1e-9)    # value shown to 4 dp, not 2

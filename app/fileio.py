@@ -7,7 +7,7 @@ import io
 import math
 from datetime import date, datetime
 
-from opstat_engine import longform
+from opstat_engine import __version__, longform
 
 MAX_BYTES = 5 * 1024 * 1024
 TEXT_EXT = {"csv", "tsv", "txt", "tab", "dat"}
@@ -165,16 +165,20 @@ def _number_format(v, column: str) -> str:
         return "0"
     a = abs(v)
     if col in P_COLUMNS or col.startswith("p-value") or col.startswith("adjusted p"):
-        return "0.00E+00" if 0 < a < 1e-4 else "0.0000"
-    if a != 0 and (a < 1e-4 or a >= 1e9):
-        return "0.00E+00"
-    if float(v).is_integer() and a < 1e9:
+        return "0.0000E+00" if 0 < a < 1e-4 else "0.0000"
+    if a != 0 and a < 1e-4:
+        return "0.0000E+00"                    # 4 decimals of mantissa: >= 4 significant digits
+    if float(v).is_integer():
         return "#,##0" if a >= 1e4 else "0"
     if a >= 1e4:
-        return "#,##0.00"
+        return "#,##0.0000"
     if a < 1:                                  # keep at least 4 significant digits, as on screen
         return "0." + "0" * min(8, max(4, 3 - math.floor(math.log10(a))))
     return "0.0000"
+
+
+RESULT_NOTICE = ("Computed by SK Stat {v}. Results are provided as is, without any claim of accuracy \u2014 "
+                 "verify before use in research or publication. See the Disclaimer (https://sk-stat.vercel.app/disclaimer).")
 
 
 def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[list[str]] | None = None,
@@ -212,9 +216,10 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     c.font = Font(size=16, bold=True, color=GREEN)
     meta = f"Generated {datetime.now():%d %b %Y, %H:%M}" + (f"  ·  Analysis: {module}" if module else "")
     ws.cell(row=3, column=1, value=meta).font = Font(size=9, italic=True, color=MUTED)
+    ws.cell(row=4, column=1, value=RESULT_NOTICE.format(v=__version__)).font = Font(size=9, italic=True, color=MUTED)
     for col in range(1, span + 1):
-        ws.cell(row=4, column=col).border = Border(top=Side(style="medium", color=GREEN))
-    row = 5
+        ws.cell(row=5, column=col).border = Border(top=Side(style="medium", color=GREEN))
+    row = 6
     images = {}
     for ch in charts or []:
         images.setdefault(int(ch.get("i", -1)), []).append(ch)

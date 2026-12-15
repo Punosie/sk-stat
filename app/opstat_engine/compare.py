@@ -60,6 +60,46 @@ def srange_ppf(p: float, k: int, df: float) -> float:
     return optimize.brentq(f, 1e-6, hi, xtol=1e-10, rtol=1e-12)
 
 
+# ---------------------------------------------------------------- Dunnett (multivariate t)
+# Exact two-sided Dunnett: with Z0 the standardised control mean, the k treatment-vs-control statistics are
+# conditionally independent, W_i = (Z_i - sqrt(r_i) Z0) / sqrt(1 + r_i), r_i = n_i / n_0. Hence
+#   P(max|T_i| < d) = E_s E_z0 prod_i [Phi(sqrt(r_i) z0 + d s sqrt(1+r_i)) - Phi(sqrt(r_i) z0 - d s sqrt(1+r_i))]
+# with s = sqrt(chi2_df / df). z0 uses Gauss-Hermite (probabilists') nodes, s the fixed Gauss-Legendre rule of
+# _s_nodes. No random numbers are involved, so results are deterministic.
+_HZ, _HW = np.polynomial.hermite_e.hermegauss(120)
+_HW = _HW / math.sqrt(2 * math.pi)
+
+
+def dunnett_cdf(d: float, ratios, df: float) -> float:
+    """P(max_i |T_i| < d) for treatment/control sample-size ratios r_i = n_i / n_0 and `df` error d.f."""
+    r = np.asarray(ratios, float)
+    nodes = _s_nodes(float(df))
+    s, w = nodes if nodes is not None else (np.array([1.0]), np.array([1.0]))
+    a = d * s[:, None, None] * np.sqrt(1 + r)[None, None, :]
+    m = np.sqrt(r)[None, None, :] * _HZ[None, :, None]
+    prod = (special.ndtr(m + a) - special.ndtr(m - a)).prod(axis=2)
+    return float(((prod * _HW[None, :]).sum(axis=1) * w).sum())
+
+
+def dunnett_pvalue(t: float, ratios, df: float) -> float:
+    """Two-sided adjusted p-value for an observed |t| statistic."""
+    return float(min(1.0, max(0.0, 1.0 - dunnett_cdf(abs(t), ratios, df))))
+
+
+@lru_cache(maxsize=1024)
+def _dunnett_crit(ratios: tuple, df: float, conf: float) -> float:
+    f = lambda d: dunnett_cdf(d, ratios, df) - conf
+    hi = 4.0
+    while f(hi) < 0:
+        hi *= 2
+    return optimize.brentq(f, 1e-6, hi, xtol=1e-12, rtol=1e-13)
+
+
+def dunnett_crit(ratios, df: float, conf: float = 0.95) -> float:
+    """Two-sided Dunnett critical value d with P(max|T_i| < d) = conf."""
+    return _dunnett_crit(tuple(float(x) for x in ratios), float(df), float(conf))
+
+
 def _letters_for(n: int) -> list[str]:
     base = list(string.ascii_lowercase)
     out = base[:]

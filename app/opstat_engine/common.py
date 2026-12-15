@@ -24,6 +24,7 @@ class Result:
             "heading": heading,
             "columns": cols,
             "rows": shown,
+            "_columns": list(columns),  # unrounded view for tests (with "_raw"); not sent to the browser
             "_raw": rows,           # unrounded values for tests; not sent to the browser
         })
         return self
@@ -58,7 +59,7 @@ class Result:
     def to_dict(self):
         out = {
             "title": self.title,
-            "sections": [{k: v for k, v in s.items() if k != "_raw"} for s in self.sections if s["type"] != "data"],
+            "sections": [{k: v for k, v in s.items() if k not in ("_raw", "_columns")} for s in self.sections if s["type"] != "data"],
         }
         if self.use:
             out["use"] = self.use
@@ -80,8 +81,6 @@ def fmt(v: Any, nd: int = 4):
             return 0.0
         if av < 1e-4:
             return f"{v:.4e}"
-        if av >= 1e7:
-            return round(float(v), 2)  # sums of squares of yield data: keep every integer digit
         if av < 1:
             nd = max(nd, 3 - math.floor(math.log10(av)))  # at least 4 significant digits
         return round(float(v), nd)
@@ -111,11 +110,17 @@ def sig_mark(p: float) -> str:
 
 
 def fmt_p(p: Any):
-    """p values as read in a thesis: '< 0.001', otherwise four decimals."""
+    """p values as read in a thesis: '< 0.0001' below 0.0001, otherwise four decimals."""
     if p is None or isinstance(p, str) or (isinstance(p, float) and (math.isnan(p) or math.isinf(p))):
         return "" if p is None or not isinstance(p, str) else p
     p = float(p)
-    return "< 0.001" if p < 0.001 else round(p, 4)
+    return "< 0.0001" if p < 0.0001 else round(p, 4)
+
+
+def p_text(p: float) -> str:
+    """A p value inside running text: four decimals, or "< 0.0001" below that (same rule as fmt_p)."""
+    p = float(p)
+    return "< 0.0001" if p < 0.0001 else f"{p:.4f}"
 
 
 def is_p_column(name: str) -> bool:
@@ -129,7 +134,7 @@ def _is_sig_column(name: str) -> bool:
 
 
 def _show_p_values(columns: list[str], rows: list[list[Any]]):
-    """Displayed table: p-value columns as '< 0.001' / 0.0123; a significance-mark column is dropped when a p-value
+    """Displayed table: p-value columns as '< 0.0001' / 0.0123; a significance-mark column is dropped when a p-value
     column already shows the same p values, otherwise its marks are replaced by the p values."""
     p_cols = [j for j, c in enumerate(columns) if is_p_column(c)]
     drop, rename = set(), {}

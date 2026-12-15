@@ -4,12 +4,16 @@ these pages describe each analysis and link into the app."""
 from __future__ import annotations
 
 import json
+import logging
 import re
 from html import escape
 from pathlib import Path
 
 from modules import catalog
-from seo_content import (ALSO_CALLED, FAQ, FAQ_META, INDEX_META, META, SECTION_META, SITE_NAME)
+from seo_content import (ALSO_CALLED, CONTENT_UPDATED, CONTENT_UPDATED_TEXT, FAQ, FAQ_META, GUIDE, INDEX_META, META,
+                         SECTION_META, SITE_NAME)
+
+log = logging.getLogger("uvicorn.error")
 
 GROUP_DESC = {
     "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from OPSTAT grids, Prism "
@@ -72,6 +76,7 @@ class Pages:
         self.by_id = {m["id"]: m for m in self.mods}
         self.groups = list(dict.fromkeys(m["group"] for m in self.mods))
         self.by_slug = {group_slug(g): g for g in self.groups}
+        self._examples: dict[str, str] = {}
 
     # ---- URLs, for the sitemap
     def urls(self) -> list[str]:
@@ -176,6 +181,39 @@ class Pages:
             out += [f"### {q}\n\n{a}\n" for q, a in FAQ]
         return "\n".join(out) + "\n"
 
+    @staticmethod
+    def _qa(guide: dict | None) -> list[tuple[str, str]]:
+        if not guide:
+            return []
+        qa = guide.get("qa") or []
+        return list(qa() if callable(qa) else qa)
+
+    def _example(self, mid: str, guide: dict) -> str:
+        """The worked example, computed by the engine on first use and kept."""
+        if mid not in self._examples:
+            try:
+                self._examples[mid] = guide["example"]()
+            except Exception:                                   # a broken example must not take the page down
+                log.exception("worked example for %s failed", mid)
+                self._examples[mid] = ""
+        return self._examples[mid]
+
+    def _guide_html(self, mid: str, m: dict, guide: dict, rows: list[str]) -> str:
+        out = ['<h2>How to do it in SK Stat</h2><ol>' + "".join(f"<li>{x}</li>" for x in guide["steps"]) + "</ol>"]
+        if m.get("help"):
+            out.append(f'<h3>How to arrange your data</h3><p>{escape(m["help"])}</p>')
+        out.append("<h2>Formulas</h2>" + "".join(
+            f'<p class="seo-formula"><b>{cap}.</b> {fml}</p>' for cap, fml in guide["formulas"]))
+        ex = self._example(mid, guide)
+        if ex:
+            out.append(f"<h2>Worked example</h2>{ex}")
+        out.append("<h2>How to interpret the result</h2>" + "".join(f"<p>{x}</p>" for x in guide["interpret"]))
+        out.append("<h2>Assumptions</h2><ul>" + "".join(f"<li>{x}</li>" for x in guide["assumptions"]) + "</ul>")
+        if guide.get("excel"):
+            out.append(f'<h2>In Excel</h2><p>{guide["excel"]}</p>')
+        out.append(f'<h2>What you enter</h2><dl class="seo-fields">{"".join(rows)}</dl>')
+        return "".join(out)
+
     def analysis(self, mid: str) -> str | None:
         m = self.by_id.get(mid)
         if not m:
@@ -193,23 +231,36 @@ class Pages:
                     for val, lab in f["options"]) + "</ul>"
             rows.append(f'<dt>{escape(f["label"])}</dt><dd>{escape(f.get("info") or "")}{choices}</dd>')
         related = [x for x in self.mods if x["group"] == g and x["id"] != mid]
+        guide = GUIDE.get(mid)
+        lead = escape(guide["intro"]) if guide else escape(m["desc"])
         body = [f'<p class="seo-kicker">{escape(g)}</p><h1>{escape(m["name"])}</h1>',
-                f'<p class="seo-lead">{escape(m["desc"])}</p>',
+                f'<p class="seo-lead seo-answer">{lead}</p>',
                 (f'<p class="seo-aka"><b>Also called / searched as:</b> {escape(", ".join(ALSO_CALLED[mid]))}</p>'
                  if mid in ALSO_CALLED else ""),
                 f'<p><a class="btn" href="/#{escape(mid)}">Open {escape(m["name"])} in SK Stat →</a> '
                 f'<span class="seo-free">Free · no login · nothing stored</span></p>']
-        if m.get("help"):
-            body.append(f'<h2>How to arrange your data</h2><p>{escape(m["help"])}</p>')
-        body.append(f'<h2>What you enter</h2><dl class="seo-fields">{"".join(rows)}</dl>')
+        if guide:
+            body.append(self._guide_html(mid, m, guide, rows))
+        else:
+            if m.get("help"):
+                body.append(f'<h2>How to arrange your data</h2><p>{escape(m["help"])}</p>')
+            body.append(f'<h2>What you enter</h2><dl class="seo-fields">{"".join(rows)}</dl>')
         if m.get("long") or m.get("raw"):
             body.append('<p>This analysis also reads the <a href="/#template">standard data sheet</a> — one row per '
                         'plot with factor columns, Replication and one column per character.</p>')
         body.append('<h2>What you get</h2><p>Thesis-ready tables (with p values, and for designs SE(m), SE(d), C.D. at 5% '
                     'and 1% and C.V.), graphs, and export to Excel, CSV, PDF, SVG or PNG — or copy any table into Word. '
-                    'Results are checked against R, statsmodels, SciPy and published examples.</p>')
+                    'Results are checked against R, statsmodels, SciPy and published examples '
+                    '(<a href="/validation">how results are checked</a>).</p>')
+        qa = self._qa(guide)
+        if qa:
+            body.append('<h2>Frequently asked questions</h2>' + "".join(
+                f'<section class="seo-qa"><h3>{escape(q)}</h3><p>{escape(a)}</p></section>' for q, a in qa))
         if related:
             body.append(f'<h2>Related analyses</h2><div class="seo-grid">{"".join(map(self._card, related[:9]))}</div>')
+        if guide:
+            body.append(f'<p class="seo-meta">Last updated {CONTENT_UPDATED_TEXT}. Worked-example numbers are produced by the '
+                        'SK Stat engine from the built-in sample, not typed by hand.</p>')
         aka = ALSO_CALLED.get(mid, [])
         title, desc = META.get(mid) or (f"{m['name']}: Free Online Calculator",
                                         f"{m['name']} online, free: {m['desc']}"
@@ -217,4 +268,4 @@ class Pages:
         return self._page(f"/analyses/{mid}", title, desc,
                           "\n".join(body),
                           [("Home", "/"), ("Analyses", "/analyses"), (g, f"/analyses/section/{group_slug(g)}"),
-                           (m["name"], None)], g)
+                           (m["name"], None)], g, extra_ld=[faq_ld(qa)] if qa else None)

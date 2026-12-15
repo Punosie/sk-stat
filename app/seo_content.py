@@ -285,3 +285,6 @@ HOME_DESC = ("Free, no-login statistics for agri and life-science research: CRD,
 KEYWORDS = ("agricultural statistics, OPSTAT alternative, free statistics software, ANOVA online, RBD, CRD, split plot, "
             "critical difference, C.D., SE(m), C.V., heritability, GCV PCV, line x tester, path analysis, "
             "Mann-Whitney U test, arcsine transformation, Kaplan-Meier, probit LD50, statistics for thesis")
+
+# long-form guides for the main analysis pages live in seo_guides.py (worked examples are computed by the engine)
+from seo_guides import CONTENT_UPDATED, CONTENT_UPDATED_TEXT, GUIDE  # noqa: E402,F401

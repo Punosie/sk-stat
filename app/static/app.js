@@ -55,6 +55,14 @@ function savedTheme() {
 
 /* ------------------------------------------------------------------ toast */
 let toastTimer;
+/** Short status for screen readers only; the results area itself is not a live region. */
+function announce(msg) {
+  const s = $('#srStatus');
+  if (!s) return;
+  s.textContent = '';
+  setTimeout(() => { s.textContent = msg; }, 50);
+}
+
 function toast(msg) {
   const t = $('#toast');
   t.textContent = msg;
@@ -585,7 +593,7 @@ function select(id, { push = true } = {}) {
         <button type="submit" class="btn" id="runBtn">${ICON.play}<span>${esc(verb(m)[0])}</span></button>
         <button type="button" class="btn ghost" data-act="example-all">${ICON.example}Load example</button>
         <button type="button" class="btn ghost" data-act="clear-all">${ICON.clear}Clear all</button>
-        <span class="hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+        <span class="hint kbd-hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
       </div>
       <div id="err"></div>
     </form>
@@ -767,13 +775,16 @@ async function run() {
       state.lastError = { msg, status: r.status, requestId: j.request_id || '', action: j.action || null, moduleId: state.current.id };
       err.innerHTML = errorBox(msg, state.lastError);
       $('.alert', err).focus();
+      announce(`Analysis failed: ${msg.replace(/\.+$/, '')}.`);
       return;
     }
     state.lastResult = j;
     render(j);
+    announce(`Results ready: ${j.title || state.current.id}.`);
   } catch (e) {
     state.lastError = { msg: NET_ERROR, status: 0, requestId: '', action: null, moduleId: state.current.id };
     err.innerHTML = errorBox(NET_ERROR, state.lastError);
+    announce('Analysis failed: could not reach SK Stat.');
   } finally {
     state.running = false;
     btn.disabled = false;

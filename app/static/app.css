@@ -674,3 +674,25 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 .char-tab[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--line); font-weight: 600; }
 .char-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 @media print { .char-tabs { display: none; } #out .bento > [hidden] { display: block !important; } }
+
+/* which-test wizard, example gallery, row-order preview */
+.wizard .wiz-step { margin: 14px 0 2px; font-size: 12.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.wizard h3 { margin: 4px 0 12px; font-size: 19px; }
+.wizard h3:focus, .wizard h2:focus { outline: none; }
+.wizard h3:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; border-radius: 4px; }
+.wiz-trail { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.wiz-opts { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; }
+.wiz-opt { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; text-align: left; padding: 12px 14px; font: inherit; color: inherit;
+  background: var(--card, transparent); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; }
+.wiz-opt small { color: var(--muted); font-size: 12.5px; }
+.wiz-opt:hover, .wiz-opt:focus-visible { border-color: var(--primary); }
+.wiz-recs { display: grid; gap: 10px; }
+.wiz-nav { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+.ex-group { margin: 22px 0 8px; font-size: 16px; }
+.ex-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr)); gap: 10px; }
+.ex-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.ex-card small { color: var(--muted); font-size: 12.5px; flex: 1; }
+.ex-card a.btn { align-self: flex-start; text-decoration: none; }
+.row-preview { margin-top: 6px; padding: 8px 10px; font-size: 12.5px; line-height: 1.5; border-left: 3px solid var(--primary); background: color-mix(in srgb, var(--primary) 7%, transparent); border-radius: 6px; overflow-wrap: anywhere; }
+.row-preview.warn { border-left-color: var(--danger); }
+.row-preview .muted { color: var(--muted); }

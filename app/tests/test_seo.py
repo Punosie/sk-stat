@@ -306,3 +306,11 @@ def test_no_opstat_in_sitemap_llms_or_home(client):
         assert "opstat" not in client.get(url).text.lower(), url
     home = client.get("/").text.replace("opstat-", "")          # the opstat-* localStorage keys are internal names
     assert "OPSTAT" not in home.upper()
+
+
+@pytest.mark.parametrize("mid", ["rbd", "factorial", "mannwhitney", "t2"])
+def test_analysis_page_links_to_example_and_wizard(client, mid):
+    page = client.get(f"/analyses/{mid}").text
+    assert f'href="/#{mid}?example=1"' in page
+    assert "Open this example in SK Stat" in page
+    assert 'href="/#which-test"' in page and "Not sure which test?" in page

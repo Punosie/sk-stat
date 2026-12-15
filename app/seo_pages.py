@@ -247,12 +247,17 @@ class Pages:
         related = [x for x in self.mods if x["group"] == g and x["id"] != mid]
         guide = GUIDE.get(mid)
         lead = escape(guide["intro"]) if guide else escape(m["desc"])
-        body = [f'<p class="seo-kicker">{escape(g)}</p><h1>{escape(m["name"])}</h1>',
+        body = ['<p class="seo-which"><a href="/#which-test">Not sure which test?</a></p>',
+                f'<p class="seo-kicker">{escape(g)}</p><h1>{escape(m["name"])}</h1>',
                 f'<p class="seo-lead seo-answer">{lead}</p>',
                 (f'<p class="seo-aka"><b>Also called / searched as:</b> {escape(", ".join(ALSO_CALLED[mid]))}</p>'
                  if mid in ALSO_CALLED else ""),
                 f'<p><a class="btn" href="/#{escape(mid)}">Open {escape(m["name"])} in SK Stat →</a> '
                 f'<span class="seo-free">Free · no login · nothing stored</span></p>']
+        if any(f.get("default") for f in m["fields"]) and m["group"] != "Data Sheet & Template":
+            body.append(f'<p><a class="btn ghost seo-example" href="/#{escape(mid)}?example=1">'
+                        'Open this example in SK Stat →</a> <span class="seo-free">Runs the built-in example '
+                        'so you can see the result</span></p>')
         if guide:
             body.append(self._guide_html(mid, m, guide, rows))
         else:

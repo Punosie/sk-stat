@@ -386,6 +386,8 @@ function showHome() {
         <div id="homeResults" class="home-results" hidden></div>
         <div class="hero-actions">
           <a class="btn" href="#multichar">Start analysing</a>
+          <a class="btn ghost" href="#which-test">Not sure which test?</a>
+          <a class="btn ghost" href="#examples">Example gallery</a>
           <button type="button" class="btn ghost" data-home="browse">Browse all ${state.modules.length} analyses</button>
         </div>
       </div>
@@ -454,6 +456,246 @@ function showSection(slug) {
     </section>`;
   enter(home);
   window.scrollTo(0, 0);
+}
+
+/* ------------------------------------------------------------------ "Which test?" wizard */
+/** The decision tree. A step has a question and options; an option leads to another step ('next') or to
+ *  recommendations ('rec': [analysis id, why]). Ids missing from the catalogue are skipped at run time. */
+const WIZARD = {
+  start: { q: 'What are you comparing or studying?', opts: [
+    { label: 'Treatment means from an experiment', hint: 'Field or lab trial with treatments, replications, blocks or plots', next: 'design' },
+    { label: 'Relationship between characters', hint: 'Correlation, regression, path, clustering', next: 'rel' },
+    { label: 'Genetic parameters and breeding', hint: 'Heritability, crosses, stability, divergence', next: 'gen' },
+    { label: 'A single sample or two groups', hint: 'Simple tests on a few columns of numbers', next: 'small' },
+    { label: 'Counts, proportions or survival', hint: 'Tables of counts, ratios, time to event, mortality', next: 'count' },
+    { label: 'Dose-response', hint: 'Response to rising doses or amounts', next: 'dose' }] },
+  design: { q: 'How was the experiment laid out?', opts: [
+    { label: 'One factor, replications in blocks', hint: 'Randomised block design (RBD)', next: 'rbdmiss' },
+    { label: 'One factor, no blocking', hint: 'Completely randomised design (CRD)', rec: [['crd', 'One treatment factor, units allocated completely at random.']] },
+    { label: 'Blocks in two directions (rows and columns)', hint: 'Latin square', next: 'lsdmiss' },
+    { label: 'Two or three factors, every combination', hint: 'Factorial experiment', rec: [['factorial', 'Main effects and interactions of 2 or 3 factors in a CRD or RBD.']] },
+    { label: 'Main plots divided into sub-plots', hint: 'Split plot', next: 'splitq' },
+    { label: 'Two factors in strips across the whole block', hint: 'Strip plot', rec: [['strip', 'Horizontal and vertical strips, each with its own error term.']] },
+    { label: 'The same trial over years or locations', hint: 'Pooled analysis', rec: [['pooled', 'Pools RBD trials over environments and tests the interaction with them.']] },
+    { label: 'Checks replicated, new lines not', hint: 'Augmented design', rec: [['augmented', 'Adjusts unreplicated entries using the replicated checks (Federer).']] },
+    { label: 'Many characters from the same trial', hint: 'One sheet, one row per plot', rec: [
+      ['multichar', 'Runs CRD or RBD ANOVA for every character at once.'],
+      ['thesis', 'ANOVA, genetic parameters, correlations and path from one sheet.']] },
+    { label: 'Ranks or scores, not measurements', hint: 'Data are not normally distributed', next: 'rankgrp' }] },
+  rbdmiss: { q: 'Are any plots missing?', opts: [
+    { label: 'No, all plots have a value', rec: [
+      ['rbd', 'One factor in blocks: ANOVA with SE(m), SE(d), C.D. and C.V.'],
+      ['multichar', 'The same for many characters pasted together.']] },
+    { label: 'Yes, some plots are missing', rec: [['missrbd', 'Estimates the missing plots and corrects the ANOVA.']] }] },
+  lsdmiss: { q: 'Are any plots missing?', opts: [
+    { label: 'No, all plots have a value', rec: [['lsd', 'Row, column and treatment effects in a Latin square.']] },
+    { label: 'Yes, some plots are missing', rec: [['misslsd', 'Estimates the missing plots in a Latin square and corrects the ANOVA.']] }] },
+  splitq: { q: 'How many levels of splitting?', opts: [
+    { label: 'Main plots and sub-plots', rec: [['split', 'Separate errors for main plots and sub-plots.']] },
+    { label: 'Main, sub and sub-sub plots', rec: [['splitsplit', 'Three nested factors with three error terms.']] }] },
+  rankgrp: { q: 'How are the groups related?', opts: [
+    { label: 'Independent groups', hint: 'Different units in each treatment', rec: [['kruskal', 'Rank test for three or more independent groups.']] },
+    { label: 'The same blocks or subjects under every treatment', rec: [['friedman', 'Rank test for treatments within blocks.']] }] },
+  rel: { q: 'What do you want to know?', opts: [
+    { label: 'How strongly characters go together', rec: [
+      ['corr', 'Correlation matrix with p values.'],
+      ['gcorr', 'Genotypic and phenotypic correlation from replicated data.']] },
+    { label: 'Predict one character from others', rec: [['regression', 'Linear or multiple regression.']] },
+    { label: 'Direct and indirect effects on yield', rec: [['path', 'Path coefficients from the correlation matrix.']] },
+    { label: 'The link between two characters with the others held fixed', rec: [['pcorr', 'Partial correlation.']] },
+    { label: 'Summarise many characters or group genotypes', rec: [
+      ['pca', 'Principal components of many characters.'],
+      ['d2', 'Mahalanobis D2 and Tocher clustering of genotypes.']] }] },
+  gen: { q: 'What do you want to estimate?', opts: [
+    { label: 'GCV, PCV, heritability and genetic advance', rec: [['genparam', 'Genetic parameters from a replicated trial.']] },
+    { label: 'Combining ability of lines and testers', rec: [['lxt', 'Line x tester analysis.']] },
+    { label: 'Combining ability in a diallel cross', rec: [['diallel', 'Griffing diallel analysis.']] },
+    { label: 'Performance across environments', rec: [['stability', 'Eberhart and Russell stability parameters.']] },
+    { label: 'Genetic divergence between genotypes', rec: [['d2', 'D2 statistic and Tocher clustering.']] },
+    { label: 'Gene action from generation means', rec: [['gma', 'Generation mean analysis for scaling and epistasis.']] }] },
+  small: { q: 'What type of data do you have?', opts: [
+    { label: 'Measurements', hint: 'Roughly normal numbers such as yield or height', next: 'smallnum' },
+    { label: 'Ranks, scores or skewed data', hint: 'No normal distribution assumed', next: 'smallrank' }] },
+  smallnum: { q: 'What are you comparing?', opts: [
+    { label: 'One sample against a fixed value', rec: [['t1', 'One-sample t-test against a given mean.']] },
+    { label: 'Two independent groups', rec: [['t2', 'Two-sample t-test (Welch and pooled).']] },
+    { label: 'The same units measured twice', rec: [['tpaired', 'Paired t-test on the differences.']] },
+    { label: 'Three or more groups', rec: [['oneway', 'One-way ANOVA with multiple comparisons.']] },
+    { label: 'Just describe the data or check outliers', rec: [
+      ['descriptive', 'Mean, SD, SE, CV and more.'], ['grubbs', 'Grubbs test for a single outlier.']] }] },
+  smallrank: { q: 'What are you comparing?', opts: [
+    { label: 'Two independent groups', rec: [['mannwhitney', 'Rank-sum test for two independent groups.']] },
+    { label: 'The same units measured twice', rec: [['wilcoxon', 'Signed-rank test for paired data.']] },
+    { label: 'Three or more independent groups', rec: [['kruskal', 'Rank test for three or more groups.']] },
+    { label: 'Three or more conditions on the same subjects', rec: [['friedman', 'Rank test for repeated measures or blocks.']] }] },
+  count: { q: 'What kind of data?', opts: [
+    { label: 'A 2 x 2 table with small counts', rec: [['fisher', 'Exact test, valid for small counts.']] },
+    { label: 'A larger table of counts', rec: [['chisq', 'Chi-square test of independence.']] },
+    { label: 'Observed counts against an expected ratio (e.g. 3:1)', rec: [['chigof', 'Chi-square goodness of fit.']] },
+    { label: 'Time to an event, with censoring', rec: [['survival', 'Kaplan-Meier curves and log-rank test.']] },
+    { label: 'Mortality at different doses (LD50, LC50)', rec: [['probit', 'Probit analysis with LD50 and LC50.']] }] },
+  dose: { q: 'What do you need?', opts: [
+    { label: 'A curve with an EC50', rec: [['doseresp', 'Four-parameter logistic dose-response fit.']] },
+    { label: 'The lethal dose from mortality', rec: [['probit', 'Probit analysis for LD50 and LC50.']] },
+    { label: 'The best fertiliser dose or a response surface', rec: [['rsm', 'Response surface with the optimum dose and economics.']] },
+    { label: 'Compare a few dose groups', rec: [['oneway', 'One-way ANOVA with multiple comparisons.']] }] },
+};
+
+const wiz = { path: [] };   // [{ step, label }] answers so far
+const wizStep = () => wiz.path.length ? wiz.path[wiz.path.length - 1].next : 'start';
+
+function showWizard() {
+  state.current = null;
+  state.page = 'which-test';
+  state.lastResult = null;
+  document.body.classList.remove('home');
+  document.title = 'Which test should I use? — SK Stat';
+  $('#formCard').hidden = true;
+  $('#out').hidden = true;
+  openNav(false);
+  buildNav($('#search').value);
+  wiz.path = [];
+  const home = $('#home');
+  home.hidden = false;
+  home.innerHTML = `<section class="card sec-page wizard" id="wizard"><p class="crumb">Guide</p>
+    <h2 class="sec-page-title" id="wizTitle" tabindex="-1">Which test should I use?</h2>
+    <div id="wizBody"></div></section>`;
+  home.onclick = wizClick;
+  renderWizard(false);
+  enter(home);
+  window.scrollTo(0, 0);
+}
+
+function wizClick(e) {
+  const opt = e.target.closest('[data-wiz-opt]');
+  if (opt) {
+    const node = WIZARD[wizStep()], o = node.opts[+opt.dataset.wizOpt];
+    wiz.path.push({ label: o.label, next: o.next, rec: o.rec });
+    renderWizard(true);
+  } else if (e.target.closest('[data-wiz-back]')) { wiz.path.pop(); renderWizard(true); }
+  else if (e.target.closest('[data-wiz-reset]')) { wiz.path = []; renderWizard(true); }
+}
+
+function renderWizard(focus) {
+  const body = $('#wizBody');
+  if (!body) return;
+  const last = wiz.path[wiz.path.length - 1];
+  const crumbs = wiz.path.length ? `<p class="wiz-trail">${wiz.path.map(p => esc(p.label)).join(' › ')}</p>` : '';
+  const back = wiz.path.length ? '<button type="button" class="btn ghost" data-wiz-back>← Back</button>' : '';
+  const stepNo = `Step ${Math.min(wiz.path.length + 1, 3)}`;
+  if (last && last.rec) {
+    const recs = last.rec.filter(([id]) => state.modules.some(m => m.id === id));   // skip ids the catalogue lacks
+    body.innerHTML = `${crumbs}<h3 id="wizHead" tabindex="-1">${recs.length > 1 ? 'Recommended analyses' : 'Recommended analysis'}</h3>
+      <div class="wiz-recs">${recs.map(([id, why]) => {
+        const m = state.modules.find(x => x.id === id);
+        return `<a class="mod-card wiz-rec" href="#${esc(id)}"><span class="mod-ic">${icon(m.group)}</span>
+          <span class="mod-txt"><b>${esc(m.name)}</b><small>${esc(why)}</small></span></a>`;
+      }).join('') || '<p class="muted">No matching analysis is available.</p>'}</div>
+      <div class="wiz-nav">${back}<button type="button" class="btn ghost" data-wiz-reset>Start over</button></div>`;
+  } else {
+    const node = WIZARD[wizStep()];
+    body.innerHTML = `${crumbs}<p class="wiz-step">${stepNo}</p>
+      <h3 id="wizHead" tabindex="-1">${esc(node.q)}</h3>
+      <div class="wiz-opts" role="group" aria-labelledby="wizHead">${node.opts.map((o, i) =>
+        `<button type="button" class="wiz-opt" data-wiz-opt="${i}"><b>${esc(o.label)}</b>${o.hint ? `<small>${esc(o.hint)}</small>` : ''}</button>`).join('')}</div>
+      <div class="wiz-nav">${back}</div>`;
+  }
+  if (focus) $('#wizHead').focus({ preventScroll: false });
+}
+
+/* ------------------------------------------------------------------ example gallery */
+/** An analysis has an example when any of its boxes carries a built-in default. */
+const hasExample = m => m.group !== TEMPLATE_GROUP && m.fields.some(f => f.default);
+
+function showExamples() {
+  state.current = null;
+  state.page = 'examples';
+  state.lastResult = null;
+  document.body.classList.remove('home');
+  document.title = 'Example gallery — SK Stat';
+  $('#formCard').hidden = true;
+  $('#out').hidden = true;
+  openNav(false);
+  buildNav($('#search').value);
+  const groups = [...new Set(state.modules.map(m => m.group))].filter(g => g !== TEMPLATE_GROUP);
+  const home = $('#home');
+  home.onclick = null;
+  home.hidden = false;
+  home.innerHTML = `<section class="card sec-page"><p class="crumb">Gallery</p>
+    <h2 class="sec-page-title">Example gallery</h2>
+    <p class="desc">Every analysis comes with a worked example. Open one to see the data layout and the finished tables, then replace the numbers with your own.</p>
+    ${groups.map(g => {
+      const mods = state.modules.filter(m => m.group === g && hasExample(m));
+      return mods.length ? `<h3 class="ex-group">${esc(g)}</h3><div class="ex-grid">${mods.map(m => `
+        <div class="ex-card"><b>${esc(m.name)}</b><small>${esc(m.desc.length > 110 ? m.desc.slice(0, 107) + '…' : m.desc)}</small>
+          <a class="btn ghost" href="#${esc(m.id)}?example=1" aria-label="Open example: ${esc(m.name)}">Open example</a></div>`).join('')}</div>` : '';
+    }).join('')}</section>`;
+  enter(home);
+  window.scrollTo(0, 0);
+}
+
+/** '#<id>?example=1': load the built-in example into the open analysis, run it, and clean the address bar. */
+function openExample(id) {
+  history.replaceState(null, '', '#' + id);
+  const m = state.current;
+  store.del(draftKey(m.id));
+  resetForm(m);
+  $('#draftSlot').innerHTML = '';
+  run();
+}
+
+/* ------------------------------------------------------------------ row-order preview (factorial, split, strip, split-split) */
+/** Row order of the "combinations x replications" grid: the first factor changes slowest, the last fastest. */
+const GRID_FACTORS = {
+  factorial: () => ({ levels: (($('#f_levels') || {}).value || '').split(/[\s,;]+/).filter(Boolean).map(Number), names: ($('#f_names') || {}).value }),
+  split: () => ({ levels: [+$('#f_a').value, +$('#f_b').value], names: $('#f_names').value }),
+  strip: () => ({ levels: [+$('#f_a').value, +$('#f_b').value], names: $('#f_names').value }),
+  splitsplit: () => ({ levels: [+$('#f_a').value, +$('#f_b').value, +$('#f_c').value], names: $('#f_names').value }),
+};
+let rowPreviewTimer = 0;
+function queueRowPreview() {
+  clearTimeout(rowPreviewTimer);
+  rowPreviewTimer = setTimeout(updateRowPreview, 200);
+}
+function updateRowPreview() {
+  const m = state.current;
+  const ta = $('#f_data');
+  if (!m || !ta || !GRID_FACTORS[m.id]) return;
+  let box = $('#rowPreview');
+  if (!box) {
+    box = document.createElement('div');
+    box.id = 'rowPreview';
+    box.className = 'row-preview';
+    box.setAttribute('aria-live', 'polite');
+    ta.closest('.field').appendChild(box);
+  }
+  const lines = ta.value.replace(/\r/g, '').split('\n').filter(l => l.trim());
+  if (!lines.length) { box.hidden = true; return; }
+  box.hidden = false;
+  const cells = l => (l.includes('\t') ? l.split('\t') : l.includes(',') ? l.split(',') : l.trim().split(/\s+/)).map(c => c.trim());
+  if (cells(lines[0]).some(c => c && !NUM.test(c) && !/^(na|nan|\*|\.|-|\?)$/i.test(c))) {
+    box.className = 'row-preview'; box.textContent = 'Read as a one-row-per-plot sheet: levels, order and names are taken from its columns.'; return;
+  }
+  const { levels, names } = GRID_FACTORS[m.id]();
+  if (!levels.length || levels.some(n => !Number.isInteger(n) || n < 1)) {
+    box.className = 'row-preview'; box.textContent = 'Enter the number of levels of each factor to see the row order.'; return;
+  }
+  const given = (names || '').split(',').map(s => s.trim()).filter(Boolean);
+  const letters = levels.map((_, i) => String.fromCharCode(65 + i));
+  const total = levels.reduce((a, b) => a * b, 1);
+  const shown = Math.min(total, 6);
+  const combo = k => {
+    const idx = [];
+    for (let i = levels.length - 1; i >= 0; i--) { idx[i] = k % levels[i] + 1; k = Math.floor(k / levels[i]); }
+    return idx.map((v, i) => letters[i] + v).join(' ');
+  };
+  const order = Array.from({ length: shown }, (_, k) => `Row ${k + 1} = ${combo(k)}`).join(', ') + (total > shown ? ', …' : '');
+  const legend = letters.map((l, i) => `${l} = ${given[i] || 'factor ' + l} (${levels[i]} levels)`).join(', ');
+  const ok = lines.length === total;
+  box.className = 'row-preview' + (ok ? '' : ' warn');
+  box.innerHTML = `<b>Row order:</b> ${esc(order)} <span class="muted">(first factor changes slowest)</span><br>
+    <span class="muted">${esc(legend)}</span>
+    ${ok ? '' : `<br><b>Check:</b> ${lines.length} row${lines.length === 1 ? '' : 's'} pasted, but ${levels.join(' × ')} = ${total} combinations are expected.`}`;
 }
 
 /** '#template': the standard data sheet — example, rules, columns per design and the downloads. */
@@ -667,10 +909,11 @@ function select(id, { push = true, restore = true } = {}) {
 /* ------------------------------------------------------------------ hash routing, last result, share links */
 /** '#rbd?s=...' -> 'rbd'. The part after '?' carries a shared analysis. */
 function hashId() { return location.hash.slice(1).split('?')[0]; }
-function hashShare() {
+function hashParam(name) {
   const q = location.hash.slice(1).split('?')[1];
-  return q ? new URLSearchParams(q).get('s') : null;
+  return q ? new URLSearchParams(q).get(name) : null;
 }
+function hashShare() { return hashParam('s'); }
 
 const LAST_PREFIX = 'opstat-last:';
 const LAST_MAX = 1.5 * 1024 * 1024;
@@ -855,6 +1098,7 @@ function saveDraft() {
 
 /** Live description of what was pasted, so layout mistakes show up before Analyse. */
 function updateStatus(ta) {
+  if (ta.id === 'f_data') queueRowPreview();
   const st = $('#' + ta.id + '_st');
   if (!st) return;
   const f = state.current.fields.find(x => 'f_' + x.name === ta.id);
@@ -2074,7 +2318,7 @@ function bind() {
   });
   window.addEventListener('hashchange', () => {
     const id = hashId();
-    if (hashShare() || (id ? !state.current || id !== state.current.id : !document.body.classList.contains('home'))) route();
+    if (hashShare() || hashParam('example') || (id ? !state.current || id !== state.current.id : !document.body.classList.contains('home'))) route();
   });
   $('#home').addEventListener('input', e => { if (e.target.id === 'homeSearch') homeSearch(e.target.value); });
   $('#home').addEventListener('keydown', e => {
@@ -2087,7 +2331,7 @@ function bind() {
   $('#forgetBtn').addEventListener('click', e => forgetMyData(e.currentTarget));
   const card = $('#formCard');
   card.addEventListener('submit', e => { e.preventDefault(); run(); });
-  card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); saveDraft(); });
+  card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); queueRowPreview(); saveDraft(); });
   card.addEventListener('change', saveDraft);
   card.addEventListener('click', e => {
     const li = e.target.closest('.pick-list [role=option]');
@@ -2290,11 +2534,15 @@ async function init() {
 function route() {
   const id = hashId();
   const shared = hashShare();
+  const example = hashParam('example');
   if (id === 'template') showTemplate();
+  else if (id === 'which-test') showWizard();
+  else if (id === 'examples') showExamples();
   else if (id.startsWith('section/')) showSection(id.slice(8));
   else if (id && id !== 'home' && state.modules.some(m => m.id === id)) {
-    select(id, { push: false, restore: !shared });
+    select(id, { push: false, restore: !shared && !example });
     if (shared) openShared(id, shared);
+    else if (example) openExample(id);
   }
   else showHome();
 }

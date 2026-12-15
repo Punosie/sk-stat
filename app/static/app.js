@@ -790,7 +790,7 @@ function heroArt() {
     <span class="hero-chip c3"><b>C.D.</b> (5%) 1.48</span></div>`;
 }
 
-const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); const n = m ? parseInt(m[1], 16) : 0x2e6b3f; return [n >> 16, (n >> 8) & 255, n & 255]; };
+const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); const n = m ? parseInt(m[1], 16) : 0x1d7a3f; return [n >> 16, (n >> 8) & 255, n & 255]; };
 const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
 function startHero() {
@@ -1872,7 +1872,7 @@ function framedSVG(i) {
   <rect width="${W}" height="${H}" fill="#ffffff"/>
   <text x="${pad}" y="32" font-size="18" font-weight="700" fill="#1b2a20">${esc(title)}</text>
   <text x="${pad}" y="52" font-size="12.5" fill="#56665a">${esc(state.lastResult.title)}</text>
-  <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#2e6b3f" stroke-width="1.5"/>
+  <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#1d7a3f" stroke-width="1.5"/>
   ${inner}
   <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)} · ${esc(location.host)}</text>
 </svg>` };

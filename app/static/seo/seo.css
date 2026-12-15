@@ -5,8 +5,8 @@
 .seo-crumbs { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
 .seo-crumbs a { color: var(--muted); text-decoration: none; }
 .seo-crumbs a:hover { color: var(--primary); text-decoration: underline; }
-.seo-kicker { margin: 0; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); }
-.seo-lead { font-size: 16.5px; color: var(--muted); max-width: 90ch; }
+.seo-kicker { margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); }
+.seo-lead { font-size: var(--fs-md); color: var(--muted); max-width: 90ch; }
 .seo-doc .btn { text-decoration: none; color: var(--primary-ink); }
 .seo-free { margin-left: 12px; font-size: 13px; color: var(--muted); }
 .seo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 10px; margin: 10px 0 6px; }
@@ -39,7 +39,7 @@
 .seo-formula small { display: block; color: var(--muted); font-size: 13px; }
 .seo-doc code { font-size: 13.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
 .seo-doc ol, .seo-doc ul { max-width: 110ch; }
-.seo-answer { font-size: 17px; max-width: 90ch; }
+.seo-answer { font-size: var(--fs-md); max-width: 90ch; }
 .seo-meta { font-size: 13px; color: var(--muted); }
 .seo-cite { white-space: pre-wrap; overflow-x: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
   background: var(--surface-2); font-size: 13.5px; line-height: 1.55; }
@@ -49,3 +49,7 @@
 .seo-doc h3 { font-size: 15.5px; margin: 14px 0 4px; }
 .seo-which { margin: 0 0 6px; font-size: 13.5px; text-align: right; }
 .seo-doc .btn.ghost { background: transparent; border: 1px solid var(--line); color: var(--primary); }
+.seo-doc h1 { font-family: var(--display); letter-spacing: -0.015em; }
+.seo-doc h1::after { content: ""; display: block; width: 56px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--sprout); }
+.seo-table td:not(:first-child) { font-family: var(--mono); font-size: 13px; }
+.seo-card { border-left-color: var(--brand); }

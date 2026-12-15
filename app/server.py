@@ -4,6 +4,7 @@ from __future__ import annotations
 import html
 import json
 import logging
+import mimetypes
 import os
 import re
 import smtplib
@@ -48,6 +49,8 @@ def _load_env(path: Path) -> None:
 
 _load_env(ROOT / ".env.local")        # e.g. written by `vercel env pull`; read first, so it wins over .env
 _load_env(ROOT / ".env")
+mimetypes.add_type("font/woff2", ".woff2")      # not in every platform's mime table (Windows); the CSP and nosniff want the right type
+
 app = FastAPI(title="SK Stat", version=__version__)
 log = logging.getLogger("uvicorn.error")
 SLOW_MS = 1000
@@ -170,8 +173,9 @@ async def canonical_host(request: Request, call_next):
     response = await call_next(request)
     if request.url.path.startswith("/static/"):
         # versioned files (?v=…) never change, so browsers may keep them; others are re-checked after an hour
-        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if "v=" in request.url.query \
-            else "public, max-age=3600"
+        # fonts never change under the same name, and the stylesheet that loads them carries no ?v=, so they are always long-cached
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" \
+            if "v=" in request.url.query or request.url.path.endswith(".woff2") else "public, max-age=3600"
     return response
 
 

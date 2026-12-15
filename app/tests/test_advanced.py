@@ -391,3 +391,19 @@ def test_survival_hazard_ratio_ci_uses_exact_normal_quantile():
     assert row[1] == pytest.approx(hr, abs=5e-5)
     assert row[2] == pytest.approx(hr * math.exp(-z * sl), abs=5e-5)
     assert row[3] == pytest.approx(hr * math.exp(z * sl), abs=5e-5)
+
+
+# ------------------------------------------------------------------ statistics inside text keep 4 decimals
+def test_text_embedded_statistics_show_four_decimals():
+    from scipy import stats as st
+    gs = _pg()
+    res = prism.one_way_anova(gs, PG, "tukey")
+    F = st.f_oneway(*gs).statistic
+    assert _rows(res, "ANOVA table")[0][4] == f"F (2, 27) = {F:.4f}"
+    welch = _rows(res, "Equal-variance tests and Welch's ANOVA")[2][2]
+    assert re_fullmatch(r"\(2, \d+\.\d{4}\)", welch)
+
+
+def re_fullmatch(pat, s):
+    import re
+    return re.fullmatch(pat, s) is not None

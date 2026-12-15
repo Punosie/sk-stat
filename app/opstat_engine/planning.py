@@ -183,7 +183,7 @@ def power_analysis(design: str, t: int, mean: float, cv: float, diff_pct: float,
     res = Result(f"Replication and Power Planning — {'CRD' if design == 'crd' else 'RBD'}")
     res.table("Assumptions", ["Treatments", "Expected mean", "C.V. (%)", "σ (error SD)", "Difference to detect",
                               "Scenario", "α", "Simulations per r", "Seed"],
-              [[t, mean, cv, sigma, f"{diff_pct:g}% = {d:.4g}",
+              [[t, mean, cv, sigma, f"{diff_pct:g}% = {d:.4f}",
                 "two treatments differ (others in between)" if scenario != "one" else "one treatment differs",
                 alpha, sims, seed]])
     res.table("Power by number of replications", ["Replications", "Error df", "Noncentrality λ", "Power of F test (exact)",

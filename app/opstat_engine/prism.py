@@ -227,7 +227,7 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
               [[nm, len(g), g.mean(), g.std(ddof=1), g.std(ddof=1) / math.sqrt(len(g)),
                 g.mean() - _err(g, "ci"), g.mean() + _err(g, "ci")] for nm, g in zip(names, gs)])
     res.table("ANOVA table", ["Source of variation", "SS", "DF", "MS", "F (DFn, DFd)", "P value", "Summary"],
-              [["Treatment (between columns)", ssb, dfb, msb, f"F ({dfb}, {dfw}) = {F:.4g}", p, stars(p)],
+              [["Treatment (between columns)", ssb, dfb, msb, f"F ({dfb}, {dfw}) = {F:.4f}", p, stars(p)],
                ["Residual (within columns)", ssw, dfw, msw, None, None, None],
                ["Total", ssb + ssw, int(N - 1), None, None, None, None]])
     # Welch's ANOVA (unequal variances)
@@ -245,7 +245,7 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
         bt = stats.bartlett(*gs)
         rows_v = [["Brown-Forsythe test", float(bf.statistic), f"({k - 1}, {dfw})", float(bf.pvalue), stars(bf.pvalue)],
                   ["Bartlett's test", float(bt.statistic), str(k - 1), float(bt.pvalue), stars(bt.pvalue)],
-                  ["Welch's ANOVA (does not assume equal SDs)", float(Fw), f"({k - 1}, {dfw2:.2f})", pw, stars(pw)]]
+                  ["Welch's ANOVA (does not assume equal SDs)", float(Fw), f"({k - 1}, {dfw2:.4f})", pw, stars(pw)]]
         res.table("Equal-variance tests and Welch's ANOVA", ["Test", "Statistic", "DF", "P value", "Summary"], rows_v)
     res.table("Goodness of fit", ["R squared", "Number of groups", "Total values"], [[ssb / (ssb + ssw), k, int(N)]])
     if posthoc and posthoc != "none":
@@ -350,7 +350,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
         F = (ss / df) / mse
         p = float(stats.f.sf(F, df, dfe))
         stats_out[src] = (ss, df, F, p)
-        rows.append([src, ss, df, ss / df, f"F ({df}, {dfe}) = {F:.4g}", p, stars(p), ss / sst * 100])
+        rows.append([src, ss, df, ss / df, f"F ({df}, {dfe}) = {F:.4f}", p, stars(p), ss / sst * 100])
     rows.append(["Residual", sse, dfe, mse, None, None, None, sse / sst * 100])
     res.table("ANOVA table (Type III sums of squares)", ["Source of variation", "SS", "DF", "MS", "F (DFn, DFd)",
                                                           "P value", "Summary", "% of total variation"], rows)
@@ -358,7 +358,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
     res.table("Data summary", ["Number of rows", "Number of column groups", "Total values", "Balanced"],
               [[a, b, N, "Yes" if balanced else "No (Type III SS used)"]])
     res.table("Cell means", [f"{A} \\ {B}"] + [f"{c} (mean ± SD, n)" for c in cn],
-              [[rn[i]] + [f"{cells[(i, j)].mean():.4g} ± {cells[(i, j)].std(ddof=1) if len(cells[(i, j)]) > 1 else 0:.4g} "
+              [[rn[i]] + [f"{cells[(i, j)].mean():.4f} ± {cells[(i, j)].std(ddof=1) if len(cells[(i, j)]) > 1 else 0:.4f} "
                            f"(n={len(cells[(i, j)])})" for j in range(b)] for i in range(a)])
     if posthoc and posthoc != "none" and posthoc in ("tukey", "sidak", "bonferroni", "fisher"):
         out = []

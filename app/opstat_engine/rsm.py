@@ -121,7 +121,7 @@ def response_surface(rows: list[list[float]], names=("X1", "X2"), response: str 
         j = int(np.argmax(profit))
         econ = (float(G1.ravel()[j]), float(G2.ravel()[j]), float(Z.ravel()[j]), float(profit.ravel()[j]))
         stat_rows.append([f"Economic optimum (price {price:g}; costs {c1:g}, {c2:g} per unit)", econ[0], econ[1], econ[2],
-                          f"net return {econ[3]:.4g}", "Yes"])
+                          f"net return {econ[3]:.4f}", "Yes"])
     res.table("Optimum", ["Point", A, B, f"Predicted {response}", "Nature", "Inside tested region?"], stat_rows)
     res.table("Canonical analysis (eigenvalues of the quadratic part)", ["λ₁", "λ₂", "Interpretation"],
               [[float(eig[0]), float(eig[1]),

@@ -118,6 +118,12 @@ def fmt_p(p: Any):
     return "< 0.001" if p < 0.001 else round(p, 4)
 
 
+def p_text(p: float) -> str:
+    """A p value inside running text: four decimals, or "< 0.0001" below that."""
+    p = float(p)
+    return "< 0.0001" if p < 0.0001 else f"{p:.4f}"
+
+
 def is_p_column(name: str) -> bool:
     n = str(name).strip().lower()
     return n in ("p", "p value") or n.startswith(("p-value", "p value", "p (", "adjusted p"))

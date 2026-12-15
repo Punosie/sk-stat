@@ -164,7 +164,7 @@ def rbd(matrix: list[list[float]], names: list[str] | None = None, method: str =
               [[gm, math.sqrt(c["mse"]) / gm * 100, c["mse"], "Significant" if p < 0.05 else "Non-significant"]])
     # relative efficiency of RBD over CRD
     re = ((r - 1) * c["msr"] + r * (t - 1) * c["mse"]) / ((t * r - 1) * c["mse"]) * 100
-    res.note(f"Relative efficiency of RBD over CRD = {re:.2f} %")
+    res.note(f"Relative efficiency of RBD over CRD = {re:.4f} %")
     _add_comparison(res, names, list(means), c["mse"], c["dfe"], r, method)
     res.data("core", {k: float(v) for k, v in c.items()})
     return res

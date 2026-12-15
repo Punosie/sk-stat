@@ -335,7 +335,7 @@ def test_split_split_tukey_b_within_a_x_c_gomez():
         reject = {(x, y): abs(mn[x] - mn[y]) >= hsd for x in mn for y in mn if x < y}
         assert not letters_consistent(grp, reject), outer
     note = [x["text"] for x in res.sections if x["type"] == "note" and x["text"].startswith("M within each N x V")][0]
-    assert f"df = {nu:.2f}" in note and f"HSD = {hsd:.4f}" in note and f"SE(d) = {sed:.4f}" in note
+    assert f"df = {nu:.4f}" in note and f"HSD = {hsd:.4f}" in note and f"SE(d) = {sed:.4f}" in note
     assert f"q(0.05; 3, df) = {qcrit:.4f}" in note
 
 
@@ -476,9 +476,9 @@ def test_split_split_api_default_includes_tukey_simple_effects(analyze):
     s, rows = _splitsplit_rows()
     res = analyze("splitsplit", data=tsv(rows), a=5, b=3, c=3, names="N, M, V", method="tukey")
     t = table(res, "Tukey pairwise comparisons — M within each N x V")
-    assert t["columns"] == ["N x V", "Comparison", "Mean diff.", "SE(d)", "q", "Adjusted p"]   # Sig. is shown in the p column
+    assert t["columns"] == ["N x V", "Comparison", "Mean diff.", "SE(d)", "q", "Adjusted p", "Sig."]   # raw table; the page folds Sig. into p
     assert len(t["rows"]) == 45
-    table(res, "Tukey's HSD — M within each N x V (Errors b + c, Satterthwaite df = 79.29)")
+    table(res, "Tukey's HSD — M within each N x V (Errors b + c, Satterthwaite df = 79.2881)")
     res = analyze("splitsplit", data=tsv(rows), a=5, b=3, c=3, names="N, M, V", method="tukey", simple="none")
     with pytest.raises(KeyError):
         table(res, "within each N x V (Errors")

@@ -367,7 +367,7 @@ def _slice_comparison(res, method, title, outer_label, outer_names, level_label,
     elif method == "tukey":
         hsd = srange_ppf(0.95, k, float(nu)) * s
         head = (f"{METHOD_LABEL['tukey']} — {title} (Error{'' if single else 's'} {errors}"
-                f"{'' if single else f', Satterthwaite df = {nu:.2f}'})")
+                f"{'' if single else f', Satterthwaite df = {nu:.4f}'})")
         crit = lambda p: hsd
     else:
         raise ValueError(f"Unknown method {method}")
@@ -387,7 +387,7 @@ def _slice_comparison(res, method, title, outer_label, outer_names, level_label,
     if method == "tukey":
         res.table(f"Tukey pairwise comparisons — {title}",
                   [outer_label, "Comparison", "Mean diff.", "SE(d)", "q", "Adjusted p", "Sig."], prow)
-        res.note(f"{title}: SE(d) = {sed:.4f}, df = {nu:.2f}"
+        res.note(f"{title}: SE(d) = {sed:.4f}, df = {nu:.4f}"
                  f"{'' if single else ' (Satterthwaite)'}, q(0.05; {k}, df) = {hsd / s:.4f}, HSD = {hsd:.4f}.")
     return True
 

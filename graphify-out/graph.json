@@ -319,7 +319,7 @@
       "_origin": "ast",
       "id": "app_modules_split",
       "community": 18,
-      "community_name": "_split",
+      "community_name": "_missing_matrix",
       "norm_label": "_split()"
     },
     {
@@ -330,7 +330,7 @@
       "_origin": "ast",
       "id": "app_modules_missing_matrix",
       "community": 18,
-      "community_name": "_split",
+      "community_name": "_missing_matrix",
       "norm_label": "_missing_matrix()"
     },
     {
@@ -418,7 +418,7 @@
       "_origin": "ast",
       "id": "app_modules_records",
       "community": 18,
-      "community_name": "_split",
+      "community_name": "_missing_matrix",
       "norm_label": "_records()"
     },
     {
@@ -429,7 +429,7 @@
       "_origin": "ast",
       "id": "app_modules_survival_records",
       "community": 18,
-      "community_name": "_split",
+      "community_name": "_missing_matrix",
       "norm_label": "_survival_records()"
     },
     {
@@ -538,8 +538,8 @@
       "source_location": "L1166",
       "_origin": "ast",
       "id": "app_modules_catalog",
-      "community": 46,
-      "community_name": "test_inputs.py",
+      "community": 13,
+      "community_name": "Pages",
       "norm_label": "catalog()"
     },
     {
@@ -594,7 +594,7 @@
       "_origin": "ast",
       "id": "app_modules_rationale_67",
       "community": 18,
-      "community_name": "_split",
+      "community_name": "_missing_matrix",
       "norm_label": "grid with missing cells marked *, na, -, . or left blank (blank cells need tab/c"
     },
     {
@@ -660,7 +660,7 @@
       "_origin": "ast",
       "id": "app_modules_rationale_156",
       "community": 18,
-      "community_name": "_split",
+      "community_name": "_missing_matrix",
       "norm_label": "augmented design: one plot per row as block, entry, value. a heading row is skip"
     },
     {
@@ -671,7 +671,7 @@
       "_origin": "ast",
       "id": "app_modules_rationale_175",
       "community": 18,
-      "community_name": "_split",
+      "community_name": "_missing_matrix",
       "norm_label": "rows: time, event (1 = event, 0 = censored), optional group. a heading row is sk"
     },
     {
@@ -1110,8 +1110,8 @@
       "source_location": "L91",
       "_origin": "ast",
       "id": "app_opstat_engine_common_clean_ss",
-      "community": 14,
-      "community_name": "crd",
+      "community": 34,
+      "community_name": "missing_latin",
       "norm_label": "clean_ss()"
     },
     {
@@ -1363,8 +1363,8 @@
       "source_location": "L92",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_92",
-      "community": 14,
-      "community_name": "crd",
+      "community": 34,
+      "community_name": "missing_latin",
       "norm_label": "a sum of squares obtained by subtraction comes out as \u00b11e-13 when the true value"
     },
     {
@@ -1517,8 +1517,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_critical_values",
-      "community": 36,
-      "community_name": "test_engine.py",
+      "community": 16,
+      "community_name": "compare.py",
       "norm_label": "critical_values()"
     },
     {
@@ -1528,8 +1528,8 @@
       "source_location": "L97",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_letter_groups",
-      "community": 36,
-      "community_name": "test_engine.py",
+      "community": 16,
+      "community_name": "compare.py",
       "norm_label": "letter_groups()"
     },
     {
@@ -1616,8 +1616,8 @@
       "source_location": "L75",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_rationale_75",
-      "community": 36,
-      "community_name": "test_engine.py",
+      "community": 16,
+      "community_name": "compare.py",
       "norm_label": "return a function crit(p) giving the critical difference for two means that"
     },
     {
@@ -1627,8 +1627,8 @@
       "source_location": "L98",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_rationale_98",
-      "community": 36,
-      "community_name": "test_engine.py",
+      "community": 16,
+      "community_name": "compare.py",
       "norm_label": "contiguous-range letter assignment on means sorted in descending order.     ret"
     },
     {
@@ -1848,7 +1848,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_natural_key",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "natural_key()"
     },
     {
@@ -1859,7 +1859,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_require_error",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "_require_error()"
     },
     {
@@ -1869,8 +1869,8 @@
       "source_location": "L41",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_anova_rows",
-      "community": 11,
-      "community_name": "labels",
+      "community": 6,
+      "community_name": "designs.py",
       "norm_label": "_anova_rows()"
     },
     {
@@ -1892,7 +1892,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_add_comparison",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "_add_comparison()"
     },
     {
@@ -1903,7 +1903,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_crd",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "crd()"
     },
     {
@@ -1913,8 +1913,8 @@
       "source_location": "L130",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rbd_core",
-      "community": 11,
-      "community_name": "labels",
+      "community": 34,
+      "community_name": "missing_latin",
       "norm_label": "rbd_core()"
     },
     {
@@ -1935,8 +1935,8 @@
       "source_location": "L143",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rbd",
-      "community": 11,
-      "community_name": "labels",
+      "community": 14,
+      "community_name": "test_engine.py",
       "norm_label": "rbd()"
     },
     {
@@ -1947,7 +1947,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_latin_square",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "latin_square()"
     },
     {
@@ -1957,8 +1957,8 @@
       "source_location": "L214",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_factorial_ss",
-      "community": 14,
-      "community_name": "crd",
+      "community": 30,
+      "community_name": "factorial",
       "norm_label": "_factorial_ss()"
     },
     {
@@ -1968,8 +1968,8 @@
       "source_location": "L234",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_factorial",
-      "community": 14,
-      "community_name": "crd",
+      "community": 30,
+      "community_name": "factorial",
       "norm_label": "factorial()"
     },
     {
@@ -2067,8 +2067,8 @@
       "source_location": "L681",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_pooled_rbd",
-      "community": 11,
-      "community_name": "labels",
+      "community": 14,
+      "community_name": "test_engine.py",
       "norm_label": "pooled_rbd()"
     },
     {
@@ -2078,8 +2078,8 @@
       "source_location": "L746",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_augmented_rbd",
-      "community": 11,
-      "community_name": "labels",
+      "community": 6,
+      "community_name": "designs.py",
       "norm_label": "augmented_rbd()"
     },
     {
@@ -2178,7 +2178,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_26",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "sort 't2' before 't10'."
     },
     {
@@ -2189,7 +2189,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_31",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "f, se and c.d. need a positive error mean square."
     },
     {
@@ -2199,8 +2199,8 @@
       "source_location": "L42",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_42",
-      "community": 11,
-      "community_name": "labels",
+      "community": 6,
+      "community_name": "designs.py",
       "norm_label": "entries: list of (source, df, ss, error_tuple|none) where error_tuple=(ms_err, d"
     },
     {
@@ -2211,7 +2211,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_83",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "groups: one list of observations per treatment (unequal replication allowed)."
     },
     {
@@ -2221,8 +2221,8 @@
       "source_location": "L144",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_144",
-      "community": 11,
-      "community_name": "labels",
+      "community": 14,
+      "community_name": "test_engine.py",
       "norm_label": "matrix: rows = treatments, columns = replications (blocks)."
     },
     {
@@ -2232,8 +2232,8 @@
       "source_location": "L215",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_215",
-      "community": 14,
-      "community_name": "crd",
+      "community": 30,
+      "community_name": "factorial",
       "norm_label": "arr shape: levels... x reps. returns dict effect(tuple of factor idx) -> ss (bal"
     },
     {
@@ -2243,8 +2243,8 @@
       "source_location": "L236",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_236",
-      "community": 14,
-      "community_name": "crd",
+      "community": 30,
+      "community_name": "factorial",
       "norm_label": "matrix rows = treatment combinations with the first factor varying slowest"
     },
     {
@@ -2342,8 +2342,8 @@
       "source_location": "L682",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_682",
-      "community": 11,
-      "community_name": "labels",
+      "community": 14,
+      "community_name": "test_engine.py",
       "norm_label": "combined analysis of the same rbd repeated over environments (years / locations)"
     },
     {
@@ -2353,8 +2353,8 @@
       "source_location": "L747",
       "_origin": "ast",
       "id": "app_opstat_engine_designs_rationale_747",
-      "community": 11,
-      "community_name": "labels",
+      "community": 6,
+      "community_name": "designs.py",
       "norm_label": "federer's (1956) augmented randomized block design: check entries repeated in ev"
     },
     {
@@ -2430,8 +2430,8 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_mean_products",
-      "community": 24,
-      "community_name": "multivariate.py",
+      "community": 11,
+      "community_name": "labels",
       "norm_label": "_mean_products()"
     },
     {
@@ -2441,8 +2441,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_py_ndarray",
-      "community": 24,
-      "community_name": "multivariate.py",
+      "community": 11,
+      "community_name": "labels",
       "norm_label": "ndarray"
     },
     {
@@ -2452,8 +2452,8 @@
       "source_location": "L34",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_components",
-      "community": 24,
-      "community_name": "multivariate.py",
+      "community": 11,
+      "community_name": "labels",
       "norm_label": "_components()"
     },
     {
@@ -2518,8 +2518,8 @@
       "source_location": "L312",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_griffing",
-      "community": 24,
-      "community_name": "multivariate.py",
+      "community": 11,
+      "community_name": "labels",
       "norm_label": "_griffing()"
     },
     {
@@ -2551,8 +2551,8 @@
       "source_location": "L23",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_rationale_23",
-      "community": 24,
-      "community_name": "multivariate.py",
+      "community": 11,
+      "community_name": "labels",
       "norm_label": "rbd analysis of covariance between traits x and y (both t x r). returns     (mp"
     },
     {
@@ -2562,8 +2562,8 @@
       "source_location": "L35",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_rationale_35",
-      "community": 24,
-      "community_name": "multivariate.py",
+      "community": 11,
+      "community_name": "labels",
       "norm_label": "return genotypic and phenotypic variance-covariance matrices and error matrix."
     },
     {
@@ -2617,8 +2617,8 @@
       "source_location": "L313",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_rationale_313",
-      "community": 24,
-      "community_name": "multivariate.py",
+      "community": 11,
+      "community_name": "labels",
       "norm_label": "combining-ability analysis on the p x p table of entry means (cells outside the"
     },
     {
@@ -2914,8 +2914,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "multichar.py"
     },
     {
@@ -2925,8 +2925,8 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_num",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "_num()"
     },
     {
@@ -2936,8 +2936,8 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_split",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "_split()"
     },
     {
@@ -2947,8 +2947,8 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_role",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "_role()"
     },
     {
@@ -2958,8 +2958,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_natural",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "_natural()"
     },
     {
@@ -2969,8 +2969,8 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_identify",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "identify()"
     },
     {
@@ -2991,8 +2991,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_rationale_1",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "quick-paste analysis of several characters at once. the user states the design a"
     },
     {
@@ -3002,8 +3002,8 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_rationale_59",
-      "community": 22,
-      "community_name": "multichar.py",
+      "community": 1,
+      "community_name": "test_advanced.py",
       "norm_label": "return (y with shape k x t x r, character names, treatment names, description)."
     },
     {
@@ -4114,7 +4114,7 @@
       "_origin": "ast",
       "id": "middleware",
       "community": 19,
-      "community_name": "timing",
+      "community_name": "feedback",
       "norm_label": "middleware"
     },
     {
@@ -4125,7 +4125,7 @@
       "_origin": "ast",
       "id": "app_server_timing",
       "community": 19,
-      "community_name": "timing",
+      "community_name": "feedback",
       "norm_label": "timing()"
     },
     {
@@ -4136,7 +4136,7 @@
       "_origin": "ast",
       "id": "request",
       "community": 19,
-      "community_name": "timing",
+      "community_name": "feedback",
       "norm_label": "request"
     },
     {
@@ -4147,7 +4147,7 @@
       "_origin": "ast",
       "id": "app_server_security_headers",
       "community": 19,
-      "community_name": "timing",
+      "community_name": "feedback",
       "norm_label": "security_headers()"
     },
     {
@@ -4213,7 +4213,7 @@
       "_origin": "ast",
       "id": "app_server_canonical_host",
       "community": 19,
-      "community_name": "timing",
+      "community_name": "feedback",
       "norm_label": "canonical_host()"
     },
     {
@@ -4388,7 +4388,7 @@
       "source_location": "L255",
       "_origin": "ast",
       "id": "app_server_feedback",
-      "community": 30,
+      "community": 19,
       "community_name": "feedback",
       "norm_label": "feedback()"
     },
@@ -4399,7 +4399,7 @@
       "source_location": "L293",
       "_origin": "ast",
       "id": "app_server_email_configured",
-      "community": 30,
+      "community": 19,
       "community_name": "feedback",
       "norm_label": "email_configured()"
     },
@@ -4410,7 +4410,7 @@
       "source_location": "L297",
       "_origin": "ast",
       "id": "app_server_send_feedback_email",
-      "community": 30,
+      "community": 19,
       "community_name": "feedback",
       "norm_label": "send_feedback_email()"
     },
@@ -4421,8 +4421,8 @@
       "source_location": "L335",
       "_origin": "ast",
       "id": "app_server_feedback_inbox",
-      "community": 19,
-      "community_name": "timing",
+      "community": 7,
+      "community_name": "server.py",
       "norm_label": "feedback_inbox()"
     },
     {
@@ -4554,7 +4554,7 @@
       "_origin": "ast",
       "id": "app_server_rationale_56",
       "community": 19,
-      "community_name": "timing",
+      "community_name": "feedback",
       "norm_label": "log duration and payload size of every analysis call; flag slow ones."
     },
     {
@@ -4619,7 +4619,7 @@
       "source_location": "L256",
       "_origin": "ast",
       "id": "app_server_rationale_256",
-      "community": 30,
+      "community": 19,
       "community_name": "feedback",
       "norm_label": "store a feature request / feedback / bug report as one json line."
     },
@@ -4630,7 +4630,7 @@
       "source_location": "L298",
       "_origin": "ast",
       "id": "app_server_rationale_298",
-      "community": 30,
+      "community": 19,
       "community_name": "feedback",
       "norm_label": "email one feedback entry to feedback_to; replying goes straight to the sender wh"
     },
@@ -4641,8 +4641,8 @@
       "source_location": "L336",
       "_origin": "ast",
       "id": "app_server_rationale_336",
-      "community": 19,
-      "community_name": "timing",
+      "community": 7,
+      "community_name": "server.py",
       "norm_label": "read submitted feedback. only from the computer running sk stat, so users cannot"
     },
     {
@@ -7237,7 +7237,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_tests_test_engine",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "test_engine.py"
     },
@@ -7248,7 +7248,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "app_tests_test_engine_long_rbd",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "long_rbd()"
     },
@@ -7259,7 +7259,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_rbd_vs_statsmodels",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "test_rbd_vs_statsmodels()"
     },
@@ -7271,7 +7271,7 @@
       "_origin": "ast",
       "id": "app_tests_test_engine_test_crd_unequal_vs_scipy",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "test_crd_unequal_vs_scipy()"
     },
     {
@@ -7281,8 +7281,8 @@
       "source_location": "L42",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_factorial_three_factor_vs_statsmodels",
-      "community": 14,
-      "community_name": "crd",
+      "community": 30,
+      "community_name": "factorial",
       "norm_label": "test_factorial_three_factor_vs_statsmodels()"
     },
     {
@@ -7315,7 +7315,7 @@
       "_origin": "ast",
       "id": "app_tests_test_engine_test_latin_square",
       "community": 14,
-      "community_name": "crd",
+      "community_name": "test_engine.py",
       "norm_label": "test_latin_square()"
     },
     {
@@ -7347,7 +7347,7 @@
       "source_location": "L121",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_line_tester_effects_sum_to_zero",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "test_line_tester_effects_sum_to_zero()"
     },
@@ -7358,8 +7358,8 @@
       "source_location": "L131",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_letters",
-      "community": 36,
-      "community_name": "test_engine.py",
+      "community": 16,
+      "community_name": "compare.py",
       "norm_label": "test_letters()"
     },
     {
@@ -7369,7 +7369,7 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_pooled_rbd_runs",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "test_pooled_rbd_runs()"
     },
@@ -7391,7 +7391,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_tests_test_engine_py_parametrize",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "parametrize"
     },
@@ -7402,7 +7402,7 @@
       "source_location": "L153",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_studentized_range_matches_scipy",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "test_studentized_range_matches_scipy()"
     },
@@ -7435,7 +7435,7 @@
       "source_location": "L180",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_perfectly_additive_data_gives_clear_errors_not_crashes",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "test_perfectly_additive_data_gives_clear_errors_not_crashes()"
     },
@@ -7446,7 +7446,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_tests_test_engine_rationale_1",
-      "community": 36,
+      "community": 14,
       "community_name": "test_engine.py",
       "norm_label": "cross-checks the engine against statsmodels / scipy reference implementations."
     },
@@ -8771,7 +8771,7 @@
       "norm_label": "test_diallel_rejects_incomplete_or_foreign_entries()"
     },
     {
-      "label": "Validation against real published datasets, run through the HTTP API.  Reference",
+      "label": "Validation against real published datasets, run through the HTTP API.  Referen",
       "file_type": "rationale",
       "source_file": "app/tests/test_realdata.py",
       "source_location": "L1",
@@ -8779,7 +8779,7 @@
       "id": "app_tests_test_realdata_rationale_1",
       "community": 3,
       "community_name": "test_realdata.py",
-      "norm_label": "validation against real published datasets, run through the http api.  reference"
+      "norm_label": "validation against real published datasets, run through the http api.  referen"
     },
     {
       "label": "(Ea, Eb, Ec), (dfa, dfb, dfc) from a statsmodels type-I ANOVA of the split-split",
@@ -8857,6 +8857,193 @@
       "community": 32,
       "community_name": "indexnow.py",
       "norm_label": "tell indexnow search engines (bing \u2014 and through it chatgpt search, copilot, duc"
+    },
+    {
+      "label": "make_icons.py",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "app_tools_make_icons",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "make_icons.py"
+    },
+    {
+      "label": "hx()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L28",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_hx",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "hx()"
+    },
+    {
+      "label": "squircle()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L32",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_squircle",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "squircle()"
+    },
+    {
+      "label": "path_d()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L64",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_path_d",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "path_d()"
+    },
+    {
+      "label": "bezier()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L71",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_bezier",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "bezier()"
+    },
+    {
+      "label": "build_svg()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L92",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_build_svg",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "build_svg()"
+    },
+    {
+      "label": "lerp()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L120",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_lerp",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "lerp()"
+    },
+    {
+      "label": "diag_gradient()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L124",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_diag_gradient",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "diag_gradient()"
+    },
+    {
+      "label": "render()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L132",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_render",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "render()"
+    },
+    {
+      "label": "flat()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L188",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_flat",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "flat()"
+    },
+    {
+      "label": "font()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L194",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_font",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "font()"
+    },
+    {
+      "label": "og_card()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L204",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_og_card",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "og_card()"
+    },
+    {
+      "label": "main()",
+      "file_type": "code",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L245",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_main",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "main()"
+    },
+    {
+      "label": "Regenerate the SK Stat logo + favicon set from one geometry definition.  Run f",
+      "file_type": "rationale",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L1",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_rationale_1",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "regenerate the sk stat logo + favicon set from one geometry definition.  run f"
+    },
+    {
+      "label": "Cubic-bezier squircle; inset shrinks it toward the centre.",
+      "file_type": "rationale",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L33",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_rationale_33",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "cubic-bezier squircle; inset shrinks it toward the centre."
+    },
+    {
+      "label": "Flatten a path into a polygon point list.",
+      "file_type": "rationale",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L72",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_rationale_72",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "flatten a path into a polygon point list."
+    },
+    {
+      "label": "Render the icon. simple: drop glow/stroke/shadow. bleed: full-square bg.",
+      "file_type": "rationale",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L133",
+      "_origin": "ast",
+      "id": "app_tools_make_icons_rationale_133",
+      "community": 22,
+      "community_name": "make_icons.py",
+      "norm_label": "render the icon. simple: drop glow/stroke/shadow. bleed: full-square bg."
     },
     {
       "label": "pull_request_template.md",
@@ -32469,6 +32656,362 @@
     {
       "relation": "contains",
       "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L71",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_bezier",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L92",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_build_svg",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L124",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_diag_gradient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L188",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_flat",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L194",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_font",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L28",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_hx",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L120",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_lerp",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L245",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_main",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L204",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_og_card",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L64",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_path_d",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L132",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_render",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L32",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons",
+      "target": "app_tools_make_icons_squircle",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L1",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_rationale_1",
+      "target": "app_tools_make_icons",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L94",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_build_svg",
+      "target": "app_tools_make_icons_hx",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L110",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_build_svg",
+      "target": "app_tools_make_icons_squircle",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L219",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_og_card",
+      "target": "app_tools_make_icons_squircle",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L33",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_rationale_33",
+      "target": "app_tools_make_icons_squircle",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L143",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_render",
+      "target": "app_tools_make_icons_squircle",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L97",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_build_svg",
+      "target": "app_tools_make_icons_path_d",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L219",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_og_card",
+      "target": "app_tools_make_icons_bezier",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L72",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_rationale_72",
+      "target": "app_tools_make_icons_bezier",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L143",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_render",
+      "target": "app_tools_make_icons_bezier",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L247",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_main",
+      "target": "app_tools_make_icons_build_svg",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L126",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_diag_gradient",
+      "target": "app_tools_make_icons_lerp",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L136",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_render",
+      "target": "app_tools_make_icons_diag_gradient",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L249",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_main",
+      "target": "app_tools_make_icons_render",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L216",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_og_card",
+      "target": "app_tools_make_icons_render",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L133",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_rationale_133",
+      "target": "app_tools_make_icons_render",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L255",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_main",
+      "target": "app_tools_make_icons_flat",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L226",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_og_card",
+      "target": "app_tools_make_icons_font",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tools/make_icons.py",
+      "source_location": "L258",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tools_make_icons_main",
+      "target": "app_tools_make_icons_og_card",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
       "source_file": ".github/pull_request_template.md",
       "source_location": "L4",
       "weight": 1.0,
@@ -32798,5 +33341,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "ad2cc7a8ffb2c24a9781707a4750a2344e049d51"
+  "built_at_commit": "7c2c95850e46652844f55b2d3186ddf017ad916e"
 }

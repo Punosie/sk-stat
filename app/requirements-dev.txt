@@ -3,4 +3,4 @@ pytest>=8
 pandas>=2
 statsmodels>=0.14
 httpx>=0.28.1
-pytest-playwright>=0.5
+pytest-playwright>=0.10.0

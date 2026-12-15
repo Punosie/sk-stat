@@ -338,6 +338,11 @@ body.home main { max-width: 1240px; }
 .res-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 4px; }
 .res-head h2 { margin: 0; }
 .res-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.writeup { margin: 14px 0 4px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+.writeup[hidden] { display: none; }
+.writeup .sec-head h3 { margin: 0; }
+.writeup-text h4 { margin: 14px 0 4px; font-size: 13.5px; }
+.writeup-text p { margin: 0 0 8px; line-height: 1.6; user-select: text; }
 td.pval { font-variant-numeric: tabular-nums; }
 td.pval.sig2 { color: var(--sig); font-weight: 750; }
 td.pval.sig1 { color: var(--sig); font-weight: 650; }

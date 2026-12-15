@@ -24,7 +24,8 @@ const ICON = {
   template: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M10 9v11"/></svg>',
 };
 
-const state = { modules: [], current: null, lastResult: null, upload: null, running: false, page: null };
+const WRITEUP_MODS = new Set(['crd', 'rbd', 'lsd', 'factorial', 'split', 'strip', 'splitsplit', 'missrbd', 'misslsd', 'multichar', 'thesis']);
+const state = { modules: [], current: null, lastResult: null, lastFields: null, upload: null, running: false, page: null };
 const TEMPLATE_GROUP = 'Data Sheet & Template';
 
 /* ------------------------------------------------------------------ theme */
@@ -930,8 +931,9 @@ async function run() {
   btn.disabled = true;
   btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(verb(state.current)[1])}</span>`;
   try {
+    const values = getValues();
     const r = await fetch('/api/analyze/' + encodeURIComponent(state.current.id), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: getValues() }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: values }),
     });
     let j;
     try { j = await r.json(); } catch (e) { j = {}; }
@@ -944,6 +946,7 @@ async function run() {
       return;
     }
     state.lastResult = j;
+    state.lastFields = values;
     render(j);
     saveLast(state.current, j);
     announce(`Results ready: ${j.title || state.current.id}.`);
@@ -1578,6 +1581,35 @@ async function downloadChart(i, kind) {
   catch (e) { toast('PNG export failed — try SVG'); }
 }
 
+/** Draft thesis text from the server (templated from the result's numbers); shown in a panel above the tables. */
+async function toggleWriteup(btn) {
+  const box = $('#writeup');
+  if (!box) return;
+  if (!box.hidden) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+  btn.disabled = true;
+  try {
+    const r = await fetch('/api/writeup/' + encodeURIComponent(state.current.id), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: state.lastFields || getValues() }),
+    });
+    let j;
+    try { j = await r.json(); } catch (e) { j = {}; }
+    if (!r.ok) { toast(httpErrorMessage(r.status, j).replace(/^Input problem:\s*/, '')); return; }
+    state.writeup = j.text;
+    box.innerHTML = `<div class="sec-head"><h3>Write-up (draft)</h3>
+        <div class="sec-tools"><button type="button" class="mini" data-act="writeup-copy">Copy text</button></div></div>
+      <p class="small muted">${esc(j.notice)}</p>
+      <div class="writeup-text" id="writeupText">${j.blocks.map(b => `<h4>${esc(b.heading)}</h4>` +
+        b.paragraphs.map(p => `<p>${esc(p)}</p>`).join('')).join('')}<p class="small muted">${esc(j.verify)}</p></div>`;
+    box.hidden = false;
+    btn.setAttribute('aria-expanded', 'true');
+  } catch (e) { toast(NET_ERROR); } finally { btn.disabled = false; }
+}
+function copyWriteup() {
+  const el = $('#writeupText');
+  if (!el || !state.writeup) return;
+  copyText(state.writeup, 'Write-up', el.innerHTML);
+}
+
 /** Settings and data that produced the result, for the report header and the Excel "Input data" sheet. */
 function inputSummary() {
   return state.current.fields.map(f => {
@@ -1594,12 +1626,14 @@ function render(res, { scroll = true } = {}) {
   let html = printHeader(res) + `<div class="res-head"><div><p class="crumb">Results</p><h2>${esc(res.title)}</h2></div>
     <div class="res-actions">
       <button class="mini" data-act="copy-all">Copy all</button>
+      ${WRITEUP_MODS.has(state.current.id) ? '<button class="mini" data-act="writeup" aria-expanded="false" aria-controls="writeup" title="Draft results, methods and references for your thesis, written from these numbers">Write-up</button>' : ''}
       <button class="mini" data-act="share" title="Copy a link that re-runs this analysis; your data travels inside the link">Share</button>
       <button class="mini" data-act="xlsx">Excel</button>
       <button class="mini" data-act="csv">CSV</button>
       <button class="mini" data-act="print">Print / PDF</button>
     </div></div>
-    <p class="res-notice small muted">${resultNotice()}</p>`;
+    <p class="res-notice small muted">${resultNotice()}</p>
+    <section class="writeup" id="writeup" hidden aria-label="Write-up (draft)"></section>`;
   if (res.use) {
     const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
     html += `<div class="use-bar"><div><b>Your data in the standard format</b>
@@ -2159,6 +2193,8 @@ function bind() {
     else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
       `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
     else if (act === 'share') shareLink();
+    else if (act === 'writeup') toggleWriteup(b);
+    else if (act === 'writeup-copy') copyWriteup();
     else if (act === 'use') useSheet(b.dataset.id, res.use);
     else if (act === 'sheet-copy') copyText(res.use.data, 'Data sheet');
     else if (act === 'sheet-xlsx') downloadSheet(res.use.data);

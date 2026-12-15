@@ -12,6 +12,8 @@ from scipy import optimize, stats
 from .common import Result, Sig, labels
 from .compare import dunnett_crit, dunnett_pvalue, srange_cdf, srange_ppf
 
+_Z975 = float(stats.norm.ppf(0.975))  # exact 97.5% normal quantile (1.959964...), not the rounded 1.96
+
 POSTHOC = {"tukey": "Tukey", "bonferroni": "Bonferroni", "sidak": "Šidák", "holm": "Holm-Šidák",
            "dunnett": "Dunnett (vs control)", "fisher": "Fisher's LSD (uncorrected)"}
 
@@ -405,7 +407,7 @@ def fisher_exact(table: list[list[float]]) -> Result:
     if a_ + b_ > 0 and c_ + d_ > 0 and c_ > 0 and a_ > 0:
         rr = (a_ / (a_ + b_)) / (c_ / (c_ + d_))
         se = math.sqrt(1 / a_ - 1 / (a_ + b_) + 1 / c_ - 1 / (c_ + d_))
-        eff.append(["Relative risk (Katz log method)", rr, rr * math.exp(-1.96 * se), rr * math.exp(1.96 * se)])
+        eff.append(["Relative risk (Katz log method)", rr, rr * math.exp(-_Z975 * se), rr * math.exp(_Z975 * se)])
     res.table("Effect size", ["Measure", "Value", "95% CI lower", "95% CI upper"], eff)
     res.note("The conditional maximum-likelihood odds ratio and its exact interval match R's fisher.test.")
     res.data("p", p)
@@ -551,7 +553,7 @@ def survival(records: list[tuple[float, int, str]]) -> Result:
             hr = (O[0] / Ex[0]) / (O[1] / Ex[1])
             sl = math.sqrt(1 / Ex[0] + 1 / Ex[1])
             res.table("Hazard ratio (log-rank, O/E method)", ["Ratio", "Hazard ratio", "95% CI lower", "95% CI upper"],
-                      [[f"{groups[0]} / {groups[1]}", hr, hr * math.exp(-1.96 * sl), hr * math.exp(1.96 * sl)]])
+                      [[f"{groups[0]} / {groups[1]}", hr, hr * math.exp(-_Z975 * sl), hr * math.exp(_Z975 * sl)]])
         res.data("logrank", {"chi": chi, "p": p})
     res.chart("step", "Survival curves (Kaplan-Meier)", {"xlabel": "Time", "ylabel": "Fraction surviving", "series": series})
     res.data("median", [s[3] for s in summ])

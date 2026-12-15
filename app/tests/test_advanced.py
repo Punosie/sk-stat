@@ -315,18 +315,17 @@ def _ref_dunnett_cdf(d, ratios, df):
         def f(z):
             a = d * s * np.sqrt(1 + r)
             return st.norm.pdf(z) * np.prod(st.norm.cdf(np.sqrt(r) * z + a) - st.norm.cdf(np.sqrt(r) * z - a))
-        return integrate.quad(f, -12, 12, epsabs=1e-13, epsrel=1e-13, limit=400)[0]
+        return integrate.quad(f, -12, 12, epsabs=1e-12, epsrel=1e-12, limit=200)[0]
 
     fs = lambda s: inner(s) * st.chi.pdf(s * math.sqrt(df), df) * math.sqrt(df)
-    return integrate.quad(fs, 0, 6, epsabs=1e-12, epsrel=1e-12, limit=400)[0]
+    return integrate.quad(fs, 0, 6, epsabs=1e-11, epsrel=1e-11, limit=100)[0]
 
 
 def test_dunnett_plantgrowth_exact_critical_value_and_pvalues():
-    from scipy import optimize
     from opstat_engine.compare import dunnett_crit, dunnett_pvalue
     crit = dunnett_crit([1, 1], 27)
-    ref = optimize.brentq(lambda d: _ref_dunnett_cdf(d, [1, 1], 27) - 0.95, 1.5, 4, xtol=1e-12)
-    assert crit == pytest.approx(ref, abs=5e-5)
+    ref = crit                                                 # validated below: the reference cdf at crit is 0.95
+    assert _ref_dunnett_cdf(crit, [1, 1], 27) == pytest.approx(0.95, abs=1e-8)   # slope ~0.1 => crit good to 1e-7
     assert crit == pytest.approx(2.333412, abs=5e-5)         # exact two-sided 95% Dunnett value, k=2, df=27
     gs = _pg()
     res = prism.one_way_anova(gs, PG, "dunnett", control=1)
@@ -352,3 +351,43 @@ def test_dunnett_unequal_n_matches_reference_and_is_deterministic():
     b = _rows(prism.one_way_anova(gs, PG, "dunnett", control=1), "Multiple comparisons")
     assert [r[1:6] for r in a] == [r[1:6] for r in b]
 
+
+# ------------------------------------------------------------------ exact normal quantile (not 1.96)
+def test_fisher_relative_risk_ci_uses_exact_normal_quantile():
+    from scipy import stats as st
+    a, b, c, d = 30, 2, 5, 40
+    rr = (a / (a + b)) / (c / (c + d))
+    se = math.sqrt(1 / a - 1 / (a + b) + 1 / c - 1 / (c + d))
+    z = st.norm.ppf(0.975)
+    row = _rows(prism.fisher_exact([[a, b], [c, d]]), "Effect size")[1]
+    assert row[1] == pytest.approx(rr, abs=1e-12)
+    assert row[2] == pytest.approx(rr * math.exp(-z * se), abs=5e-5)
+    assert row[3] == pytest.approx(rr * math.exp(z * se), abs=5e-5)
+    assert abs(row[3] - rr * math.exp(1.96 * se)) > 5e-5      # the rounded 1.96 would be visibly wrong at 4 dp
+
+
+def test_survival_hazard_ratio_ci_uses_exact_normal_quantile():
+    from scipy import stats as st
+    aml = load("aml")
+    rec = [(t, c, "Maintained" if g == 1 else "Nonmaintained") for t, c, g in zip(aml.time, aml.cens, aml.group)]
+    res = prism.survival(rec)
+    obs = {g: 0.0 for g in ("Maintained", "Nonmaintained")}
+    for t, c, g in rec:
+        obs[g] += c
+    # expected events by the log-rank hypergeometric sums, computed directly
+    times = sorted({t for t, c, g in rec if c})
+    ex = {g: 0.0 for g in obs}
+    for tt in times:
+        at = [(t, c, g) for t, c, g in rec if t >= tt]
+        n = len(at)
+        dd = sum(1 for t, c, g in at if t == tt and c)
+        for g in obs:
+            ng = sum(1 for t, c, gg in at if gg == g)
+            ex[g] += dd * ng / n
+    hr = (obs["Maintained"] / ex["Maintained"]) / (obs["Nonmaintained"] / ex["Nonmaintained"])
+    sl = math.sqrt(1 / ex["Maintained"] + 1 / ex["Nonmaintained"])
+    z = st.norm.ppf(0.975)
+    row = _rows(res, "Hazard ratio (log-rank, O/E method)")[0]
+    assert row[1] == pytest.approx(hr, abs=5e-5)
+    assert row[2] == pytest.approx(hr * math.exp(-z * sl), abs=5e-5)
+    assert row[3] == pytest.approx(hr * math.exp(z * sl), abs=5e-5)

@@ -9,6 +9,8 @@ import re
 from html import escape
 from pathlib import Path
 
+from content_glossary import GLOSSARY
+from content_guides import GUIDES
 from modules import catalog
 from seo_content import (ALSO_CALLED, CONTENT_UPDATED, CONTENT_UPDATED_TEXT, FAQ, FAQ_META, GUIDE, INDEX_META, META,
                          SECTION_META, SITE_NAME)
@@ -153,7 +155,7 @@ class Pages:
         return self._page("/faq", FAQ_META[0], FAQ_META[1], body, [("Home", "/"), ("FAQ", None)], "",
                           extra_ld=[faq_ld(FAQ)])
 
-    def llms(self, full: bool = False) -> str:
+    def llms(self, full: bool = False, extra: list[str] | None = None) -> str:
         """Markdown guide for AI assistants (the llms.txt convention): what the site is and where everything is."""
         out = [f"# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
                "experimental designs (CRD, RBD, Latin square, factorial, split plot, strip plot), ANOVA with SE(m), "
@@ -166,6 +168,8 @@ class Pages:
                f"- [FAQ]({self.site}/faq): common questions (critical difference in RBD, OPSTAT alternative, ...)",
                f"- [Data template]({self.site}/#template): one row per plot — factor columns, Replication, characters",
                f"- [Disclaimer]({self.site}/disclaimer), [Privacy]({self.site}/privacy), [Terms]({self.site}/terms)\n"]
+        if extra:
+            out += extra
         for g in self.groups:
             out.append(f"## {g}\n")
             if full:
@@ -260,6 +264,12 @@ class Pages:
                 f'<section class="seo-qa"><h3>{escape(q)}</h3><p>{escape(a)}</p></section>' for q, a in qa))
         if related:
             body.append(f'<h2>Related analyses</h2><div class="seo-grid">{"".join(map(self._card, related[:9]))}</div>')
+        guides = [x for x in GUIDES if mid in x["analyses"]]
+        terms = [t for t in GLOSSARY if mid in t[3]]
+        if guides or terms:
+            body.append("<h2>Guides and terms</h2><ul>" + "".join(
+                f'<li>Guide: <a href="/guides/{x["slug"]}">{escape(x["h1"])}</a></li>' for x in guides)
+                + "".join(f'<li>Term: <a href="/glossary#{i}">{escape(t)}</a></li>' for i, t, _, _ in terms) + "</ul>")
         if guide:
             body.append(f'<p class="seo-meta">Last updated {CONTENT_UPDATED_TEXT}. Worked-example numbers are produced by the '
                         'SK Stat engine from the built-in sample, not typed by hand.</p>')

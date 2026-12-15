@@ -147,3 +147,119 @@ def test_examples_match_independent_calculations():
 
     sv = Example("survival")
     assert sv.raw("Kaplan-Meier estimate — Maintained", "9", "Survival") == pytest.approx(1 - 1 / 11, abs=5e-5)
+
+
+# ------------------------------------------------------------------ every indexed page (phases 3 and 4)
+from content_compare import COMPARE, USE_CASES
+from content_glossary import GLOSSARY
+from content_guides import GUIDES
+
+
+def _sitemap_paths(client):
+    xml = client.get("/sitemap.xml").text
+    return [p for p in re.findall(r"<loc>https?://[^/]+(/[^<]*)</loc>", xml)]
+
+
+def test_sitemap_lists_new_pages_and_every_url_is_a_good_page(client):
+    paths = _sitemap_paths(client)
+    assert len(paths) == len(set(paths))
+    need = ["/", "/analyses", "/faq", "/about", "/contact", "/validation", "/cite", "/changelog", "/glossary", "/guides",
+            "/disclaimer"]
+    need += [f"/guides/{g['slug']}" for g in GUIDES] + [f"/compare/{c['slug']}" for c in COMPARE]
+    need += [f"/use-cases/{c['slug']}" for c in USE_CASES] + [f"/analyses/{m}" for m in IDS]
+    assert [p for p in need if p not in paths] == []
+    for path in paths:
+        r = client.get(path)
+        assert r.status_code == 200, path
+        page = r.text
+        if path in ("/disclaimer", "/terms", "/privacy", "/licenses"):
+            continue                                       # legal pages are maintained separately
+        assert page.count("<h1") == 1, path
+        assert len(re.findall(r'<link rel="canonical" href="https?://[^"]+">', page)) == 1, path
+        assert len(_title(page)) <= 60, (path, _title(page))
+        assert len(_description(page)) <= 155, (path, len(_description(page)))
+        assert "Results are provided as is" in page or path == "/", path
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+        assert blocks, path
+        for b in blocks:
+            json.loads(b)                                  # valid JSON
+
+
+def test_every_seo_page_has_organization_website_and_breadcrumbs(client):
+    for path in ("/about", "/guides", f"/guides/{GUIDES[0]['slug']}", f"/compare/{COMPARE[0]['slug']}", "/analyses/rbd", "/glossary"):
+        types = {b["@type"] for b in _ld_blocks(client.get(path).text)}
+        assert {"Organization", "WebSite", "BreadcrumbList"} <= types, (path, types)
+
+
+def test_guides_have_dated_structured_data_and_visible_faq(client):
+    for g in GUIDES:
+        page = client.get(f"/guides/{g['slug']}").text
+        types = {b["@type"]: b for b in _ld_blocks(page)}
+        art = types.get("HowTo") or types.get("Article")
+        assert art and art["dateModified"] and "FAQPage" in types, g["slug"]
+        assert 40 <= len(g["intro"].split()) <= 60, (g["slug"], len(g["intro"].split()))
+        assert "Worked example" in page or g.get("table"), g["slug"]
+        assert "unavailable" not in page, g["slug"]
+        visible = _text(page)
+        for q in types["FAQPage"]["mainEntity"]:
+            assert q["name"] in visible and q["acceptedAnswer"]["text"] in visible
+
+
+def test_glossary_has_defined_terms_and_anchors(client):
+    page = client.get("/glossary").text
+    ld = next(b for b in _ld_blocks(page) if b["@type"] == "DefinedTermSet")
+    assert len(ld["hasDefinedTerm"]) == len(GLOSSARY)
+    for i, *_ in GLOSSARY:
+        assert f'id="{i}"' in page
+    for term in ("SE(m)", "C.D.", "C.V.", "LSD", "DMRT", "Tukey", "Satterthwaite", "GCV", "GCA"):
+        assert term in _text(page)
+
+
+def test_internal_links_resolve(client):
+    paths = set(_sitemap_paths(client))
+    anchors = {g[0] for g in GLOSSARY}
+    for path in sorted(paths):
+        if path in ("/disclaimer", "/terms", "/privacy", "/licenses"):
+            continue
+        page = client.get(path).text
+        for href, frag in set(re.findall(r'href="(/[^"#?]*)(#[^"]*)?"', page)):
+            if href.startswith("/static/") or href in ("/", ""):
+                continue
+            assert href in paths or href in ("/api/template",), (path, href)
+            if href == "/glossary" and frag:
+                assert frag[1:] in anchors, (path, frag)
+
+
+def test_llms_files_list_the_new_pages(client):
+    for url in ("/llms.txt", "/llms-full.txt"):
+        txt = client.get(url).text
+        for needle in ("/about", "/validation", "/cite", "/guides/", "/compare/opstat-alternative", "/use-cases/", "/glossary"):
+            assert needle in txt, (url, needle)
+
+
+def test_footers_link_to_the_trust_pages(client):
+    for path in ("/", "/analyses", "/about"):
+        page = client.get(path).text
+        for href in ("/guides", "/about", "/validation", "/cite"):
+            assert f'href="{href}"' in page, (path, href)
+
+
+def test_comparison_pages_state_independence_and_limits(client):
+    for c in COMPARE:
+        text = _text(client.get(f"/compare/{c['slug']}").text)
+        assert "not affiliated" in text and "does not" in text
+        assert not re.search(r"\b(worse|inferior|bad|terrible)\b", text, re.I)
+
+
+def test_validation_table_rows_name_existing_test_files():
+    from pathlib import Path
+    from content_pages import VALIDATION
+    tests = Path(__file__).parent
+    for *_, ref in VALIDATION:
+        for part in ref.split(";"):
+            fname, _, names = part.partition(":")
+            path = tests / fname.strip()
+            assert path.exists(), part
+            src = path.read_text(encoding="utf-8")
+            for name in re.findall(r"test_\w+", names):
+                assert f"def {name}" in src, (fname, name)

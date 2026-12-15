@@ -11,9 +11,13 @@ playwright-report/
 app/data/*
 !app/data/.gitkeep
 
-# Local notes and generated graphs
+# Local notes
 research/
-graphify-out/
+
+# graphify: commit graph.json and GRAPH_REPORT.md only (see CLAUDE.md)
+graphify-out/*
+!graphify-out/graph.json
+!graphify-out/GRAPH_REPORT.md
 
 # Editors / OS
 .vscode/

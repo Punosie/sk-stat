@@ -1379,7 +1379,8 @@ function render(res) {
       <button class="mini" data-act="xlsx">Excel</button>
       <button class="mini" data-act="csv">CSV</button>
       <button class="mini" data-act="print">Print / PDF</button>
-    </div></div>`;
+    </div></div>
+    <p class="res-notice small muted">${resultNotice()}</p>`;
   if (res.use) {
     const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
     html += `<div class="use-bar"><div><b>Your data in the standard format</b>
@@ -1552,6 +1553,13 @@ function afterPrint() {
   drawCharts(true);
 }
 
+const APP_VERSION = (document.querySelector('meta[name=app-version]') || {}).content || '';
+/** The no-claim-of-accuracy line shown under every result, in print and (in server-side form) in Excel exports. */
+function resultNotice(link = true) {
+  const see = link ? `See the <a href="/disclaimer" target="_blank" rel="noopener">Disclaimer</a>.` : 'See the Disclaimer.';
+  return `Computed by SK Stat ${esc(APP_VERSION)}. Results are provided as is, without any claim of accuracy \u2014 verify before use in research or publication. ${see}`;
+}
+
 function printHeader(res) {
   const now = new Date().toLocaleString(undefined, { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' });
   const rows = inputSummary().map(([label, v]) => {
@@ -1568,6 +1576,7 @@ function printHeader(res) {
     <h1>${esc(res.title)}</h1>
     <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
     <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+    <p class="ph-notice">${resultNotice(false)}</p>
   </div>`;
 }
 

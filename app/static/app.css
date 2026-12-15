@@ -592,6 +592,7 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 
 /* ---------------------------------------------------------------- print / PDF report */
 .print-head { display: none; }
+.res-notice { margin: 2px 0 10px; }
 @page { size: A4; margin: 14mm 12mm 16mm; }
 @media print {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -602,6 +603,8 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
   .layout { display: block; }
   main { padding: 0; max-width: none; }
   .card { box-shadow: none; border: 0; padding: 0; margin: 0; background: #fff; }
+  .res-notice { display: none; }
+  .ph-notice { font-size: 8.5pt; font-style: italic; margin: 3mm 0 0; }
   .print-head { display: block; margin-bottom: 8mm; border-bottom: 2px solid #2e6b3f; padding-bottom: 4mm; }
   .ph-brand { font-size: 9pt; color: #56665a; display: flex; align-items: center; gap: 6px; }
   .ph-brand span { color: #8a958c; }

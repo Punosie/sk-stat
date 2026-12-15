@@ -40,3 +40,13 @@
   .legal-wrap { display: block; }
   .legal-doc { border: 0; padding: 0; }
 }
+
+/* 404 page: a single centred card with the worried mascot */
+.not-found { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; align-content: start; padding-top: 56px; }
+.nf-card { display: grid; justify-items: center; text-align: center; gap: 6px; padding: clamp(24px, 4vw, 44px); background: var(--surface);
+  border: 2px solid var(--sticker-line, var(--line)); border-radius: var(--radius); box-shadow: var(--sticker-shadow, none); }
+.nf-card h1 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); }
+.nf-card p { margin: 0; color: var(--muted); max-width: 44ch; }
+.nf-card .mascot { width: 110px; height: 110px; margin-bottom: 4px; }
+.nf-actions { justify-content: center; margin-top: 18px; }
+.nf-actions .btn { text-decoration: none; }

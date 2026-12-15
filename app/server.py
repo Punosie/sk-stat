@@ -21,6 +21,7 @@ from pathlib import Path
 import numpy as np
 from content_pages import Content
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fileio import TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx, parse_upload
@@ -30,6 +31,7 @@ from opstat_engine.limits import check_text_size
 from pydantic import BaseModel
 from seo_guides import CONTENT_UPDATED, GUIDE
 from seo_pages import Pages
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 ROOT = Path(__file__).parent
 
@@ -177,6 +179,50 @@ async def canonical_host(request: Request, call_next):
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable" \
             if "v=" in request.url.query or request.url.path.endswith(".woff2") else "public, max-age=3600"
     return response
+
+
+_MASCOT_WORRIED = (
+    '<svg class="mascot lg" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+    '<g fill="#fdfbe8" stroke="#fdfbe8" stroke-width="7" stroke-linejoin="round"><path d="M32 23C45 23 51 32 50 41C49 51 42 56 32 56C22 56 15 51 14 41C13 32 19 23 32 23Z"/>'
+    '<path d="M32 24C24 25 15 21 14 12C23 10 31 15 32 24Z"/><path d="M32 24C32 15 39 8 49 9C50 19 42 25 32 24Z"/></g>'
+    '<path d="M32 23C45 23 51 32 50 41C49 51 42 56 32 56C22 56 15 51 14 41C13 32 19 23 32 23Z" fill="#b6f24a" stroke="#14532d" stroke-width="2.600" stroke-linejoin="round"/>'
+    '<g fill="#5bd16a" stroke="#14532d" stroke-width="2.600" stroke-linejoin="round"><path d="M32 24C24 25 15 21 14 12C23 10 31 15 32 24Z"/><path d="M32 24C32 15 39 8 49 9C50 19 42 25 32 24Z"/></g>'
+    '<g fill="#14532d"><circle cx="25" cy="40" r="3.200"/><circle cx="39" cy="40" r="3.200"/></g>'
+    '<g fill="#fdfbe8"><circle cx="26" cy="38.800" r="1.100"/><circle cx="40" cy="38.800" r="1.100"/></g>'
+    '<path d="M20.500 35L28.500 31.800M43.500 35L35.500 31.800" fill="none" stroke="#14532d" stroke-width="2.200" stroke-linecap="round"/>'
+    '<path d="M28.500 49.500Q32 45.500 35.500 49.500" fill="none" stroke="#14532d" stroke-width="2.400" stroke-linecap="round"/>'
+    '<path d="M54 22c2.200 3 3.200 5 3.200 6.700a3.200 3.200 0 0 1-6.400 0c0-1.700 1-3.700 3.200-6.700z" fill="#8fd3ff" stroke="#14532d" stroke-width="1.600" stroke-linejoin="round"/>'
+    '<g fill="#ff5fa2" opacity=".85"><ellipse cx="20.500" cy="46" rx="3" ry="2.100"/><ellipse cx="43.500" cy="46" rx="3" ry="2.100"/></g></svg>')
+
+
+def _not_found_page() -> str:
+    """A friendly 404 for people (HTML, with the mascot); API clients keep the JSON error."""
+    return f"""<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark"><meta name="robots" content="noindex">
+<title>Page not found | SK Stat</title>
+<link rel="icon" href="/static/logo.svg?v={__version__}" type="image/svg+xml">
+<link rel="stylesheet" href="/static/app.css?v={__version__}"><link rel="stylesheet" href="/static/legal/legal.css?v={__version__}">
+<script>try {{ const t = localStorage.getItem('opstat-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
+</head><body class="legal-body">
+<header class="legal-top"><a class="legal-brand" href="/"><img src="/static/logo.svg?v={__version__}" width="26" height="26" alt="">SK Stat</a>
+<a class="legal-back" href="/">Open the app →</a></header>
+<main class="legal-wrap not-found"><div class="nf-card" role="main">
+{_MASCOT_WORRIED}
+<p class="legal-kicker">Error 404</p><h1>This page did not sprout</h1>
+<p>We could not find what you were looking for. The link may be old or mistyped. Nothing you entered was lost.</p>
+<div class="actions nf-actions"><a class="btn" href="/">Back to SK Stat</a>
+<a class="btn ghost" href="/#which-test">Which test should I use?</a><a class="btn ghost" href="/analyses">Browse all analyses</a></div>
+</div></main></body></html>"""
+
+
+@app.exception_handler(StarletteHTTPException)
+async def not_found_handler(request: Request, exc: StarletteHTTPException):
+    path = request.url.path
+    if (exc.status_code == 404 and not path.startswith(("/api/", "/static/", "/feedback"))
+            and "text/html" in request.headers.get("accept", "")):
+        return HTMLResponse(_not_found_page(), status_code=404)
+    return await http_exception_handler(request, exc)
 
 
 CDN_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"

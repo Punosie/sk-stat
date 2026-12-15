@@ -65,8 +65,9 @@ function announce(msg) {
   setTimeout(() => { s.textContent = msg; }, 50);
 }
 
-function toast(msg, action = null) {
+function toast(msg, action = null, opts = {}) {
   const t = $('#toast');
+  t.classList.toggle('celebrate', !!opts.celebrate);
   t.textContent = msg;
   if (action) {
     const b = document.createElement('button');
@@ -78,7 +79,67 @@ function toast(msg, action = null) {
   }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 8000) : 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 8000) : opts.celebrate ? 4200 : 2200);
+}
+
+/* ------------------------------------------------------------------ mascot moments (never inside the numbers or tables) */
+/** The sprout-seed mascot from logo.svg as inline SVG. mood: happy | worried | cheer. Decorative, so hidden from screen readers. */
+function mascot(mood = 'happy', cls = '') {
+  const body = 'M32 23C45 23 51 32 50 41C49 51 42 56 32 56C22 56 15 51 14 41C13 32 19 23 32 23Z';
+  const l1 = 'M32 24C24 25 15 21 14 12C23 10 31 15 32 24Z';
+  const l2 = 'M32 24C32 15 39 8 49 9C50 19 42 25 32 24Z';
+  const face = mood === 'worried'
+    ? `<path d="M20.500 35L28.500 31.800M43.500 35L35.500 31.800" fill="none" stroke="#14532d" stroke-width="2.200" stroke-linecap="round"/>
+       <path d="M28.500 49.500Q32 45.500 35.500 49.500" fill="none" stroke="#14532d" stroke-width="2.400" stroke-linecap="round"/>
+       <path d="M54 22c2.200 3 3.200 5 3.200 6.700a3.200 3.200 0 0 1-6.400 0c0-1.700 1-3.700 3.200-6.700z" fill="#8fd3ff" stroke="#14532d" stroke-width="1.600" stroke-linejoin="round"/>`
+    : mood === 'cheer'
+      ? '<path d="M27 45.500Q32 54 37 45.500Z" fill="#14532d" stroke="#14532d" stroke-width="1.800" stroke-linejoin="round"/>'
+      : '<path d="M28.500 46.500Q32 50.500 35.500 46.500" fill="none" stroke="#14532d" stroke-width="2.400" stroke-linecap="round"/>';
+  const star = (x, y, f) => `<path d="M${x} ${y - 4}l1.200 2.800 2.800 1.200-2.800 1.200L${x} ${y + 4}l-1.200-2.800-2.800-1.200 2.800-1.200z" fill="${f}" stroke="#14532d" stroke-width="1"/>`;
+  const extra = mood === 'cheer' ? star(56, 16, '#b6f24a') + star(8, 22, '#ff5fa2') + star(58, 44, '#fdfbe8') : '';
+  return `<svg class="mascot ${cls}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <g fill="#fdfbe8" stroke="#fdfbe8" stroke-width="7" stroke-linejoin="round"><path d="${body}"/><path d="${l1}"/><path d="${l2}"/></g>
+    <path d="${body}" fill="#b6f24a" stroke="#14532d" stroke-width="2.600" stroke-linejoin="round"/>
+    <g fill="#5bd16a" stroke="#14532d" stroke-width="2.600" stroke-linejoin="round"><path d="${l1}"/><path d="${l2}"/></g>
+    <g fill="#14532d"><circle cx="25" cy="40" r="3.200"/><circle cx="39" cy="40" r="3.200"/></g>
+    <g fill="#fdfbe8"><circle cx="26" cy="38.800" r="1.100"/><circle cx="40" cy="38.800" r="1.100"/></g>
+    ${face}
+    <g fill="#ff5fa2" opacity=".85"><ellipse cx="20.500" cy="46" rx="3" ry="2.100"/><ellipse cx="43.500" cy="46" rx="3" ry="2.100"/></g>${extra}</svg>`;
+}
+
+/** Seed to sprout while an analysis runs. Under reduced motion CSS shows the grown sprout and "Working…" instead. */
+function sproutLoader(label) {
+  return `<div class="run-loader" role="status" aria-live="polite">
+    <svg class="sprout-svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <ellipse class="sp-seed" cx="32" cy="54" rx="11" ry="6.500" fill="#b6f24a" stroke="#14532d" stroke-width="2.400"/>
+      <path class="sp-stem" d="M32 50V26" fill="none" stroke="#14532d" stroke-width="5" stroke-linecap="round"/>
+      <path class="sp-stem" d="M32 50V26" fill="none" stroke="#5bd16a" stroke-width="2" stroke-linecap="round"/>
+      <g transform="translate(0 2)">
+        <g class="sp-leaf l"><path d="M32 24C24 25 15 21 14 12C23 10 31 15 32 24Z" fill="#5bd16a" stroke="#14532d" stroke-width="2.400" stroke-linejoin="round"/></g>
+        <g class="sp-leaf r"><path d="M32 24C32 15 39 8 49 9C50 19 42 25 32 24Z" fill="#5bd16a" stroke="#14532d" stroke-width="2.400" stroke-linejoin="round"/></g>
+      </g>
+    </svg>
+    <span class="lt-anim">${esc(label)}</span><span class="lt-static">Working…</span></div>`;
+}
+
+/** One-shot sparkle beside the results heading the first time significant results appear in a session. */
+let sparkled = false;
+const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function maybeSparkle() {
+  if (sparkled || reducedMotion() || !$('#out td.pval.sig1, #out td.pval.sig2, #out td.mark.sig1, #out td.mark.sig2')) return;
+  const h = $('#out .res-head h2');
+  if (!h) return;
+  sparkled = true;
+  const st = f => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.500L9.800 6.200 15.500 8 9.800 9.800 8 15.500 6.200 9.800 0.500 8 6.200 6.200z" fill="${f}" stroke="#14532d" stroke-width="1.100" stroke-linejoin="round"/></svg>`;
+  h.insertAdjacentHTML('beforeend', `<span class="sparkle" aria-hidden="true"><i>${st('#b6f24a')}</i><i>${st('#ff5fa2')}</i><i>${st('#b6f24a')}</i></span>`);
+}
+
+/** "Thesis-ready" toast on the first export ever in this browser; later exports get the plain message. */
+const CELEBRATED_KEY = 'opstat-celebrated';
+function exportToast(msg) {
+  if (store.get(CELEBRATED_KEY, false)) { toast(msg); return; }
+  store.set(CELEBRATED_KEY, true);
+  toast(`Thesis-ready 🌱 ${msg}`, null, { celebrate: true });
 }
 
 /* ------------------------------------------------------------------ recents and local data */
@@ -104,6 +165,7 @@ function forgetMyData(btn) {
   btn.textContent = 'Forget my data';
   store.wipe('opstat-draft:');
   store.del(RECENT_KEY);
+  store.del(CELEBRATED_KEY);
   try { sessionStorage.clear(); } catch (e) { /* ignore */ }
   wipeLast();
   clearTimeout(draftTimer);                                   // no pending save may re-create a draft
@@ -289,7 +351,7 @@ async function sendFeedback(e) {
     $('#fbBody').hidden = true;
     $('#fbFoot').hidden = true;
     $('#fbBody').insertAdjacentHTML('afterend', `<div class="fb-done" role="status">
-      <div class="fb-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <div class="fb-mascot">${mascot('cheer')}</div>
       <h3>Thank you!</h3><p>Your message reached Shubhankar &amp; Shashank. Ideas like yours shape what SK Stat does next.</p>
       <button type="button" class="btn" data-close>Done</button></div>`);
   } catch (ex) {
@@ -404,7 +466,10 @@ function showHome() {
         <a class="btn ghost" href="#convert">Convert my data</a></div>
     </section>
     ${recent.length ? `<section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
-      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div></section>` : ''}
+      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div></section>`
+      : `<section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
+      <div class="empty-state">${mascot('happy', 'lg')}<div><b>Nothing here yet</b>
+        <p>Pick an analysis below. Your unfinished drafts wait here, saved only in this browser.</p></div></div></section>`}
     <section class="home-sec tone-popular"><h2>Popular analyses <span class="sec-tag">Most used</span></h2>
       <div class="mod-grid">${POPULAR.filter(id => byId[id]).map(id => moduleCard(byId[id])).join('')}</div></section>
     <section class="home-sec tone-all" id="allAnalyses"><h2>All analyses <span class="sec-tag">By section</span></h2>
@@ -887,7 +952,7 @@ function homeSearch(q) {
   const hits = state.modules.filter(m => `${m.name} ${m.group} ${m.desc}`.toLowerCase().includes(q)).slice(0, 8);
   box.innerHTML = hits.length
     ? hits.map(m => `<a href="#${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.group)}</small></a>`).join('')
-    : '<p class="muted">No analysis matches — try another word.</p>';
+    : `<div class="empty-state sm">${mascot('worried')}<p>No analysis matches. Try another word, or <a href="#which-test">ask which test to use</a>.</p></div>`;
   box.hidden = false;
 }
 
@@ -1223,7 +1288,8 @@ async function run() {
   state.running = true;
   touchRecent(state.current.id);
   btn.disabled = true;
-  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(verb(state.current)[1])}</span>`;
+  btn.innerHTML = `<span>${esc(verb(state.current)[1])}</span>`;
+  const loaderTimer = setTimeout(() => { err.innerHTML = sproutLoader(verb(state.current)[1]); }, 150);   // quick runs never flash it
   try {
     const values = getValues();
     const r = await fetch('/api/analyze/' + encodeURIComponent(state.current.id), {
@@ -1242,6 +1308,7 @@ async function run() {
     state.lastResult = j;
     state.lastFields = values;
     render(j);
+    maybeSparkle();
     saveLast(state.current, j);
     announce(`Results ready: ${j.title || state.current.id}.`);
   } catch (e) {
@@ -1249,6 +1316,8 @@ async function run() {
     err.innerHTML = errorBox(NET_ERROR, state.lastError);
     announce('Analysis failed: could not reach SK Stat.');
   } finally {
+    clearTimeout(loaderTimer);
+    $('.run-loader', err)?.remove();
     state.running = false;
     btn.disabled = false;
     btn.innerHTML = `${ICON.play}<span>${esc(verb(state.current)[0])}</span>`;
@@ -1261,7 +1330,7 @@ function errorBox(msg, info = {}) {
   const hint = layout ? `<p class="alert-hint">Not sure how to arrange the data? See the
       <a href="#template">data template</a> or use <a href="#convert">Convert data to template</a>.</p>` : '';
   const buttons = errorButtons(info);
-  return `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div><b class="alert-title">Couldn't ${verb(state.current)[2]} this data</b>
+  return `<div class="alert" role="alert" tabindex="-1">${mascot('worried', 'in-alert')}<div><b class="alert-title">Couldn't ${verb(state.current)[2]} this data</b>
     <p>${esc(msg)}</p>${hint}<div class="alert-actions">${buttons}</div></div></div>`;
 }
 
@@ -1904,8 +1973,8 @@ const fileStem = s => String(s).replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '').
 async function downloadChart(i, kind) {
   const f = framedSVG(i);
   const name = `${state.current.id}_${fileStem(state.lastResult.sections[i].title || state.lastResult.sections[i].heading)}`;
-  if (kind === 'svg') { download(new Blob([f.svg], { type: 'image/svg+xml' }), name + '.svg'); toast('SVG downloaded'); return; }
-  try { download(await svgToPng(f.svg, f.w, f.h, 3), name + '.png'); toast('PNG downloaded (300 dpi at print size)'); }
+  if (kind === 'svg') { download(new Blob([f.svg], { type: 'image/svg+xml' }), name + '.svg'); exportToast('SVG downloaded'); return; }
+  try { download(await svgToPng(f.svg, f.w, f.h, 3), name + '.png'); exportToast('PNG downloaded (300 dpi at print size)'); }
   catch (e) { toast('PNG export failed — try SVG'); }
 }
 
@@ -2117,12 +2186,12 @@ async function copyText(text, what, html = '') {
           'text/html': new Blob([`<html><body>${html}</body></html>`], { type: 'text/html' }),
           'text/plain': new Blob([text], { type: 'text/plain' }),
         })]);
-        toast(`${what} copied — paste into Excel or Word`);
+        (what === 'All results' ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
         return;
       } catch (e) { /* fall back to plain text below */ }
     }
     await navigator.clipboard.writeText(text);
-    toast(`${what} copied — paste into Excel or Word`);
+    (what === 'All results' ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
   } catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
 }
 function download(blob, name) {
@@ -2141,6 +2210,7 @@ function downloadCSV() {
     else if (s.type === 'note') csv += q(s.text) + '\n\n';
   });
   download(new Blob(['﻿' + csv], { type: 'text/csv' }), state.current.id + '_results.csv');
+  exportToast('CSV downloaded');
 }
 async function downloadXLSX() {
   toast('Preparing Excel file…');
@@ -2157,7 +2227,7 @@ async function downloadXLSX() {
     body: JSON.stringify({ result: state.lastResult, charts, inputs: inputSummary(), module: state.current.name }) });
   if (!r.ok) { toast('Excel export failed'); return; }
   download(await r.blob(), `${state.current.id}_${fileStem(state.lastResult.title)}.xlsx`);
-  toast('Excel file downloaded');
+  exportToast('Excel file downloaded');
 }
 
 /* ---------- standard data sheet: hand it to another analysis, or save it as Excel ---------- */
@@ -2243,7 +2313,7 @@ async function startUpload(file, target, sheet = null) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = $('#err');
-    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(httpErrorMessage(r.status, j).replace(/^File problem:\s*/, ''))}</div></div>`;
+    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${mascot('worried', 'in-alert')}<div>${esc(httpErrorMessage(r.status, j).replace(/^File problem:\s*/, ''))}</div></div>`;
     return;
   }
   const hasNames = state.current.fields.some(f => f.name === 'names');
@@ -2536,7 +2606,7 @@ function bind() {
     }
     else if (act === 'csv') downloadCSV();
     else if (act === 'xlsx') downloadXLSX();
-    else if (act === 'print') window.print();
+    else if (act === 'print') { exportToast('Opening the print dialog — choose “Save as PDF”'); window.print(); }
     else if (act === 'svg' || act === 'png') downloadChart(+b.dataset.i, act);
     else if (act === 'reset3d' || act === 'contour') {
       const fig = $(`#sec${b.dataset.i} .chart`);

@@ -253,6 +253,215 @@ def test_split_split_plot_gomez(analyze):
     assert ts[0] - 1e-3 <= tw <= ts[-1] + 1e-3
 
 
+
+
+# ---- split-split plot: Tukey simple effects (B within each A x C) ---------------------------------
+SS_FORMULA = ("Q('yield') ~ C(rep) + C(nitro) + C(rep):C(nitro) + C(m) + C(nitro):C(m) + C(rep):C(nitro):C(m)"
+              " + C(gen) + C(nitro):C(gen) + C(m):C(gen) + C(nitro):C(m):C(gen)")
+SS_ERR = ("C(rep):C(nitro)", "C(rep):C(nitro):C(m)", "Residual")
+
+
+def _ss_errors(a):
+    """(Ea, Eb, Ec), (dfa, dfb, dfc) from a statsmodels type-I ANOVA of the split-split model."""
+    return (tuple(float(a.loc[t, "mean_sq"]) for t in SS_ERR), tuple(float(a.loc[t, "df"]) for t in SS_ERR))
+
+
+def _ss_gomez():
+    from opstat_engine import designs
+    s, rows = _splitsplit_rows()
+    res = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "tukey")
+    return s, rows, res, anova(SS_FORMULA, s)
+
+
+def _ss_slice(res, label):
+    """Unrounded rows of the Tukey letters table and the pairwise table of one slice."""
+    letters = [s["_raw"] for s in res.sections if s["type"] == "table" and s["heading"].startswith(f"Tukey's HSD — {label} (")]
+    pairs = res.raw_rows(f"Tukey pairwise comparisons — {label}")
+    assert len(letters) == 1
+    return letters[0], pairs
+
+
+def test_split_split_tukey_b_within_a_x_c_gomez():
+    s, rows, res, a = _ss_gomez()
+    (Ea, Eb, Ec), (dfa, dfb, dfc) = _ss_errors(a)
+    r, c = 3, 3
+    tot = (c - 1) * Ec + Eb
+    sed = math.sqrt(2 * tot / (r * c))
+    nu = tot ** 2 / (((c - 1) * Ec) ** 2 / dfc + Eb ** 2 / dfb)
+    qcrit = stats.studentized_range.ppf(0.95, 3, nu)
+    hsd = qcrit * sed / math.sqrt(2)
+    assert (dfa, dfb, dfc) == (8, 20, 60)
+    # cell means from the long data, independent of the engine
+    cm = s.groupby(["nitro", "m", "gen"])["yield"].mean()
+    letters, pairs = _ss_slice(res, "M within each N x V")
+    assert len(pairs) == 5 * 3 * 3            # 5 N x 3 V cells x C(3,2) pairs of M
+    nitro = sorted(s.nitro.unique())
+    gen = sorted(s.gen.unique())
+    for outer, cmp_, d, se, q, p, sig in pairs:
+        ni, vi = (int(x[1:]) - 1 for x in outer.split())
+        j1, j2 = (int(x[1:]) - 1 for x in cmp_.split(" vs "))
+        expect = cm[(nitro[ni], j1, gen[vi])] - cm[(nitro[ni], j2, gen[vi])]
+        assert d == pytest.approx(expect, abs=5e-5)
+        assert se == pytest.approx(sed, rel=1e-9)
+        assert q == pytest.approx(abs(expect) / (sed / math.sqrt(2)), abs=5e-5)
+        assert p == pytest.approx(stats.studentized_range.sf(q, 3, nu), abs=5e-5)
+        assert (sig != "NS") == (p < 0.05) == (abs(expect) >= hsd)
+    # letters: share a letter exactly when |d| < HSD
+    for outer in {r_[0] for r_ in letters}:
+        grp = {r_[1]: set(r_[3]) for r_ in letters if r_[0] == outer}
+        mn = {r_[1]: r_[2] for r_ in letters if r_[0] == outer}
+        reject = {(x, y): abs(mn[x] - mn[y]) >= hsd for x in mn for y in mn if x < y}
+        assert not letters_consistent(grp, reject), outer
+    note = [x["text"] for x in res.sections if x["type"] == "note" and x["text"].startswith("M within each N x V")][0]
+    assert f"df = {nu:.2f}" in note and f"HSD = {hsd:.4f}" in note and f"SE(d) = {sed:.4f}" in note
+    assert f"q(0.05; 3, df) = {qcrit:.4f}" in note
+
+
+def _simulate_split_split(seed, a=5, b=3, c=3, r=3):
+    rng = np.random.default_rng(seed)
+    rep_e = rng.normal(0, 0.8, r)
+    ra = rng.normal(0, 1.5, (r, a))
+    rab = rng.normal(0, 1.0, (r, a, b))
+    eff = rng.normal(0, 2.0, (a, b, c))
+    recs = []
+    for i in range(a):
+        for j in range(b):
+            for k in range(c):
+                for l in range(r):
+                    recs.append((f"R{l + 1}", f"A{i + 1}", f"B{j + 1}", f"C{k + 1}",
+                                 20 + eff[i, j, k] + rep_e[l] + ra[l, i] + rab[l, i, j] + rng.normal(0, 0.7)))
+    import pandas as pd
+    return pd.DataFrame(recs, columns=["rep", "fa", "fb", "fc", "y"])
+
+
+def test_split_split_tukey_se_matches_reml_mixed_model():
+    """Balanced data with Ea > Eb > Ec: REML variance components equal the ANOVA estimators, so the
+    SE(d) of B within A x C = sqrt(2(s2_RAB + s2_e)/r) must agree with the engine."""
+    import warnings
+    from opstat_engine import designs
+    d = _simulate_split_split(seed=11)
+    a = anova("y ~ C(rep) + C(fa) + C(rep):C(fa) + C(fb) + C(fa):C(fb) + C(rep):C(fa):C(fb) + C(fc) + C(fa):C(fc)"
+              " + C(fb):C(fc) + C(fa):C(fb):C(fc)", d)
+    Ea, Eb, Ec = (float(a.loc[t, "mean_sq"]) for t in ("C(rep):C(fa)", "C(rep):C(fa):C(fb)", "Residual"))
+    assert Ea > Eb > Ec, (Ea, Eb, Ec)            # ANOVA components all positive: REML is interior
+    c, r = 3, 3
+    d["ra"] = d.rep + d.fa
+    d["rab"] = d.rep + d.fa + d.fb
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        md = smf.mixedlm("y ~ C(rep) + C(fa)*C(fb)*C(fc)", d, groups="rep", re_formula="0",
+                         vc_formula={"RA": "0 + C(ra)", "RAB": "0 + C(rab)"}).fit(reml=True)
+    assert md.converged
+    s2_ra, s2_rab = (float(v) for v in md.vcomp)     # vcomp is ordered by name: RA, RAB
+    assert md.scale == pytest.approx(Ec, rel=1e-4)
+    assert s2_rab == pytest.approx((Eb - Ec) / c, rel=1e-4)
+    assert s2_ra == pytest.approx((Ea - Eb) / (3 * c), rel=1e-4)
+    sed_reml = math.sqrt(2 * (s2_rab + md.scale) / r)
+    mat = [d[(d.fa == f"A{i + 1}") & (d.fb == f"B{j + 1}") & (d.fc == f"C{k + 1}")].sort_values("rep").y.tolist()
+           for i in range(5) for j in range(3) for k in range(3)]
+    res = designs.split_split_plot(mat, 5, 3, 3, ("A", "B", "C"), "tukey")
+    _, pairs = _ss_slice(res, "B within each A x C")
+    assert all(p_[3] == pytest.approx(sed_reml, rel=1e-4) for p_ in pairs)
+    assert pairs[0][3] == pytest.approx(math.sqrt(2 * ((c - 1) * Ec + Eb) / (r * c)), rel=1e-9)
+
+
+def test_split_split_gomez_reml_boundary():
+    """Gomez data have Eb < Ec, i.e. a negative ANOVA estimate of the sub-plot variance component.
+    REML then sits on the boundary (s2_RAB = 0, error = pooled (SSb + SSc)/(dfb + dfc)); this is why the
+    positive-components comparison above uses simulated data."""
+    import warnings
+    s, _, _, a = _ss_gomez()
+    (Ea, Eb, Ec), (dfa, dfb, dfc) = _ss_errors(a)
+    assert Eb < Ec
+    s["rep"] = s["rep"].astype(str)
+    s["ra"] = s.rep + s.nitro.astype(str)
+    s["rab"] = s.ra + s.m.astype(str)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        md = smf.mixedlm("Q('yield') ~ C(rep) + C(nitro)*C(m)*C(gen)", s, groups="rep", re_formula="0",
+                         vc_formula={"RA": "0 + C(ra)", "RAB": "0 + C(rab)"}).fit(reml=True, method="powell")
+    assert md.converged
+    assert float(md.vcomp[1]) == pytest.approx(0, abs=1e-6)
+    assert md.scale == pytest.approx((Eb * dfb + Ec * dfc) / (dfb + dfc), rel=1e-3)
+
+
+def test_split_split_tukey_sed_equals_se_table_row():
+    _, _, res, _ = _ss_gomez()
+    _, pairs = _ss_slice(res, "M within each N x V")
+    se_row = [x for x in res.raw_rows("SE and C.D.") if x[0] == "M at same N x V"][0]
+    assert all(p_[3] == pytest.approx(se_row[2], rel=1e-9) for p_ in pairs)
+
+
+def test_split_split_slice_single_error_reduces_to_compare_means():
+    from opstat_engine import designs
+    from opstat_engine.common import Result
+    from opstat_engine.compare import compare_means, srange_ppf
+    rng = np.random.default_rng(5)
+    means = [list(rng.normal(10, 1.2, 5)) for _ in range(4)]
+    E, df, D = 0.83, 37, 6
+    names = [f"L{i + 1}" for i in range(5)]
+    res = Result("t")
+    assert designs._slice_comparison(res, "tukey", "X within each O", "O", [f"O{o + 1}" for o in range(4)], "X", names,
+                                     means, [(1, E, df)], D, "e")
+    assert designs._satterthwaite_df([(1, E, df)]) == df
+    letters, pairs = _ss_slice(res, "X within each O")
+    hsd = srange_ppf(0.95, 5, float(df)) * math.sqrt(E / D)
+    for o in range(4):
+        rows, _ = compare_means(names, means[o], E, df, D, "tukey")
+        mine = [(x[1], x[2], x[3]) for x in letters if x[0] == f"O{o + 1}"]
+        assert mine == [tuple(x) for x in rows]
+    note = [x["text"] for x in res.sections if x["type"] == "note"][0]
+    assert f"HSD = {hsd:.4f}" in note
+    sig = {(p_[0], p_[1]): p_[6] != "NS" for p_ in pairs}
+    for o in range(4):
+        for i in range(5):
+            for j in range(i + 1, 5):
+                assert sig[(f"O{o + 1}", f"L{i + 1} vs L{j + 1}")] == (abs(means[o][i] - means[o][j]) >= hsd)
+
+
+def test_split_split_simple_all_slices_and_lsd_cd():
+    from opstat_engine import designs
+    s, rows = _splitsplit_rows()
+    res = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "tukey", simple="all")
+    for lab in ["N within each M x V", "N within each M", "N within each V", "M within each V", "M within each N x V",
+                "M within each N", "V within each N", "V within each M"]:
+        letters, pairs = _ss_slice(res, lab)
+        assert letters and pairs, lab
+    res0 = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "tukey", simple="none")
+    assert not any("M within each N x V" in x["heading"] for x in res0.sections if x["type"] == "table")
+    resd = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "tukey")     # default = "bac"
+    assert any("M within each N x V" in x["heading"] for x in resd.sections if x["type"] == "table")
+    assert not any(x["heading"].startswith(("Tukey's HSD — N within", "Tukey's HSD — V within N"))
+                   for x in resd.sections if x["type"] == "table")
+    # LSD: C.D. equals the weighted-t C.D. of the SE table
+    lsd = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "lsd")
+    cd = [x for x in lsd.raw_rows("SE and C.D.") if x[0] == "M at same N x V"][0][3]
+    tbl = [x for x in lsd.sections if x["type"] == "table" and x["heading"].startswith("LSD — M within each N x V")]
+    assert len(tbl) == 1 and f"C.D. = {cd:.4f}" in tbl[0]["heading"]
+    for o in {x[0] for x in tbl[0]["_raw"]}:
+        mn = {x[1]: x[2] for x in tbl[0]["_raw"] if x[0] == o}
+        grp = {x[1]: set(x[3]) for x in tbl[0]["_raw"] if x[0] == o}
+        reject = {(x, y): abs(mn[x] - mn[y]) >= cd for x in mn for y in mn if x < y}
+        assert not letters_consistent(grp, reject), o
+    # DMRT: only single-error slices, plus one note
+    dm = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "dmrt", simple="all")
+    assert any(x["type"] == "note" and "Duncan" in x["text"] for x in dm.sections)
+    assert not any("M within each N x V" in x["heading"] for x in dm.sections if x["type"] == "table")
+    assert any("M within each N (Error b)" in x["heading"] for x in dm.sections if x["type"] == "table")
+
+
+def test_split_split_api_default_includes_tukey_simple_effects(analyze):
+    s, rows = _splitsplit_rows()
+    res = analyze("splitsplit", data=tsv(rows), a=5, b=3, c=3, names="N, M, V", method="tukey")
+    t = table(res, "Tukey pairwise comparisons — M within each N x V")
+    assert t["columns"] == ["N x V", "Comparison", "Mean diff.", "SE(d)", "q", "Adjusted p"]   # Sig. is shown in the p column
+    assert len(t["rows"]) == 45
+    table(res, "Tukey's HSD — M within each N x V (Errors b + c, Satterthwaite df = 79.29)")
+    res = analyze("splitsplit", data=tsv(rows), a=5, b=3, c=3, names="N, M, V", method="tukey", simple="none")
+    with pytest.raises(KeyError):
+        table(res, "within each N x V (Errors")
+
+
 # ------------------------------------------------------------------ RBD with many entries, pooled
 def test_rbd_50_entries_letters_and_speed(analyze):
     e = load("besag.elbatan").sort_values(["gen", "col"])

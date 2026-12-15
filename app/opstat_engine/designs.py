@@ -18,7 +18,7 @@ import numpy as np
 from scipy import stats
 
 from .common import Result, clean_ss, f_test, labels, sig_mark, t_crit
-from .compare import METHOD_LABEL, compare_means, letter_groups
+from .compare import METHOD_LABEL, compare_means, letter_groups, srange_cdf, srange_ppf
 
 
 # ---------------------------------------------------------------- helpers
@@ -329,6 +329,69 @@ def _weighted_t_n(alpha, terms):
     return num / sum(w * e for w, e, _ in terms)
 
 
+def _satterthwaite_df(terms):
+    """Satterthwaite degrees of freedom of sum(w*E) over (weight, error MS, error df) terms.
+    A single term returns its own df exactly."""
+    tot = sum(w * e for w, e, _ in terms)
+    return tot ** 2 / sum((w * e) ** 2 / df for w, e, df in terms)
+
+
+def _slice_comparison(res, method, title, outer_label, outer_names, level_label, level_names, means,
+                      terms, divisor, errors):
+    """Simple-effect comparison of the levels of one factor inside each 'outer' cell.
+    means[o][l] = mean of level l in outer cell o; Var(difference) = 2*sum(w*E)/divisor.
+    Tukey adds a letters table and a pairwise table (Satterthwaite df when several errors are
+    combined); LSD uses the weighted-t C.D.; DMRT is defined only for a single error term."""
+    if not method or method == "none":
+        return False
+    k = len(level_names)
+    tot = sum(w * e for w, e, _ in terms)
+    s = math.sqrt(tot / divisor)
+    sed = math.sqrt(2) * s
+    nu = _satterthwaite_df(terms)
+    single = len(terms) == 1
+    if method == "dmrt":
+        if not single:
+            return False
+        E, df = terms[0][1], terms[0][2]
+        rows = []
+        for o, oname in enumerate(outer_names):
+            cr, _ = compare_means(level_names, list(means[o]), E, df, divisor, "dmrt")
+            rows += [[oname, nm, mv, g] for nm, mv, g in cr]
+        res.table(f"{METHOD_LABEL['dmrt']} — {title} (Error {errors})", [outer_label, level_label, "Mean", "Group"], rows)
+        return True
+    if method == "lsd":
+        cd = _weighted_t_n(0.05, terms) * sed
+        head = f"LSD — {title} ({'Error ' + errors if single else 'weighted t'}, C.D. = {cd:.4f})"
+        crit = lambda p: cd
+    elif method == "tukey":
+        hsd = srange_ppf(0.95, k, float(nu)) * s
+        head = (f"{METHOD_LABEL['tukey']} — {title} (Error{'' if single else 's'} {errors}"
+                f"{'' if single else f', Satterthwaite df = {nu:.2f}'})")
+        crit = lambda p: hsd
+    else:
+        raise ValueError(f"Unknown method {method}")
+    rows, prow = [], []
+    for o, oname in enumerate(outer_names):
+        mv = [float(x) for x in means[o]]
+        tags = letter_groups(mv, crit)
+        rows += [[oname, level_names[i], mv[i], tags[i]] for i in sorted(range(k), key=lambda i: -mv[i])]
+        if method == "tukey":
+            for i in range(k):
+                for j in range(i + 1, k):
+                    d = mv[i] - mv[j]
+                    q = abs(d) / s
+                    p = min(1.0, max(0.0, 1 - srange_cdf(q, k, float(nu))))
+                    prow.append([oname, f"{level_names[i]} vs {level_names[j]}", d, sed, q, p, sig_mark(p)])
+    res.table(head, [outer_label, level_label, "Mean", "Group"], rows)
+    if method == "tukey":
+        res.table(f"Tukey pairwise comparisons — {title}",
+                  [outer_label, "Comparison", "Mean diff.", "SE(d)", "q", "Adjusted p", "Sig."], prow)
+        res.note(f"{title}: SE(d) = {sed:.4f}, df = {nu:.2f}"
+                 f"{'' if single else ' (Satterthwaite)'}, q(0.05; {k}, df) = {hsd / s:.4f}, HSD = {hsd:.4f}.")
+    return True
+
+
 def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), method: str = "lsd") -> Result:
     """Split plot in RBD. Rows = main x sub combinations, main factor (A) varying slowest
     (A1B1, A1B2, ..., A1Bb, A2B1, ...); columns = replications."""
@@ -474,10 +537,12 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
 
 # ---------------------------------------------------------------- split-split plot
 def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("A", "B", "C"),
-                     method: str = "lsd") -> Result:
+                     method: str = "lsd", simple: str = "bac") -> Result:
     """Split-split plot with main plots in RBD (Gomez & Gomez 1984, ch. 3).
     Rows = A x B x C combinations with A slowest and C fastest (A1B1C1, A1B1C2, ..., A1B2C1, ...);
     columns = replications."""
+    if simple not in ("none", "bac", "all"):
+        raise ValueError("simple must be 'none', 'bac' or 'all'.")
     Y = np.asarray(matrix, float)
     if Y.shape[0] != a * b * c:
         raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} × {c} levels need {a * b * c} rows (one row "
@@ -566,8 +631,50 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
                 rows += [[f"{A}{i + 1} {B}{j + 1}", nm, mv, g] for nm, mv, g in cr]
         res.table(f"{METHOD_LABEL[method]} — {C} within each {A} x {B} (Error c)",
                   [f"{A} x {B}", C, "Mean", "Group"], rows)
+        if simple != "none":
+            _split_split_simple(res, method, simple, m, (a, b, c), r, (Ea, Eb, Ec), (dfa, dfb, dfc), names)
     res.data("E", [Ea, Eb, Ec])
     return res
+
+
+def _split_split_simple(res, method, simple, m, dims, r, Es, dfs, names):
+    """Simple-effect comparisons for the split-split plot; m = cell means (a x b x c)."""
+    a, b, c = dims
+    Ea, Eb, Ec = Es
+    dfa, dfb, dfc = dfs
+    A, B, C = names
+    na, nb, nc = ([f"{n}{k + 1}" for k in range(L)] for n, L in zip(names, dims))
+    ea, eb, ec = (Ea, dfa), (Eb, dfb), (Ec, dfc)
+    T = lambda w, e: (w, e[0], e[1])
+    # (title, outer label, outer names, level label, level names, means[outer][level], terms, divisor, errors)
+    bac = (f"{B} within each {A} x {C}", f"{A} x {C}", [f"{x} {z}" for x in na for z in nc], B, nb,
+           [m[i, :, k] for i in range(a) for k in range(c)], [T(c - 1, ec), T(1, eb)], r * c, "b + c")
+    slices = [bac]
+    if simple == "all":
+        slices += [
+            (f"{A} within each {B} x {C}", f"{B} x {C}", [f"{y} {z}" for y in nb for z in nc], A, na,
+             [m[:, j, k] for j in range(b) for k in range(c)],
+             [T(b * (c - 1), ec), T(b - 1, eb), T(1, ea)], r * b * c, "a + b + c"),
+            (f"{A} within each {B}", B, nb, A, na, [m[:, j, :].mean(axis=1) for j in range(b)],
+             [T(b - 1, eb), T(1, ea)], r * b * c, "a + b"),
+            (f"{A} within each {C}", C, nc, A, na, [m[:, :, k].mean(axis=1) for k in range(c)],
+             [T(c - 1, ec), T(1, ea)], r * b * c, "a + c"),
+            (f"{B} within each {C}", C, nc, B, nb, [m[:, :, k].mean(axis=0) for k in range(c)],
+             [T(c - 1, ec), T(1, eb)], r * a * c, "b + c"),
+            (f"{B} within each {A}", A, na, B, nb, [m[i].mean(axis=1) for i in range(a)],
+             [T(1, eb)], r * c, "b"),
+            (f"{C} within each {A}", A, na, C, nc, [m[i].mean(axis=0) for i in range(a)],
+             [T(1, ec)], r * b, "c"),
+            (f"{C} within each {B}", B, nb, C, nc, [m[:, j, :].mean(axis=0) for j in range(b)],
+             [T(1, ec)], r * a, "c"),
+        ]
+    skipped = False
+    for sl in slices:
+        if not _slice_comparison(res, method, *sl):
+            skipped = skipped or method == "dmrt"
+    if skipped:
+        res.note("Duncan's test is not defined for comparisons that combine several error terms; choose Tukey's HSD "
+                 "or LSD (weighted t) for the mixed-error simple effects.")
 
 
 # ---------------------------------------------------------------- pooled RBD

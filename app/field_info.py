@@ -105,6 +105,10 @@ MODULE_FIELD_INFO = {
     ("strip", "a"): "Number of levels of the horizontal-strip factor (A).",
     ("strip", "b"): "Number of levels of the vertical-strip factor (B).",
     ("splitsplit", "names"): "Names of the main, sub and sub-sub plot factors.",
+    ("splitsplit", "simple"): "Compares the levels of one factor separately inside each level (or combination) of "
+                              "the others, using the error terms of the split-split plot design. With Tukey's HSD "
+                              "the degrees of freedom are Satterthwaite-approximated when two or more errors are "
+                              "combined.",
     ("twoway", "reps"): "How many replicate columns sit side by side under each level of the column factor.",
     ("twoway", "factors"): "Names of the row factor and the column factor, e.g. Supplement, Dose.",
     ("oneway", "control"): "For Dunnett's test: the column number of the control group (1 = first column).",
@@ -222,6 +226,13 @@ OPTION_INFO = {
     "scenario": {
         "extremes": ("One treatment higher and one lower by the difference, the rest at the mean.", None),
         "one": ("A single treatment differs from all the others.", None),
+    },
+    "simple": {
+        "bac": ("Compares the sub plot factor (B) within each combination of the main plot (A) and sub-sub plot (C) "
+                "factors, using Errors (b) and (c).", None),
+        "all": ("Every simple effect: A within B × C, A within B, A within C, B within C, B within A, C within A "
+                "and C within B.", None),
+        "none": ("No simple-effect comparisons; only the main effects and C within A × B.", None),
     },
     "yates": {"1": ("Corrected chi-square for a 2 × 2 table; safer with small counts.", None),
               "0": ("Uncorrected chi-square.", None)},

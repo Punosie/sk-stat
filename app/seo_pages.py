@@ -4,12 +4,18 @@ these pages describe each analysis and link into the app."""
 from __future__ import annotations
 
 import json
+import logging
 import re
 from html import escape
 from pathlib import Path
 
+from content_glossary import GLOSSARY
+from content_guides import GUIDES
 from modules import catalog
-from seo_content import ALSO_CALLED, FAQ
+from seo_content import (ALSO_CALLED, CONTENT_UPDATED, CONTENT_UPDATED_TEXT, FAQ, FAQ_META, GUIDE, INDEX_META, META,
+                         SECTION_META, SITE_NAME)
+
+log = logging.getLogger("uvicorn.error")
 
 GROUP_DESC = {
     "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from OPSTAT grids, Prism "
@@ -29,6 +35,11 @@ GROUP_DESC = {
 }
 
 
+def faq_ld(qa: list[tuple[str, str]]) -> dict:
+    return {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in qa]}
+
+
 def group_slug(g: str) -> str:
     """Same rule as groupSlug() in app.js, so '/#section/<slug>' and '/analyses/section/<slug>' match."""
     s = re.sub(r"[^a-z0-9]+", "-", g.lower().replace("&", "and"))
@@ -40,6 +51,25 @@ def _short(text: str, n: int = 155) -> str:
     return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "…"
 
 
+TITLE_SUFFIX = " | SK Stat"
+TITLE_MAX = 60
+
+
+def full_title(title: str) -> str:
+    """The <title>: the page's own title, plus ' | SK Stat' when that still fits in 60 characters (search engines
+    cut longer titles), and shortened at a word if it is longer than that on its own."""
+    title = " ".join(title.split())
+    if len(title) + len(TITLE_SUFFIX) <= TITLE_MAX:
+        return title + TITLE_SUFFIX
+    if len(title) <= TITLE_MAX:
+        return title
+    return title[: TITLE_MAX - 1].rsplit(" ", 1)[0] + "…"
+
+
+def ld_script(obj: dict) -> str:
+    return '<script type="application/ld+json">' + json.dumps(obj, ensure_ascii=False).replace("</", "<\\/") + "</script>"
+
+
 class Pages:
     def __init__(self, root: Path, site: str, version: str):
         self.shell = (root / "static" / "seo" / "page.html").read_text(encoding="utf-8")
@@ -48,6 +78,9 @@ class Pages:
         self.by_id = {m["id"]: m for m in self.mods}
         self.groups = list(dict.fromkeys(m["group"] for m in self.mods))
         self.by_slug = {group_slug(g): g for g in self.groups}
+        self._examples: dict[str, str] = {}
+        # the data-sheet converter is a tool, not an analysis
+        self.n_analyses = len([m for m in self.mods if m["group"] != "Data Sheet & Template"])
 
     # ---- URLs, for the sitemap
     def urls(self) -> list[str]:
@@ -55,7 +88,21 @@ class Pages:
                 + [f"/analyses/{m['id']}" for m in self.mods])
 
     # ---- page assembly
-    def _page(self, path: str, title: str, description: str, body: str, crumbs: list[tuple[str, str]], current: str) -> str:
+    def site_ld(self) -> list[dict]:
+        """Organization and WebSite structured data, on every page."""
+        org = {"@context": "https://schema.org", "@type": "Organization", "@id": self.site + "/#organization",
+               "name": SITE_NAME, "url": self.site + "/", "logo": self.site + "/static/icons/icon-512.png",
+               "description": "Free, no-login statistics web app for agricultural and life-science research. A personal, "
+                              "non-commercial project.",
+               "founder": [{"@type": "Person", "name": "Shubhankar Kaushik"}, {"@type": "Person", "name": "Shashank Kaushik"}],
+               "contactPoint": {"@type": "ContactPoint", "email": "shubhankar.kaushik2003@gmail.com",
+                                "contactType": "customer support"}}
+        site = {"@context": "https://schema.org", "@type": "WebSite", "@id": self.site + "/#website", "name": SITE_NAME,
+                "url": self.site + "/", "inLanguage": "en", "publisher": {"@id": self.site + "/#organization"}}
+        return [org, site]
+
+    def _page(self, path: str, title: str, description: str, body: str, crumbs: list[tuple[str, str]], current: str,
+              extra_ld: list[dict] | None = None) -> str:
         nav = "".join(f'<a href="/analyses/section/{group_slug(g)}"{" aria-current=\"page\"" if g == current else ""}>'
                       f'{escape(g)}</a>' for g in self.groups)
         crumb_html = " <span aria-hidden=\"true\">›</span> ".join(
@@ -63,13 +110,14 @@ class Pages:
         ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": i + 1, "name": t, **({"item": self.site + u} if u else {})}
             for i, (t, u) in enumerate(crumbs)]}
-        values = {"{{title}}": escape(title), "{{description}}": escape(_short(description)), "{{canonical}}": self.site + path,
-                  "{{site}}": self.site, "{{v}}": self.version, "{{nav}}": nav, "{{crumbs}}": crumb_html, "{{body}}": body,
-                  "{{jsonld}}": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")}
+        scripts = "\n".join(ld_script(x) for x in [ld, *self.site_ld(), *(extra_ld or [])])
+        values = {"{{title}}": escape(full_title(title)), "{{description}}": escape(_short(description)),
+                  "{{canonical}}": self.site + path, "{{site}}": self.site, "{{v}}": self.version, "{{nav}}": nav,
+                  "{{crumbs}}": crumb_html, "{{jsonld}}": scripts}
         page = self.shell
         for k, v in values.items():
             page = page.replace(k, v)
-        return page
+        return page.replace("{{body}}", body)       # last, so that text in the body is never read as a placeholder
 
     def _card(self, m: dict) -> str:
         return (f'<a class="seo-card" href="/analyses/{escape(m["id"])}"><b>{escape(m["name"])}</b>'
@@ -77,15 +125,13 @@ class Pages:
 
     def index(self) -> str:
         body = ['<h1>All analyses</h1>',
-                f'<p class="seo-lead">{len(self.mods)} free statistical analyses for agricultural research, grouped by '
+                f'<p class="seo-lead">{self.n_analyses} free statistical analyses for agricultural research, grouped by '
                 'section. Each opens in SK Stat in your browser — no login, nothing stored.</p>']
         for g in self.groups:
             mods = [m for m in self.mods if m["group"] == g]
             body.append(f'<h2><a href="/analyses/section/{group_slug(g)}">{escape(g)}</a></h2>'
                         f'<p>{escape(GROUP_DESC.get(g, ""))}</p><div class="seo-grid">{"".join(map(self._card, mods))}</div>')
-        return self._page("/analyses", "All analyses — free agricultural statistics online",
-                          "Every analysis in SK Stat: experimental designs (CRD, RBD, factorial, split plot), breeding and "
-                          "genetics, non-parametric tests, multivariate methods and graphs.",
+        return self._page("/analyses", INDEX_META[0], INDEX_META[1],
                           "\n".join(body), [("Home", "/"), ("Analyses", None)], "")
 
     def section(self, slug: str) -> str | None:
@@ -96,7 +142,8 @@ class Pages:
         body = (f'<h1>{escape(g)}</h1><p class="seo-lead">{escape(GROUP_DESC.get(g, ""))}</p>'
                 f'<p><a class="btn" href="/#section/{slug}">Open {escape(g)} in SK Stat →</a></p>'
                 f'<div class="seo-grid">{"".join(map(self._card, mods))}</div>')
-        return self._page(f"/analyses/section/{slug}", f"{g} — free online analysis", GROUP_DESC.get(g, g), body,
+        title, desc = SECTION_META.get(g, (f"{g}: free online analysis", GROUP_DESC.get(g, g)))
+        return self._page(f"/analyses/section/{slug}", title, desc, body,
                           [("Home", "/"), ("Analyses", "/analyses"), (g, None)], g)
 
     def faq(self) -> str:
@@ -104,16 +151,10 @@ class Pages:
         body = ('<h1>Frequently asked questions</h1><p class="seo-lead">About SK Stat, the free statistics app for '
                 f'agricultural research.</p>{qa}<p><a class="btn" href="/">Open SK Stat →</a> '
                 '<a href="/analyses">Browse all analyses</a></p>')
-        page = self._page("/faq", "FAQ — free agricultural statistics, OPSTAT alternative",
-                          "Answers about SK Stat: free ANOVA, critical difference (C.D.) in RBD, split plot, many "
-                          "characters at once, plant breeding analyses, data formats and thesis export.",
-                          body, [("Home", "/"), ("FAQ", None)], "")
-        ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
-        return page.replace("</head>", '<script type="application/ld+json">'
-                            + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1)
+        return self._page("/faq", FAQ_META[0], FAQ_META[1], body, [("Home", "/"), ("FAQ", None)], "",
+                          extra_ld=[faq_ld(FAQ)])
 
-    def llms(self, full: bool = False) -> str:
+    def llms(self, full: bool = False, extra: list[str] | None = None) -> str:
         """Markdown guide for AI assistants (the llms.txt convention): what the site is and where everything is."""
         out = [f"# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
                "experimental designs (CRD, RBD, Latin square, factorial, split plot, strip plot), ANOVA with SE(m), "
@@ -126,6 +167,8 @@ class Pages:
                f"- [FAQ]({self.site}/faq): common questions (critical difference in RBD, OPSTAT alternative, ...)",
                f"- [Data template]({self.site}/#template): one row per plot — factor columns, Replication, characters",
                f"- [Disclaimer]({self.site}/disclaimer), [Privacy]({self.site}/privacy), [Terms]({self.site}/terms)\n"]
+        if extra:
+            out += extra
         for g in self.groups:
             out.append(f"## {g}\n")
             if full:
@@ -142,6 +185,39 @@ class Pages:
             out.append("## FAQ\n")
             out += [f"### {q}\n\n{a}\n" for q, a in FAQ]
         return "\n".join(out) + "\n"
+
+    @staticmethod
+    def _qa(guide: dict | None) -> list[tuple[str, str]]:
+        if not guide:
+            return []
+        qa = guide.get("qa") or []
+        return list(qa() if callable(qa) else qa)
+
+    def _example(self, mid: str, guide: dict) -> str:
+        """The worked example, computed by the engine on first use and kept."""
+        if mid not in self._examples:
+            try:
+                self._examples[mid] = guide["example"]()
+            except Exception:                                   # a broken example must not take the page down
+                log.exception("worked example for %s failed", mid)
+                self._examples[mid] = ""
+        return self._examples[mid]
+
+    def _guide_html(self, mid: str, m: dict, guide: dict, rows: list[str]) -> str:
+        out = ['<h2>How to do it in SK Stat</h2><ol>' + "".join(f"<li>{x}</li>" for x in guide["steps"]) + "</ol>"]
+        if m.get("help"):
+            out.append(f'<h3>How to arrange your data</h3><p>{escape(m["help"])}</p>')
+        out.append("<h2>Formulas</h2>" + "".join(
+            f'<p class="seo-formula"><b>{cap}.</b> {fml}</p>' for cap, fml in guide["formulas"]))
+        ex = self._example(mid, guide)
+        if ex:
+            out.append(f"<h2>Worked example</h2>{ex}")
+        out.append("<h2>How to interpret the result</h2>" + "".join(f"<p>{x}</p>" for x in guide["interpret"]))
+        out.append("<h2>Assumptions</h2><ul>" + "".join(f"<li>{x}</li>" for x in guide["assumptions"]) + "</ul>")
+        if guide.get("excel"):
+            out.append(f'<h2>In Excel</h2><p>{guide["excel"]}</p>')
+        out.append(f'<h2>What you enter</h2><dl class="seo-fields">{"".join(rows)}</dl>')
+        return "".join(out)
 
     def analysis(self, mid: str) -> str | None:
         m = self.by_id.get(mid)
@@ -160,26 +236,47 @@ class Pages:
                     for val, lab in f["options"]) + "</ul>"
             rows.append(f'<dt>{escape(f["label"])}</dt><dd>{escape(f.get("info") or "")}{choices}</dd>')
         related = [x for x in self.mods if x["group"] == g and x["id"] != mid]
+        guide = GUIDE.get(mid)
+        lead = escape(guide["intro"]) if guide else escape(m["desc"])
         body = [f'<p class="seo-kicker">{escape(g)}</p><h1>{escape(m["name"])}</h1>',
-                f'<p class="seo-lead">{escape(m["desc"])}</p>',
+                f'<p class="seo-lead seo-answer">{lead}</p>',
                 (f'<p class="seo-aka"><b>Also called / searched as:</b> {escape(", ".join(ALSO_CALLED[mid]))}</p>'
                  if mid in ALSO_CALLED else ""),
                 f'<p><a class="btn" href="/#{escape(mid)}">Open {escape(m["name"])} in SK Stat →</a> '
                 f'<span class="seo-free">Free · no login · nothing stored</span></p>']
-        if m.get("help"):
-            body.append(f'<h2>How to arrange your data</h2><p>{escape(m["help"])}</p>')
-        body.append(f'<h2>What you enter</h2><dl class="seo-fields">{"".join(rows)}</dl>')
+        if guide:
+            body.append(self._guide_html(mid, m, guide, rows))
+        else:
+            if m.get("help"):
+                body.append(f'<h2>How to arrange your data</h2><p>{escape(m["help"])}</p>')
+            body.append(f'<h2>What you enter</h2><dl class="seo-fields">{"".join(rows)}</dl>')
         if m.get("long") or m.get("raw"):
             body.append('<p>This analysis also reads the <a href="/#template">standard data sheet</a> — one row per '
                         'plot with factor columns, Replication and one column per character.</p>')
         body.append('<h2>What you get</h2><p>Thesis-ready tables (with p values, and for designs SE(m), SE(d), C.D. at 5% '
                     'and 1% and C.V.), graphs, and export to Excel, CSV, PDF, SVG or PNG — or copy any table into Word. '
-                    'Results are checked against R, statsmodels, SciPy and published examples.</p>')
+                    'Results are checked against R, statsmodels, SciPy and published examples '
+                    '(<a href="/validation">how results are checked</a>).</p>')
+        qa = self._qa(guide)
+        if qa:
+            body.append('<h2>Frequently asked questions</h2>' + "".join(
+                f'<section class="seo-qa"><h3>{escape(q)}</h3><p>{escape(a)}</p></section>' for q, a in qa))
         if related:
             body.append(f'<h2>Related analyses</h2><div class="seo-grid">{"".join(map(self._card, related[:9]))}</div>')
+        guides = [x for x in GUIDES if mid in x["analyses"]]
+        terms = [t for t in GLOSSARY if mid in t[3]]
+        if guides or terms:
+            body.append("<h2>Guides and terms</h2><ul>" + "".join(
+                f'<li>Guide: <a href="/guides/{x["slug"]}">{escape(x["h1"])}</a></li>' for x in guides)
+                + "".join(f'<li>Term: <a href="/glossary#{i}">{escape(t)}</a></li>' for i, t, _, _ in terms) + "</ul>")
+        if guide:
+            body.append(f'<p class="seo-meta">Last updated {CONTENT_UPDATED_TEXT}. Worked-example numbers are produced by the '
+                        'SK Stat engine from the built-in sample, not typed by hand.</p>')
         aka = ALSO_CALLED.get(mid, [])
-        return self._page(f"/analyses/{mid}", f"{m['name']} — free online calculator",
-                          f"{m['name']} online, free: {m['desc']}" + (f" Also: {', '.join(aka[:3])}." if aka else ""),
+        title, desc = META.get(mid) or (f"{m['name']}: Free Online Calculator",
+                                        f"{m['name']} online, free: {m['desc']}"
+                                        + (f" Also: {', '.join(aka[:3])}." if aka else ""))
+        return self._page(f"/analyses/{mid}", title, desc,
                           "\n".join(body),
                           [("Home", "/"), ("Analyses", "/analyses"), (g, f"/analyses/section/{group_slug(g)}"),
-                           (m["name"], None)], g)
+                           (m["name"], None)], g, extra_ld=[faq_ld(qa)] if qa else None)

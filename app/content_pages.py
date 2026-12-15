@@ -93,6 +93,20 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.0", "16 December 2026", [
+        "A fresh look drawn from the SK Stat sprout: new brand colours in light and dark themes, with every text colour "
+        "at 4.5:1 contrast or better.",
+        "Self-hosted fonts: Space Grotesk headings, Inter text and JetBrains Mono numbers. Nothing is loaded from "
+        "other sites.",
+        "Results tables line decimal points up within each column without changing any digit, keep headers in view as "
+        "you scroll, and copy and export the plain numbers.",
+        "Mean charts gain a value axis, ± SE(m) error bars taken exactly from the results, letter badges, and grouped "
+        "bars with a legend for interactions. SVG and PNG exports include them.",
+        "Friendlier moments: the sprout appears in empty states, error messages and a new 404 page, a growing sprout "
+        "shows while an analysis runs, and a small celebration marks your first export. All motion is off when your "
+        "device asks for reduced motion.",
+        "Analysis and guide pages get the theme switch, a Feedback link, and a button that opens the analysis.",
+    ]),
     ("0.4.0", "16 December 2026", [
         "Share a result as a link: the data travels inside the link and re-runs when opened; nothing is stored on our server.",
         "One data sheet for the thesis: genetic parameters, correlations, path analysis, D², stability and pooled analysis "

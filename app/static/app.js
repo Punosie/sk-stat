@@ -65,8 +65,9 @@ function announce(msg) {
   setTimeout(() => { s.textContent = msg; }, 50);
 }
 
-function toast(msg, action = null) {
+function toast(msg, action = null, opts = {}) {
   const t = $('#toast');
+  t.classList.toggle('celebrate', !!opts.celebrate);
   t.textContent = msg;
   if (action) {
     const b = document.createElement('button');
@@ -78,7 +79,67 @@ function toast(msg, action = null) {
   }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 8000) : 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 8000) : opts.celebrate ? 4200 : 2200);
+}
+
+/* ------------------------------------------------------------------ mascot moments (never inside the numbers or tables) */
+/** The sprout-seed mascot from logo.svg as inline SVG. mood: happy | worried | cheer. Decorative, so hidden from screen readers. */
+function mascot(mood = 'happy', cls = '') {
+  const body = 'M32 23C45 23 51 32 50 41C49 51 42 56 32 56C22 56 15 51 14 41C13 32 19 23 32 23Z';
+  const l1 = 'M32 24C24 25 15 21 14 12C23 10 31 15 32 24Z';
+  const l2 = 'M32 24C32 15 39 8 49 9C50 19 42 25 32 24Z';
+  const face = mood === 'worried'
+    ? `<path d="M20.500 35L28.500 31.800M43.500 35L35.500 31.800" fill="none" stroke="#14532d" stroke-width="2.200" stroke-linecap="round"/>
+       <path d="M28.500 49.500Q32 45.500 35.500 49.500" fill="none" stroke="#14532d" stroke-width="2.400" stroke-linecap="round"/>
+       <path d="M54 22c2.200 3 3.200 5 3.200 6.700a3.200 3.200 0 0 1-6.400 0c0-1.700 1-3.700 3.200-6.700z" fill="#8fd3ff" stroke="#14532d" stroke-width="1.600" stroke-linejoin="round"/>`
+    : mood === 'cheer'
+      ? '<path d="M27 45.500Q32 54 37 45.500Z" fill="#14532d" stroke="#14532d" stroke-width="1.800" stroke-linejoin="round"/>'
+      : '<path d="M28.500 46.500Q32 50.500 35.500 46.500" fill="none" stroke="#14532d" stroke-width="2.400" stroke-linecap="round"/>';
+  const star = (x, y, f) => `<path d="M${x} ${y - 4}l1.200 2.800 2.800 1.200-2.800 1.200L${x} ${y + 4}l-1.200-2.800-2.800-1.200 2.800-1.200z" fill="${f}" stroke="#14532d" stroke-width="1"/>`;
+  const extra = mood === 'cheer' ? star(56, 16, '#b6f24a') + star(8, 22, '#ff5fa2') + star(58, 44, '#fdfbe8') : '';
+  return `<svg class="mascot ${cls}" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+    <g fill="#fdfbe8" stroke="#fdfbe8" stroke-width="7" stroke-linejoin="round"><path d="${body}"/><path d="${l1}"/><path d="${l2}"/></g>
+    <path d="${body}" fill="#b6f24a" stroke="#14532d" stroke-width="2.600" stroke-linejoin="round"/>
+    <g fill="#5bd16a" stroke="#14532d" stroke-width="2.600" stroke-linejoin="round"><path d="${l1}"/><path d="${l2}"/></g>
+    <g fill="#14532d"><circle cx="25" cy="40" r="3.200"/><circle cx="39" cy="40" r="3.200"/></g>
+    <g fill="#fdfbe8"><circle cx="26" cy="38.800" r="1.100"/><circle cx="40" cy="38.800" r="1.100"/></g>
+    ${face}
+    <g fill="#ff5fa2" opacity=".85"><ellipse cx="20.500" cy="46" rx="3" ry="2.100"/><ellipse cx="43.500" cy="46" rx="3" ry="2.100"/></g>${extra}</svg>`;
+}
+
+/** Seed to sprout while an analysis runs. Under reduced motion CSS shows the grown sprout and "Working…" instead. */
+function sproutLoader(label) {
+  return `<div class="run-loader" role="status" aria-live="polite">
+    <svg class="sprout-svg" viewBox="0 0 64 64" aria-hidden="true" focusable="false">
+      <ellipse class="sp-seed" cx="32" cy="54" rx="11" ry="6.500" fill="#b6f24a" stroke="#14532d" stroke-width="2.400"/>
+      <path class="sp-stem" d="M32 50V26" fill="none" stroke="#14532d" stroke-width="5" stroke-linecap="round"/>
+      <path class="sp-stem" d="M32 50V26" fill="none" stroke="#5bd16a" stroke-width="2" stroke-linecap="round"/>
+      <g transform="translate(0 2)">
+        <g class="sp-leaf l"><path d="M32 24C24 25 15 21 14 12C23 10 31 15 32 24Z" fill="#5bd16a" stroke="#14532d" stroke-width="2.400" stroke-linejoin="round"/></g>
+        <g class="sp-leaf r"><path d="M32 24C32 15 39 8 49 9C50 19 42 25 32 24Z" fill="#5bd16a" stroke="#14532d" stroke-width="2.400" stroke-linejoin="round"/></g>
+      </g>
+    </svg>
+    <span class="lt-anim">${esc(label)}</span><span class="lt-static">Working…</span></div>`;
+}
+
+/** One-shot sparkle beside the results heading the first time significant results appear in a session. */
+let sparkled = false;
+const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+function maybeSparkle() {
+  if (sparkled || reducedMotion() || !$('#out td.pval.sig1, #out td.pval.sig2, #out td.mark.sig1, #out td.mark.sig2')) return;
+  const h = $('#out .res-head h2');
+  if (!h) return;
+  sparkled = true;
+  const st = f => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.500L9.800 6.200 15.500 8 9.800 9.800 8 15.500 6.200 9.800 0.500 8 6.200 6.200z" fill="${f}" stroke="#14532d" stroke-width="1.100" stroke-linejoin="round"/></svg>`;
+  h.insertAdjacentHTML('beforeend', `<span class="sparkle" aria-hidden="true"><i>${st('#b6f24a')}</i><i>${st('#ff5fa2')}</i><i>${st('#b6f24a')}</i></span>`);
+}
+
+/** "Thesis-ready" toast on the first export ever in this browser; later exports get the plain message. */
+const CELEBRATED_KEY = 'opstat-celebrated';
+function exportToast(msg) {
+  if (store.get(CELEBRATED_KEY, false)) { toast(msg); return; }
+  store.set(CELEBRATED_KEY, true);
+  toast(`Thesis-ready 🌱 ${msg}`, null, { celebrate: true });
 }
 
 /* ------------------------------------------------------------------ recents and local data */
@@ -104,6 +165,7 @@ function forgetMyData(btn) {
   btn.textContent = 'Forget my data';
   store.wipe('opstat-draft:');
   store.del(RECENT_KEY);
+  store.del(CELEBRATED_KEY);
   try { sessionStorage.clear(); } catch (e) { /* ignore */ }
   wipeLast();
   clearTimeout(draftTimer);                                   // no pending save may re-create a draft
@@ -289,7 +351,7 @@ async function sendFeedback(e) {
     $('#fbBody').hidden = true;
     $('#fbFoot').hidden = true;
     $('#fbBody').insertAdjacentHTML('afterend', `<div class="fb-done" role="status">
-      <div class="fb-tick" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <div class="fb-mascot">${mascot('cheer')}</div>
       <h3>Thank you!</h3><p>Your message reached Shubhankar &amp; Shashank. Ideas like yours shape what SK Stat does next.</p>
       <button type="button" class="btn" data-close>Done</button></div>`);
   } catch (ex) {
@@ -404,7 +466,10 @@ function showHome() {
         <a class="btn ghost" href="#convert">Convert my data</a></div>
     </section>
     ${recent.length ? `<section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
-      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div></section>` : ''}
+      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div></section>`
+      : `<section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
+      <div class="empty-state">${mascot('happy', 'lg')}<div><b>Nothing here yet</b>
+        <p>Pick an analysis below. Your unfinished drafts wait here, saved only in this browser.</p></div></div></section>`}
     <section class="home-sec tone-popular"><h2>Popular analyses <span class="sec-tag">Most used</span></h2>
       <div class="mod-grid">${POPULAR.filter(id => byId[id]).map(id => moduleCard(byId[id])).join('')}</div></section>
     <section class="home-sec tone-all" id="allAnalyses"><h2>All analyses <span class="sec-tag">By section</span></h2>
@@ -790,7 +855,7 @@ function heroArt() {
     <span class="hero-chip c3"><b>C.D.</b> (5%) 1.48</span></div>`;
 }
 
-const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); const n = m ? parseInt(m[1], 16) : 0x2e6b3f; return [n >> 16, (n >> 8) & 255, n & 255]; };
+const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); const n = m ? parseInt(m[1], 16) : 0x1d7a3f; return [n >> 16, (n >> 8) & 255, n & 255]; };
 const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
 function startHero() {
@@ -887,7 +952,7 @@ function homeSearch(q) {
   const hits = state.modules.filter(m => `${m.name} ${m.group} ${m.desc}`.toLowerCase().includes(q)).slice(0, 8);
   box.innerHTML = hits.length
     ? hits.map(m => `<a href="#${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.group)}</small></a>`).join('')
-    : '<p class="muted">No analysis matches — try another word.</p>';
+    : `<div class="empty-state sm">${mascot('worried')}<p>No analysis matches. Try another word, or <a href="#which-test">ask which test to use</a>.</p></div>`;
   box.hidden = false;
 }
 
@@ -1223,7 +1288,8 @@ async function run() {
   state.running = true;
   touchRecent(state.current.id);
   btn.disabled = true;
-  btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(verb(state.current)[1])}</span>`;
+  btn.innerHTML = `<span>${esc(verb(state.current)[1])}</span>`;
+  const loaderTimer = setTimeout(() => { err.innerHTML = sproutLoader(verb(state.current)[1]); }, 150);   // quick runs never flash it
   try {
     const values = getValues();
     const r = await fetch('/api/analyze/' + encodeURIComponent(state.current.id), {
@@ -1242,6 +1308,7 @@ async function run() {
     state.lastResult = j;
     state.lastFields = values;
     render(j);
+    maybeSparkle();
     saveLast(state.current, j);
     announce(`Results ready: ${j.title || state.current.id}.`);
   } catch (e) {
@@ -1249,6 +1316,8 @@ async function run() {
     err.innerHTML = errorBox(NET_ERROR, state.lastError);
     announce('Analysis failed: could not reach SK Stat.');
   } finally {
+    clearTimeout(loaderTimer);
+    $('.run-loader', err)?.remove();
     state.running = false;
     btn.disabled = false;
     btn.innerHTML = `${ICON.play}<span>${esc(verb(state.current)[0])}</span>`;
@@ -1261,7 +1330,7 @@ function errorBox(msg, info = {}) {
   const hint = layout ? `<p class="alert-hint">Not sure how to arrange the data? See the
       <a href="#template">data template</a> or use <a href="#convert">Convert data to template</a>.</p>` : '';
   const buttons = errorButtons(info);
-  return `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div><b class="alert-title">Couldn't ${verb(state.current)[2]} this data</b>
+  return `<div class="alert" role="alert" tabindex="-1">${mascot('worried', 'in-alert')}<div><b class="alert-title">Couldn't ${verb(state.current)[2]} this data</b>
     <p>${esc(msg)}</p>${hint}<div class="alert-actions">${buttons}</div></div></div>`;
 }
 
@@ -1381,44 +1450,190 @@ function cellClass(col, v) {
   return '';
 }
 
-/** Mean-comparison tables (with Mean and Group columns) get a bar chart with the letters. */
+/** Mean-comparison tables (with Mean and Group columns) get a column chart with the letters. The returned array of
+ *  bars carries `.meta`: the value-axis title, whether SE(m) error bars are available, and, for interaction tables,
+ *  the first factor (groups of bars) and the second factor (colour). Every number comes straight from the tables. */
 function chartItems(sec) {
   const mi = sec.columns.findIndex(c => c === 'Mean');
   const gi = sec.columns.findIndex(c => c === 'Group');
   // a mean-comparison table: Group comes after Mean and holds letter groupings (a, ab, bc ...)
   if (mi < 1 || gi <= mi || sec.rows.length < 2 || sec.rows.length > 40) return null;
   if (!sec.rows.every(r => /^[a-z]{1,8}$/.test(String(r[gi])))) return null;
-  const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: String(r[gi]) }));
-  return items.some(x => !Number.isFinite(x.v)) ? null : items;
+  const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: String(r[gi]), parts: r.slice(0, mi).map(String) }));
+  if (items.some(x => !Number.isFinite(x.v))) return null;
+  const secs = (state.lastResult && state.lastResult.sections) || [];
+  const cm = /^(?:\d+\.\s*)?(?:.*—\s*)?([^:—]+?):\s*mean comparison/i.exec(sec.heading || '');
+  const meta = { ylabel: cm ? cm[1].trim() : 'Mean', se: false, groups: null, series: null };
+  attachSE(sec, items, secs, meta);
+  attachNesting(sec, items, secs, mi, meta);
+  items.meta = meta;
+  return items;
 }
 
-/** Drawn at the real container width (not scaled), so text stays legible on phones. */
+const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** In a multi-character result every table heading starts with its character ("Yield: Treatment means"). Returns
+ *  [character, heading without it]; the character is '' for single-character results. */
+function splitChar(heading) {
+  const h = String(heading || ''), tabs = (state.lastResult && state.lastResult.tabs) || [];
+  const ch = tabs.length > 1 ? tabs.find(c => h.startsWith(c + ': ')) : undefined;
+  return ch === undefined ? ['', h] : [ch, h.slice(ch.length + 2)];
+}
+/** The tables of the result that belong to the same character as `sec`. */
+const sameChar = (sec, secs) => secs.filter(t => t.type === 'table' && splitChar(t.heading)[0] === splitChar(sec.heading)[0]);
+
+/** SE(m) for each bar, exactly as the engine reports it: a per-treatment SE(m) column, or the matching row of the
+ *  "SE and C.D." table of the same character. When the match is not certain no error bars are drawn. */
+function attachSE(sec, items, secs, meta) {
+  const set = vals => {
+    if (vals.length !== items.length || vals.some(v => !(Number.isFinite(v) && v >= 0))) return false;
+    items.forEach((x, i) => { x.se = vals[i]; });
+    meta.se = true;
+    return true;
+  };
+  const mine = sameChar(sec, secs);
+  const per = mine.find(t => t !== sec && t.columns[0] === sec.columns[0] && t.columns.includes('SE(m)') && t.columns.includes('Mean'));
+  if (per) {
+    const k = per.columns.indexOf('SE(m)'), by = new Map(per.rows.map(r => [String(r[0]), Number(r[k])]));
+    if (set(items.map(x => (by.has(x.parts[0]) ? by.get(x.parts[0]) : NaN)))) return;
+  }
+  const t = mine.find(u => u.columns[0] === 'Comparison' && /^SE\(m\)/.test(u.columns[1] || ''));
+  if (!t) return;
+  const head = splitChar(sec.heading)[1], h = head.replace(/^.*?—\s*/, '');
+  const base = r => String(r[0]).replace(/\s*\(.*\)\s*$/, '').replace(/\s+means$/i, '').trim();
+  let row = null;
+  if (t.rows.length === 1) row = t.rows[0];
+  else if (/\bwithin\b/i.test(h)) {
+    const parts = h.split(/\s+within\s+/i), f = parts[0].trim().toLowerCase();
+    // "C within each A x B (Error c)" is the engine's "C at same A x B" row; try that exact row first
+    const rest = (parts[1] || '').replace(/\s*\(.*\)\s*$/, '').replace(/^each\s+/i, '').trim().toLowerCase();
+    const exact = t.rows.filter(r => String(r[0]).trim().toLowerCase() === `${f} at same ${rest}`);
+    if (exact.length === 1) row = exact[0];
+    else {
+      const c = t.rows.filter(r => String(r[0]).toLowerCase().startsWith(f) && /same|each|different/i.test(r[0]));
+      if (c.length === 1) row = c[0];
+    }
+  } else {
+    const c = t.rows.filter(r => !/same|within|each|different/i.test(r[0]) && new RegExp('(^|\\W)' + reEsc(base(r)) + '(\\W|$)', 'i').test(h))
+      .sort((a, b) => base(b).length - base(a).length);
+    if (c.length) row = c[0];
+    else if (/^mean comparison/i.test(head)) {          // pooled RBD: "Treatments (pooled, vs T x E)"
+      const tr = t.rows.filter(r => /^treatments?$/i.test(base(r)));
+      if (tr.length === 1) row = tr[0];
+    }
+  }
+  if (row) set(items.map(() => Number(row[1])));
+}
+
+const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+/** Interaction tables: bars grouped by the first factor, coloured by the second. */
+function attachNesting(sec, items, secs, mi, meta) {
+  let names = null;
+  if (mi >= 2) {
+    items.forEach(x => { x.grp = x.parts[0]; x.ser = x.parts.slice(1).join(' · '); });
+    names = [sec.columns[0], sec.columns.slice(1, mi).join(' · ')];
+  } else if (/^combination$/i.test(sec.columns[0])) {
+    // the two-way table of the same factor pair (and character) as the chart: "N x K (combination means)" <-> "Two-way means N x K"
+    const pair = splitChar(sec.heading)[1].replace(/^.*?—\s*/, '').replace(/\s*\(combination means\)\s*$/i, '').trim().toLowerCase();
+    const cand = sameChar(sec, secs).filter(t => /\\/.test(t.columns[0]) && /^Two-way means\s/i.test(splitChar(t.heading)[1])
+      && splitChar(t.heading)[1].replace(/^Two-way means\s+/i, '').trim().toLowerCase() === pair);
+    const tw = cand.length === 1 ? cand[0] : null;
+    if (!tw) return;
+    const lab = new Map();
+    tw.rows.forEach(r => tw.columns.slice(1).forEach(c => lab.set(`${r[0]} ${c}`, { grp: String(r[0]), ser: String(c) })));
+    if (!items.every(x => lab.has(x.label))) return;
+    items.forEach(x => Object.assign(x, lab.get(x.label)));
+    names = tw.columns[0].split('\\').map(s => s.trim());
+  }
+  if (!names) return;
+  const groups = [...new Set(items.map(x => x.grp))].sort(natural), series = [...new Set(items.map(x => x.ser))].sort(natural);
+  if (groups.length < 2 || series.length < 2 || series.length > palette().length) return;   // one colour per series: more than the palette holds stays a single series
+  Object.assign(meta, { groups, series, gname: names[0], sname: names[1] });
+}
+
+/** A theme colour as an opaque rgb() string (blended over the page), so exported files do not depend on CSS. */
+function solid(name) {
+  const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  x.canvas.width = x.canvas.height = 1;
+  x.fillStyle = css('--surface'); x.fillRect(0, 0, 1, 1);
+  x.fillStyle = css(name); x.fillRect(0, 0, 1, 1);
+  const d = x.getImageData(0, 0, 1, 1).data;
+  return `rgb(${d[0]},${d[1]},${d[2]})`;
+}
+
+/** Column chart at the real container width (text stays legible on phones; many bars widen it and the figure scrolls). */
 function chartSVG(items, W) {
-  const max = Math.max(...items.map(x => x.v), 0);
-  const min = Math.min(...items.map(x => x.v), 0);
-  const right = Math.max(...items.map(x => (String(x.v).length + x.g.length) * 7)) + 26;
-  const labW = Math.min(Math.round(W * 0.36), Math.max(48, Math.max(...items.map(x => x.label.length)) * 7 + 12));
-  const barH = 20, gap = 8, top = 6;
-  const H = top + items.length * (barH + gap) + 4;
-  const span = (max - min) || 1;
-  const x0 = labW + (-min / span) * (W - labW - right);
-  const sx = v => (v / span) * (W - labW - right);
-  const clip = s => (s.length * 7 > labW - 10 ? s.slice(0, Math.max(3, Math.floor((labW - 10) / 7) - 1)) + '…' : s);
-  // explicit colours (not CSS classes) so the SVG is self-contained when exported
-  const ink = css('--ink'), muted = css('--muted'), bar = css('--chart-bar'), acc = css('--accent'), axis = css('--line-strong');
-  const bars = items.map((x, i) => {
-    const y = top + i * (barH + gap);
-    const w = Math.abs(sx(x.v));
-    const bx = x.v >= 0 ? x0 : x0 - w;
-    return `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}\nGroup: ${esc(x.g)} (means sharing a letter do not differ at 5%)</title>
-      <text x="${labW - 8}" y="${y + barH * 0.7}" text-anchor="end" font-size="12" fill="${ink}">${esc(clip(x.label))}</text>
-      <rect class="hbar" style="--i:${i}" x="${bx}" y="${y}" width="${Math.max(w, 1)}" height="${barH}" rx="4" fill="${bar}"></rect>
-      <text x="${Math.max(bx + w, x0) + 6}" y="${y + barH * 0.7}" font-size="12" fill="${muted}">${esc(x.v)}</text>
-      <text x="${Math.max(bx + w, x0) + 6 + String(x.v).length * 7 + 6}" y="${y + barH * 0.7}" font-size="12.5" font-weight="700" fill="${acc}">${esc(x.g)}</text></g>`;
+  const meta = items.meta || {}, nested = !!(meta.groups && meta.series);
+  const ink = css('--ink'), muted = css('--muted'), grid = css('--line'), bar = css('--chart-bar'), pal = palette();
+  const halo = css('--surface'), pill = solid('--sig-bg'), pillTx = css('--sig'), pillLn = css('--brand');
+  const G = nested ? meta.groups.length : items.length, S = nested ? meta.series.length : 1;
+  const m = { l: 62, r: 14, t: 26, b: 34 };
+  const Wd = Math.max(W, m.l + m.r + (nested ? G * (S * 24 + 18) : G * 30));
+  const inner = Wd - m.l - m.r;
+  // legend rows (interaction charts)
+  let legend = '', legRows = 0;
+  if (nested) {
+    let x = m.l, y = 6;
+    legend += `<text x="${x}" y="${y + 10}" font-size="11.5" font-weight="700" fill="${ink}">${esc(meta.sname)}:</text>`;
+    x += String(meta.sname).length * 7 + 18;
+    meta.series.forEach((n, k) => {
+      const w = 22 + Math.min(String(n).length, 18) * 6.8;
+      if (x + w > W - m.r && x > m.l) { x = m.l; y += 20; }
+      legend += `<rect x="${x}" y="${y}" width="11" height="11" rx="2.5" fill="${pal[k % pal.length]}"/>
+        <text x="${x + 16}" y="${y + 10}" font-size="11.5" fill="${ink}">${esc(String(n).slice(0, 18))}</text>`;
+      x += w;
+    });
+    legRows = Math.round((y - 6) / 20) + 1;
+    m.t += legRows * 20;
+  }
+  const slot = inner / G;
+  const barW = nested ? Math.min(46, slot * 0.8 / S) : Math.min(76, slot * 0.64);
+  const gcx = g => m.l + slot * (g + 0.5);
+  const names = nested ? meta.groups : items.map(x => x.label);
+  const xl = xLabels(names, gcx, 0, Wd, ink);
+  const narrow = W < 560, xTitle = nested ? 18 : 0, cap = meta.se ? (narrow ? 30 : 16) : 0;   // the footnote takes two lines on a phone
+  m.b = 34 + xl.extra + xTitle + cap;
+  const H = 300 + legRows * 20 + xl.extra + xTitle + cap;
+  const lo = Math.min(0, ...items.map(x => x.v - (x.se || 0))), hi = Math.max(0, ...items.map(x => x.v + (x.se || 0)));
+  const f = frame(Wd, H, m, lo, hi + (hi - lo) * 0.1, meta.ylabel || 'Mean', ink, muted, grid);
+  const zero = f.sy(0);
+  let body = f.y0 < 0 ? `<line x1="${m.l}" x2="${Wd - m.r}" y1="${zero}" y2="${zero}" stroke="${ink}" stroke-width="1"/>` : '';
+  items.forEach((x, i) => {
+    let cx, bw = barW, col = bar;
+    if (nested) {
+      const s = meta.series.indexOf(x.ser), g = meta.groups.indexOf(x.grp);
+      bw = barW; cx = gcx(g) - (S * bw) / 2 + (s + 0.5) * bw; col = pal[s % pal.length];
+    } else cx = gcx(i);
+    const top = f.sy(x.v), w = Math.max(bw - (nested ? 2 : 0), 2);
+    const topV = Math.max(x.v + (x.se || 0), x.v, 0), by = f.sy(topV);
+    const bwid = Math.max(16, String(x.g).length * 7 + 10), bh = 16;
+    let whisk = '';
+    if (x.se) {
+      const e1 = f.sy(x.v + x.se), e2 = f.sy(x.v - x.se), cap2 = Math.min(8, w / 3);
+      // two-tone whisker: a page-coloured halo under an ink core, so it stands out on the bar and on the page in both themes
+      const wl = (st, sw) => `<line x1="${cx}" x2="${cx}" y1="${e1}" y2="${e2}" stroke="${st}" stroke-width="${sw}" stroke-linecap="round"/>
+        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e1}" y2="${e1}" stroke="${st}" stroke-width="${sw}" stroke-linecap="round"/>
+        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e2}" y2="${e2}" stroke="${st}" stroke-width="${sw}" stroke-linecap="round"/>`;
+      whisk = `<g class="whisker" data-se="${x.se}" data-len="${+Math.abs(e2 - e1).toFixed(3)}">${wl(halo, 3.6)}${wl(ink, 1.4)}</g>`;
+    }
+    body += `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}${x.se ? `\n± SE(m): ${esc(x.se)}` : ''}\nGroup: ${esc(x.g)} (means sharing a letter do not differ at 5%)</title>
+      <rect class="gbar" style="--i:${i}" x="${cx - w / 2}" y="${Math.min(top, zero)}" width="${w}" height="${Math.max(Math.abs(zero - top), 1)}" rx="4" fill="${col}" fill-opacity="${nested ? 0.9 : 0.85}"></rect>
+      <g class="gpt" style="--i:${i}">${whisk}<rect x="${cx - bwid / 2}" y="${by - 6 - bh}" width="${bwid}" height="${bh}" rx="${bh / 2}" fill="${pill}" stroke="${pillLn}" stroke-width="0.8"></rect>
+      <text x="${cx}" y="${by - 6 - bh / 2 + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${pillTx}">${esc(x.g)}</text></g></g>`;
+  });
+  const base = H - m.b;
+  const lab = names.map((n, k) => {
+    const c = gcx(k);
+    return xl.extra
+      ? `<text transform="translate(${c} ${base + 12}) rotate(-35)" text-anchor="end" font-size="11" fill="${ink}">${esc(String(n).slice(0, 24))}</text>`
+      : `<text x="${c}" y="${base + 16}" text-anchor="middle" font-size="11" fill="${ink}">${esc(String(n).length > 22 ? String(n).slice(0, 21) + '…' : n)}</text>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, Segoe UI, sans-serif">
-      <rect width="${W}" height="${H}" fill="${css('--surface')}"/>
-      <line x1="${x0}" x2="${x0}" y1="0" y2="${H}" stroke="${axis}"></line>${bars}</svg>`;
+  const xt = nested ? `<text x="${(m.l + Math.min(Wd, W) - m.r) / 2}" y="${H - m.b + 34 + xl.extra}" text-anchor="middle" font-size="12" fill="${ink}">${esc(meta.gname)}</text>` : '';
+  const note = !meta.se ? '' : narrow
+    ? `<text x="${m.l}" y="${H - 18}" font-size="10.5" fill="${muted}">Error bars: ± SE(m).</text><text x="${m.l}" y="${H - 5}" font-size="10.5" fill="${muted}">Letters: means sharing a letter do not differ.</text>`
+    : `<text x="${Wd - m.r}" y="${H - 5}" text-anchor="end" font-size="10.5" fill="${muted}">Error bars: ± SE(m). Letters: means sharing a letter do not differ.</text>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" font-family="system-ui, Segoe UI, sans-serif">
+      <rect width="${Wd}" height="${H}" fill="${css('--surface')}"/>${legend}${f.g}${body}${lab}${xt}${note}</svg>`;
 }
 
 /* ------------------------------------------------------------------ graphs (chart sections) */
@@ -1427,11 +1642,12 @@ const palette = () => ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'].map(css);
 const tipNum = v => esc(Number.isFinite(+v) ? String(Math.abs(+v) < 1e-4 && +v !== 0 ? +(+v).toPrecision(5) : +(+v).toFixed(4)) : v);   // numbers in hover text
 const fmtTick = v => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toPrecision(4)).toString();
 
-function niceTicks(lo, hi, n = 5) {
+/** 1/2/5 x 10^k steps; `quarters` also allows 2.5 (finer steps, used for contour levels). */
+function niceTicks(lo, hi, n = 5, quarters = false) {
   if (!(hi > lo)) { hi = lo + 1; }
   const raw = (hi - lo) / n;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw) || raw;
+  const step = (quarters ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]).map(s => s * mag).find(s => s >= raw) || raw;
   // the axis must cover the data: first tick at or below lo, last tick at or above hi
   const start = Math.floor(lo / step + 1e-9) * step;
   const end = Math.ceil(hi / step - 1e-9) * step;
@@ -1575,7 +1791,7 @@ function contourMap(sec, W, th) {
       out += `<rect x="${X(i)}" y="${Y(j + 1)}" width="${X(i + 1) - X(i) + 0.4}" height="${Y(j) - Y(j + 1) + 0.4}" fill="${ramp((zmean - zlo) / zr)}"><title>Predicted ${esc(s.zlabel || 'response')}: ${tipNum(zmean)}\n${esc(s.xlabel)}: ${tipNum((s.x[i] + s.x[i + 1]) / 2)}\n${esc(s.ylabel)}: ${tipNum((s.y[j] + s.y[j + 1]) / 2)}</title></rect>`;
     }
   }
-  const levels = niceTicks(zlo, zhi, 8).filter(v => v > zlo && v < zhi);
+  const levels = niceTicks(zlo, zhi, 8, true).filter(v => v > zlo && v < zhi);
   levels.forEach(L => {
     let d = '';
     for (let j = 0; j < nys - 1; j++) {
@@ -1811,15 +2027,26 @@ function showTip(target, x, y) {
 }
 function hideTip() { if (tipEl) tipEl.hidden = true; }
 
+/** Charts fill the card (up to a sensible maximum); 3D views and field maps keep their tuned sizes. */
+function chartWidth(sec, fig) {
+  const cap = sec.type !== 'chart' ? 1200 : /3d$|^field$/.test(sec.kind) ? 820 : 1100;
+  return Math.max(260, Math.min(cap, Math.floor(fig.clientWidth)));
+}
+
 function drawCharts(force = false) {
   if (!state.lastResult) return;
   $$('#out .chart').forEach(fig => {
     if (fig.hidden) return;
     const sec = state.lastResult.sections[+fig.dataset.i];
-    const W = Math.max(260, Math.min(sec.type === 'chart' ? 820 : 760, Math.floor(fig.clientWidth)));
+    const W = chartWidth(sec, fig);
     if (!force && fig.dataset.w === String(W)) return;
     if (sec.type === 'chart') fig.innerHTML = graphSVG(sec, W, fig.dataset);
-    else { const items = chartItems(sec); if (!items) return; fig.innerHTML = chartSVG(items, W); }
+    else {
+      const items = chartItems(sec);
+      if (!items) return;
+      fig.innerHTML = chartSVG(items, W);
+      fig.classList.toggle('scrollx', +fig.firstElementChild.getAttribute('width') > W + 1);   // many bars: scroll, do not squash
+    }
     liveTips(fig);
     fig.dataset.w = String(W);
   });
@@ -1834,7 +2061,7 @@ function rotate(fig, az, el) {
 }
 function redraw(fig) {
   const sec = state.lastResult.sections[+fig.dataset.i];
-  const W = Math.max(260, Math.min(820, Math.floor(fig.clientWidth)));
+  const W = chartWidth(sec, fig);
   fig.innerHTML = graphSVG(sec, W, fig.dataset);
   liveTips(fig);
   fig.dataset.w = String(W);
@@ -1872,7 +2099,7 @@ function framedSVG(i) {
   <rect width="${W}" height="${H}" fill="#ffffff"/>
   <text x="${pad}" y="32" font-size="18" font-weight="700" fill="#1b2a20">${esc(title)}</text>
   <text x="${pad}" y="52" font-size="12.5" fill="#56665a">${esc(state.lastResult.title)}</text>
-  <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#2e6b3f" stroke-width="1.5"/>
+  <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#1d7a3f" stroke-width="1.5"/>
   ${inner}
   <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)} · ${esc(location.host)}</text>
 </svg>` };
@@ -1904,8 +2131,8 @@ const fileStem = s => String(s).replace(/[^\w]+/g, '_').replace(/^_+|_+$/g, '').
 async function downloadChart(i, kind) {
   const f = framedSVG(i);
   const name = `${state.current.id}_${fileStem(state.lastResult.sections[i].title || state.lastResult.sections[i].heading)}`;
-  if (kind === 'svg') { download(new Blob([f.svg], { type: 'image/svg+xml' }), name + '.svg'); toast('SVG downloaded'); return; }
-  try { download(await svgToPng(f.svg, f.w, f.h, 3), name + '.png'); toast('PNG downloaded (300 dpi at print size)'); }
+  if (kind === 'svg') { download(new Blob([f.svg], { type: 'image/svg+xml' }), name + '.svg'); exportToast('SVG downloaded'); return; }
+  try { download(await svgToPng(f.svg, f.w, f.h, 3), name + '.png'); exportToast('PNG downloaded (300 dpi at print size)'); }
   catch (e) { toast('PNG export failed — try SVG'); }
 }
 
@@ -1993,6 +2220,7 @@ function render(res, { scroll = true } = {}) {
     if (s.type === 'table') {
       const chart = chartItems(s) !== null;
       const tall = s.rows.length > TALL_ROWS;
+      const dec = columnDecimals(s);
       html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}" data-w="${tableWidth(s)}" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.heading)}</h3>
           <div class="sec-tools">${chart ? `<button class="mini" data-act="toggle-chart" data-i="${i}">Hide chart</button>
@@ -2004,7 +2232,7 @@ function render(res, { scroll = true } = {}) {
           <thead><tr>${s.columns.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
           <tbody>${s.rows.map(r => `<tr>${r.map((v, j) => {
             const tip = starTip(v);
-            return `<td class="${cellClass(s.columns[j] || '', v)}${tip ? ' has-tip' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(v)}</td>`;
+            return `<td class="${cellClass(s.columns[j] || '', v)}${tip ? ' has-tip' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${alignNum(v, dec[j])}</td>`;
           }).join('')}</tr>`).join('')}</tbody>
         </table></div>${sigKey(s)}${fixButtons(s)}</section>`;
     } else if (s.type === 'chart') {
@@ -2099,6 +2327,32 @@ function layoutBento() {
     row.push({ el, span });
   });
   flush();
+  fitTables();
+}
+
+/* ---------- decimal alignment: presentation only; copy and export read the untouched values ---------- */
+const PLAIN_NUM = /^([-+−]?\d+)(?:\.(\d+))?$/;
+/** Per column (not the label column): the most decimals among its plain numbers, or 0 when nothing needs aligning. */
+function columnDecimals(s) {
+  return s.columns.map((_, j) => (j === 0 ? 0 : Math.max(0, ...s.rows.map(r => {
+    const m = PLAIN_NUM.exec(String(r[j] ?? '').trim());
+    return m && m[2] ? m[2].length : 0;
+  }))));
+}
+/** The number split into integer and fraction parts; the fraction part has a fixed width, so decimal points line up.
+ *  No digit is added or removed. Text, "< 0.0001", dashes and letters are returned as they are. */
+function alignNum(v, maxd) {
+  const str = String(v ?? ''), m = PLAIN_NUM.exec(str);
+  if (!m || !maxd) return esc(v);
+  return `<span class="ni">${esc(m[1])}</span><span class="nf" style="min-width:${maxd + 1}ch">${m[2] ? '.' + esc(m[2]) : ''}</span>`;
+}
+
+/** A table that fits its tile is not a scroll container, so its header can stick to the page below the top bar;
+ *  one that is wider than its tile scrolls sideways (and its header sticks inside it). */
+function fitTables() {
+  const all = $$('#out .tbl');
+  all.forEach(t => t.classList.remove('fits'));
+  all.filter(t => t.offsetParent !== null && !t.closest('.b-tall:not(.expanded)') && t.scrollWidth <= t.clientWidth + 1).forEach(t => t.classList.add('fits'));
 }
 
 const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
@@ -2117,12 +2371,12 @@ async function copyText(text, what, html = '') {
           'text/html': new Blob([`<html><body>${html}</body></html>`], { type: 'text/html' }),
           'text/plain': new Blob([text], { type: 'text/plain' }),
         })]);
-        toast(`${what} copied — paste into Excel or Word`);
+        (what === 'All results' ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
         return;
       } catch (e) { /* fall back to plain text below */ }
     }
     await navigator.clipboard.writeText(text);
-    toast(`${what} copied — paste into Excel or Word`);
+    (what === 'All results' ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
   } catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
 }
 function download(blob, name) {
@@ -2141,6 +2395,7 @@ function downloadCSV() {
     else if (s.type === 'note') csv += q(s.text) + '\n\n';
   });
   download(new Blob(['﻿' + csv], { type: 'text/csv' }), state.current.id + '_results.csv');
+  exportToast('CSV downloaded');
 }
 async function downloadXLSX() {
   toast('Preparing Excel file…');
@@ -2157,7 +2412,7 @@ async function downloadXLSX() {
     body: JSON.stringify({ result: state.lastResult, charts, inputs: inputSummary(), module: state.current.name }) });
   if (!r.ok) { toast('Excel export failed'); return; }
   download(await r.blob(), `${state.current.id}_${fileStem(state.lastResult.title)}.xlsx`);
-  toast('Excel file downloaded');
+  exportToast('Excel file downloaded');
 }
 
 /* ---------- standard data sheet: hand it to another analysis, or save it as Excel ---------- */
@@ -2243,7 +2498,7 @@ async function startUpload(file, target, sheet = null) {
   const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = $('#err');
-    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(httpErrorMessage(r.status, j).replace(/^File problem:\s*/, ''))}</div></div>`;
+    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${mascot('worried', 'in-alert')}<div>${esc(httpErrorMessage(r.status, j).replace(/^File problem:\s*/, ''))}</div></div>`;
     return;
   }
   const hasNames = state.current.fields.some(f => f.name === 'names');
@@ -2533,10 +2788,11 @@ function bind() {
       const open = sec.classList.toggle('expanded');
       b.textContent = open ? 'Show fewer rows' : `Show all ${res.sections[+b.dataset.i].rows.length} rows`;
       b.setAttribute('aria-expanded', String(open));
+      fitTables();
     }
     else if (act === 'csv') downloadCSV();
     else if (act === 'xlsx') downloadXLSX();
-    else if (act === 'print') window.print();
+    else if (act === 'print') { exportToast('Opening the print dialog — choose “Save as PDF”'); window.print(); }
     else if (act === 'svg' || act === 'png') downloadChart(+b.dataset.i, act);
     else if (act === 'reset3d' || act === 'contour') {
       const fig = $(`#sec${b.dataset.i} .chart`);

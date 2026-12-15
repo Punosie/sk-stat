@@ -2,7 +2,7 @@
 .legal-body { min-height: 100vh; display: flex; flex-direction: column; }
 .legal-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(16px, 4vw, 40px);
   border-bottom: 1px solid var(--line); background: var(--surface); position: sticky; top: 0; z-index: 5; }
-.legal-brand { display: inline-flex; align-items: center; gap: 9px; font-weight: 750; font-size: 16px; color: var(--ink); text-decoration: none; }
+.legal-brand { display: inline-flex; align-items: center; gap: 9px; font-family: var(--display); font-weight: 700; font-size: var(--fs-md); color: var(--ink); text-decoration: none; }
 .legal-brand img { border-radius: 7px; }
 .legal-back { color: var(--primary); font-weight: 600; text-decoration: none; font-size: 14px; }
 .legal-back:hover { text-decoration: underline; }
@@ -40,3 +40,13 @@
   .legal-wrap { display: block; }
   .legal-doc { border: 0; padding: 0; }
 }
+
+/* 404 page: a single centred card with the worried mascot */
+.not-found { display: grid; grid-template-columns: minmax(0, 560px); justify-content: center; align-content: start; padding-top: 56px; }
+.nf-card { display: grid; justify-items: center; text-align: center; gap: 6px; padding: clamp(24px, 4vw, 44px); background: var(--surface);
+  border: 2px solid var(--sticker-line, var(--line)); border-radius: var(--radius); box-shadow: var(--sticker-shadow, none); }
+.nf-card h1 { margin: 0; font-size: clamp(24px, 3.4vw, 32px); }
+.nf-card p { margin: 0; color: var(--muted); max-width: 44ch; }
+.nf-card .mascot { width: 110px; height: 110px; margin-bottom: 4px; }
+.nf-actions { justify-content: center; margin-top: 18px; }
+.nf-actions .btn { text-decoration: none; }

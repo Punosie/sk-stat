@@ -9,8 +9,9 @@ import zipfile
 from datetime import date, datetime
 
 from opstat_engine import __version__, longform
-from opstat_engine.limits import (MAX_UPLOAD_BYTES as MAX_BYTES, MAX_ZIP_MEMBERS, MAX_ZIP_RATIO, MAX_ZIP_UNCOMPRESSED,
-                                  _RATIO_MIN_SIZE, check_cells)
+from opstat_engine.limits import _RATIO_MIN_SIZE, MAX_ZIP_MEMBERS, MAX_ZIP_RATIO, MAX_ZIP_UNCOMPRESSED, check_cells
+from opstat_engine.limits import MAX_UPLOAD_BYTES as MAX_BYTES
+
 TEXT_EXT = {"csv", "tsv", "txt", "tab", "dat"}
 EXCEL_EXT = {"xlsx", "xlsm"}
 

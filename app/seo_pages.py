@@ -12,8 +12,17 @@ from pathlib import Path
 from content_glossary import GLOSSARY
 from content_guides import GUIDES
 from modules import catalog
-from seo_content import (ALSO_CALLED, CONTENT_UPDATED, CONTENT_UPDATED_TEXT, FAQ, FAQ_META, GUIDE, INDEX_META, META,
-                         SECTION_META, SITE_NAME)
+from seo_content import (
+    ALSO_CALLED,
+    CONTENT_UPDATED_TEXT,
+    FAQ,
+    FAQ_META,
+    GUIDE,
+    INDEX_META,
+    META,
+    SECTION_META,
+    SITE_NAME,
+)
 
 log = logging.getLogger("uvicorn.error")
 
@@ -156,7 +165,7 @@ class Pages:
 
     def llms(self, full: bool = False, extra: list[str] | None = None) -> str:
         """Markdown guide for AI assistants (the llms.txt convention): what the site is and where everything is."""
-        out = [f"# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
+        out = ["# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
                "experimental designs (CRD, RBD, Latin square, factorial, split plot, strip plot), ANOVA with SE(m), "
                "SE(d), critical difference (C.D.) and C.V., plant breeding and genetics, non-parametric tests, "
                "multivariate methods and publication graphs. No login, nothing stored. A personal, non-commercial "

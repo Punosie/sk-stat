@@ -57,7 +57,7 @@ class Plots:
     def combos(self) -> list[str]:
         return [" × ".join(c) for c in itertools.product(*self.levels)]
 
-    def single(self, i: int) -> "Plots":
+    def single(self, i: int) -> Plots:
         """The same plots with only value column i."""
         return Plots(self.factor_names, self.levels, self.rep_names, [self.value_names[i]], self.Y[i:i + 1], self.filled,
                      self.side)

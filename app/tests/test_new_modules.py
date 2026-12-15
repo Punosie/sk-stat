@@ -8,11 +8,10 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
-from scipy import stats
-from scipy.spatial.distance import mahalanobis
-
 from helpers import load
 from opstat_engine import breeding, designs, multivariate, nonparametric, probit
+from scipy import stats
+from scipy.spatial.distance import mahalanobis
 
 rel = lambda v, r=1e-6: pytest.approx(v, rel=r, abs=1e-9)
 

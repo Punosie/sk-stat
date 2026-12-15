@@ -9,9 +9,8 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
-from scipy import stats
-
 from opstat_engine import breeding, genetics
+from scipy import stats
 
 RNG = np.random.default_rng(11)
 

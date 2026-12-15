@@ -2,35 +2,33 @@
 from __future__ import annotations
 
 import html
-from html import escape as html_escape
 import json
 import logging
 import os
 import re
 import smtplib
 import ssl
-from email.message import EmailMessage
 import time
-import urllib.request
 import traceback
+import urllib.request
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
+from email.message import EmailMessage
+from html import escape as html_escape
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
-
-from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx,
-                    parse_upload)
-from modules import BY_ID, catalog, explain_error_action
 from content_pages import Content
-from seo_guides import CONTENT_UPDATED, GUIDE
-from seo_pages import Pages
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fileio import TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx, parse_upload
+from modules import BY_ID, catalog, explain_error_action
 from opstat_engine import __version__
 from opstat_engine.limits import check_text_size
+from pydantic import BaseModel
+from seo_guides import CONTENT_UPDATED, GUIDE
+from seo_pages import Pages
 
 ROOT = Path(__file__).parent
 
@@ -343,7 +341,7 @@ def feedback(req: FeedbackRequest, request: Request):
     if len(recent) >= 10:
         raise HTTPException(429, "Thanks — you have sent a lot of messages in the last hour. Please try again later.")
     _feedback_times[ip] = recent + [now]
-    entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": kind, "message": message,
+    entry = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "kind": kind, "message": message,
              "name": req.name.strip(), "email": email, "module": req.module.strip(), "version": __version__,
              "consent": True, "policy": LEGAL_UPDATED}
     if email_configured():

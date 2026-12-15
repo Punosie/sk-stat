@@ -3,16 +3,14 @@
 import math
 
 import numpy as np
-import pandas as pd
 import pytest
 import statsmodels.api as sm
-from scipy import stats
 import statsmodels.formula.api as smf
+from helpers import load
+from opstat_engine import basic, multichar, prism
+from scipy import stats
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
 from statsmodels.stats.oneway import anova_oneway
-
-from helpers import cell, load, table
-from opstat_engine import basic, multichar, prism
 
 PG = ["ctrl", "trt1", "trt2"]
 
@@ -287,7 +285,6 @@ def test_multichar_long_layout_any_row_order(seed):
 def test_multichar_wide_and_stacked_layouts_agree():
     df, trts = _oats_subset()
     df = df.rename(columns={"grain": "Grain", "straw": "Straw"})
-    blocks = sorted(df.block.unique())
     G = df.pivot(index="trt", columns="block", values="Grain").loc[trts]
     S = df.pivot(index="trt", columns="block", values="Straw").loc[trts]
     head = "Variety\t" + "\t".join(f"Grain R{i + 1}" for i in range(8)) + "\t" + "\t".join(f"Straw R{i + 1}" for i in range(8))
@@ -324,7 +321,8 @@ def test_multichar_numeric_codes_and_clear_errors():
 # ------------------------------------------------------------------ Dunnett: exact multivariate-t integration
 def _ref_dunnett_cdf(d, ratios, df):
     """Independent reference: nested scipy.integrate.quad over chi(df) and the shared control component."""
-    from scipy import integrate, stats as st
+    from scipy import integrate
+    from scipy import stats as st
     r = np.asarray(ratios, float)
 
     def inner(s):

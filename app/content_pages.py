@@ -9,9 +9,9 @@ from pathlib import Path
 
 from content_compare import COMPARE, NOT_AFFILIATED, USE_CASES
 from content_glossary import GLOSSARY
-from content_guides import GUIDES, UPDATED as GUIDES_UPDATED
+from content_guides import GUIDES
 from seo_guides import CONTENT_UPDATED, CONTENT_UPDATED_TEXT
-from seo_pages import Pages, faq_ld, ld_script
+from seo_pages import Pages, faq_ld
 
 EMAIL = "shubhankar.kaushik2003@gmail.com"
 AUTHORS = ["Shubhankar Kaushik", "Shashank Kaushik"]

@@ -2,11 +2,8 @@
 calculations that the example asserts agree with the engine; none are typed by hand."""
 from __future__ import annotations
 
-from html import escape
-
 import numpy as np
 from scipy import stats
-
 from seo_examples import Example, fmt, html_table
 from seo_guides import _p
 

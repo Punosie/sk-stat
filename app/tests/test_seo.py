@@ -4,7 +4,6 @@ import json
 import re
 
 import pytest
-
 from modules import catalog
 from seo_content import META, SECTION_META
 
@@ -72,7 +71,6 @@ def test_every_seo_page_carries_the_disclaimer_line(client):
 # ------------------------------------------------------------------ long-form analysis pages (phase 2)
 import numpy as np
 from scipy import stats
-
 from seo_content import GUIDE
 from seo_examples import Example
 
@@ -253,6 +251,7 @@ def test_comparison_pages_state_independence_and_limits(client):
 
 def test_validation_table_rows_name_existing_test_files():
     from pathlib import Path
+
     from content_pages import VALIDATION
     tests = Path(__file__).parent
     for *_, ref in VALIDATION:

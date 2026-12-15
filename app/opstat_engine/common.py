@@ -2,7 +2,8 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Iterable
+from collections.abc import Iterable
+from typing import Any
 
 import numpy as np
 from scipy import stats
@@ -147,7 +148,7 @@ def _show_p_values(columns: list[str], rows: list[list[Any]]):
         if not marked:
             continue
 
-        def shows_same_p(q):
+        def shows_same_p(q, marked=marked):
             return all(q < len(r) and isinstance(r[q], (int, float, np.floating)) and math.isclose(r[q], m.p, rel_tol=1e-9)
                        for r, m in marked)
         if any(shows_same_p(q) for q in p_cols):

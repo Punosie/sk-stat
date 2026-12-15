@@ -12,7 +12,7 @@ from scipy import stats
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from opstat_engine import basic, designs, genetics  # noqa: E402
-from opstat_engine.compare import letter_groups, critical_values  # noqa: E402
+from opstat_engine.compare import critical_values, letter_groups  # noqa: E402
 
 rng = np.random.default_rng(42)
 

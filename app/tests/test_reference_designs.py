@@ -6,9 +6,8 @@ import re
 
 import numpy as np
 import pytest
-from scipy import stats
-
 from opstat_engine import designs
+from scipy import stats
 
 RNG = np.random.default_rng(7)
 T = lambda a, df: stats.t.ppf(1 - a / 2, df)

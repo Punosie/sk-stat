@@ -9,6 +9,7 @@ const store = {
   get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+  wipe(prefix) { try { Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ignore */ } },
 };
 
 const ICON = {
@@ -63,12 +64,49 @@ function announce(msg) {
   setTimeout(() => { s.textContent = msg; }, 50);
 }
 
-function toast(msg) {
+function toast(msg, action = null) {
   const t = $('#toast');
   t.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-btn';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { t.hidden = true; clearTimeout(toastTimer); action.run(); });
+    t.append(' ', b);
+  }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 8000) : 2200);
+}
+
+/* ------------------------------------------------------------------ recents and local data */
+const RECENT_KEY = 'opstat-recent';                 // { analysisId: last-used epoch ms }
+function touchRecent(id) {
+  const r = store.get(RECENT_KEY, {}) || {};
+  r[id] = Date.now();
+  store.set(RECENT_KEY, r);
+}
+function recentStamp(id) { const r = store.get(RECENT_KEY, {}) || {}; return Number(r[id]) || 0; }
+
+let forgetTimer;
+function forgetMyData(btn) {
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.textContent = 'Click again to forget';
+    clearTimeout(forgetTimer);
+    forgetTimer = setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Forget my data'; }, 4000);
+    return;
+  }
+  clearTimeout(forgetTimer);
+  btn.dataset.armed = '';
+  btn.textContent = 'Forget my data';
+  store.wipe('opstat-draft:');
+  store.del(RECENT_KEY);
+  try { sessionStorage.clear(); } catch (e) { /* ignore */ }
+  if (state.current) { clearAll(state.current); $('#draftSlot').innerHTML = ''; }
+  else if (!$('#home').hidden) showHome();
+  toast('Saved drafts and recent analyses forgotten');
 }
 
 /* ------------------------------------------------------------------ navigation */
@@ -317,7 +355,8 @@ function showHome() {
   openNav(false);
   const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
   const groups = [...new Set(state.modules.map(m => m.group))];
-  const recent = state.modules.filter(m => store.get(draftKey(m.id)));
+  const recent = state.modules.filter(m => store.get(draftKey(m.id)))
+    .sort((a, b) => recentStamp(b.id) - recentStamp(a.id));
   const home = $('#home');
   home.innerHTML = `
     <div class="hero">
@@ -579,6 +618,7 @@ function select(id, { push = true } = {}) {
   document.title = `${m.name} — SK Stat`;
   const big = m.fields.filter(f => f.type === 'textarea');
   const small = m.fields.filter(f => f.type !== 'textarea');
+  touchRecent(m.id);
   const draft = store.get(draftKey(m.id));
   $('#formCard').innerHTML = `
     <p class="crumb">${esc(m.group)}</p>
@@ -762,6 +802,7 @@ async function run() {
   const err = $('#err');
   err.innerHTML = '';
   state.running = true;
+  touchRecent(state.current.id);
   btn.disabled = true;
   btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(verb(state.current)[1])}</span>`;
   try {
@@ -1840,6 +1881,7 @@ function bind() {
     if (e.target.closest('[data-home=browse]')) $('#allAnalyses').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
+  $('#forgetBtn').addEventListener('click', e => forgetMyData(e.currentTarget));
   const card = $('#formCard');
   card.addEventListener('submit', e => { e.preventDefault(); run(); });
   card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); saveDraft(); });
@@ -1854,12 +1896,22 @@ function bind() {
     if (act === 'upload') { const fi = $('#fileInput'); fi.dataset.target = b.dataset.target; fi.value = ''; fi.click(); }
     else if (act === 'example-all') {
       // the example is a whole set: data together with its counts, levels, names and options
+      const prev = getValues(), hadDraft = !!store.get(draftKey(m.id));
       store.del(draftKey(m.id)); setValues(defaults(m)); $('#draftSlot').innerHTML = '';
       $$('textarea', card).forEach(updateStatus); $('#err').innerHTML = '';
-      toast('Example loaded into every field');
+      toast('Example loaded into every field.', { label: 'Undo', run: () => {
+        if (state.current !== m) return;
+        setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft();
+        if (hadDraft) showDraftPill();
+        toast('Restored');
+      } });
     } else if (act === 'clear-all') {
+      const prev = getValues();
       clearAll(m);
-      toast('All fields cleared');
+      toast('Cleared.', { label: 'Undo', run: () => {
+        if (state.current !== m) return;
+        setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft(); toast('Restored');
+      } });
     } else if (act === 'pick') {
       if (b.getAttribute('aria-expanded') === 'true') closePicks(); else openPick(b);
     } else if (act === 'info') {

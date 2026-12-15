@@ -11,7 +11,6 @@ from scipy import stats
 from .common import Result, sig_mark
 
 
-
 def _design(x1, x2):
     return np.column_stack([np.ones_like(x1), x1, x2, x1 ** 2, x2 ** 2, x1 * x2])
 

@@ -12,7 +12,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, f_test, labels, sig_mark, t_crit
+from .common import Result, f_test, labels, sig_mark
 from .designs import ANOVA_COLS, _anova_rows, rbd_core
 
 K_SELECTION = {5: 2.06, 10: 1.76, 1: 2.64}  # selection differential (standardised)

@@ -3,10 +3,9 @@ import base64
 import io
 
 import pytest
-from openpyxl import load_workbook
-
 from fileio import _number_format, export_xlsx
 from modules import BY_ID
+from openpyxl import load_workbook
 
 # 1 x 1 white PNG
 PNG = base64.b64encode(bytes.fromhex(

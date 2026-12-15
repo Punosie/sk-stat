@@ -9,7 +9,6 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
-
 from fileio import data_sheet_xlsx, parse_upload
 from helpers import tsv
 from modules import BY_ID

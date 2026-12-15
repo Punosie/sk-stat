@@ -1,13 +1,26 @@
 """Module registry: describes every analysis (for the UI) and maps form input to engine calls."""
 from __future__ import annotations
 
+import functools
 import re
 
 import numpy as np
-
 from field_info import info_for, options_for
-from opstat_engine import (basic, breeding, convert, designs, genetics, longform, multichar, multivariate,
-                           nonparametric, planning, prism, probit, rsm)
+from opstat_engine import (
+    basic,
+    breeding,
+    convert,
+    designs,
+    genetics,
+    longform,
+    multichar,
+    multivariate,
+    nonparametric,
+    planning,
+    prism,
+    probit,
+    rsm,
+)
 from opstat_engine.common import Result, parse_blocks, parse_matrix, strip_headings, to_number
 
 METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
@@ -1176,7 +1189,9 @@ def _explain(m, fields: dict, e: Exception) -> str:
     return msg
 
 
+@functools.cache
 def catalog():
+    """Built once per process. Callers must treat the result as read-only."""
     out = []
     for m in MODULES:
         entry = {k: v for k, v in m.items() if k != "run"}

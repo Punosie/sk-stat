@@ -3,7 +3,6 @@ and bad input (must be a 400 with a message, never a 500). Results must not cont
 import math
 
 import pytest
-
 from modules import MODULES
 
 IDS = [m["id"] for m in MODULES]

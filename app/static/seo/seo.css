@@ -26,3 +26,23 @@
 .seo-qa { padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
 .seo-qa:last-of-type { border-bottom: 0; }
 .seo-qa h2 { margin-top: 18px; }
+.seo-disclaimer { margin: 28px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.seo-table { overflow-x: auto; margin: 10px 0 14px; }
+.seo-table table { border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.seo-table th, .seo-table td { border: 1px solid var(--line); padding: 4px 10px; text-align: right; white-space: nowrap; }
+.seo-table thead th { background: var(--surface-2); text-align: center; }
+.seo-table tbody th { text-align: left; background: var(--surface-2); font-weight: 600; }
+.seo-table td:first-child { text-align: left; }
+.seo-formula { margin: 6px 0; padding: 8px 14px; border-left: 3px solid var(--primary); background: var(--surface-2);
+  border-radius: 0 8px 8px 0; font-size: 15.5px; overflow-x: auto; }
+.seo-formula small { display: block; color: var(--muted); font-size: 13px; }
+.seo-doc code { font-size: 13.5px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+.seo-doc ol, .seo-doc ul { max-width: 110ch; }
+.seo-answer { font-size: 17px; max-width: 90ch; }
+.seo-meta { font-size: 13px; color: var(--muted); }
+.seo-cite { white-space: pre-wrap; overflow-x: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); font-size: 13.5px; line-height: 1.55; }
+.seo-term { padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
+.seo-term h2 { margin-top: 18px; }
+.seo-term:target h2 a { color: var(--primary); }
+.seo-doc h3 { font-size: 15.5px; margin: 14px 0 4px; }

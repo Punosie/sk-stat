@@ -11,7 +11,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, f_test, labels, sig_mark
+from .common import Result, f_test, labels, p_text, sig_mark
 from .designs import ANOVA_COLS, rbd_core
 
 
@@ -213,8 +213,8 @@ def generation_mean(rows: list[list[float]], spread: str = "var") -> Result:
     res.table("Goodness of fit of the additive-dominance model",
               ["Generation", "Observed", "Expected", "Weight 1/V", "Contribution to χ²"],
               [[gname, y[i], fit[i], W[i], W[i] * (y[i] - fit[i]) ** 2] for i, gname in enumerate(GENERATIONS)]
-              + [[f"Total χ² (3 df, p = {pchi:.4g})", None, None, None, chi]])
-    res.note(f"χ² = {chi:.4f} on 3 df, p = {pchi:.4g}: the additive-dominance model is "
+              + [[f"Total χ² (3 df, p = {p_text(pchi)})", None, None, None, chi]])
+    res.note(f"χ² = {chi:.4f} on 3 df, p = {p_text(pchi)}: the additive-dominance model is "
              + ("inadequate — epistasis is present (see the six-parameter model)." if pchi < 0.05 else
                 "adequate — no evidence of epistasis."), "Joint scaling test")
 

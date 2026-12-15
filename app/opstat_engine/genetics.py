@@ -79,8 +79,10 @@ def genetic_parameters(traits: list[list[list[float]]], names: list[str] | None 
     res.table("Variability parameters",
               ["Character", "Mean", "Min (genotype mean)", "Max (genotype mean)", "σ²g", "σ²e", "σ²p", "GCV (%)",
                "PCV (%)", "h² (bs) %", f"GA ({intensity}%)", "GA as % of mean"], rows)
-    res.note("σ²g = (Mg − Me)/r; σ²p = σ²g + σ²e; h²(bs) = σ²g/σ²p; GA = k·σp·h² with k = "
-             f"{k_sel} at {intensity}% selection intensity. Classification (Sivasubramanian & Menon 1973): "
+    res.note("σ²g = (Mg − Me)/r; σ²p = σ²g + σ²e; h²(bs) = σ²g/σ²p; GA = k·σp·h² with the textbook standardised selection "
+             f"differential k = {k_sel} at {intensity}% selection intensity (Johnson et al. 1955 convention used in "
+             "Indian theses: k = 2.06 at 5%, 1.76 at 10%, 2.64 at 1%; the exact normal values are 2.0627, 1.7550 and "
+             "2.6652). Classification (Sivasubramanian & Menon 1973): "
              "CV <10% low, 10–20% moderate, >20% high; h² (Robinson et al. 1949): <30% low, 30–60% moderate, "
              ">60% high; GAM (Johnson et al. 1955): <10% low, 10–20% moderate, >20% high.")
     if nonpos:
@@ -274,6 +276,9 @@ def line_tester(crosses: list[list[float]], l: int, t: int, parents: list[list[f
                ["GCA testers", se_gt, math.sqrt(2 * mse / (r * l))],
                ["SCA", se_s, math.sqrt(2 * mse / r)]])
     ML, MT = L_ss / dfL, T_ss / dfT
+    # Cov H.S. (average) as published by Singh & Chaudhary (1985) and computed by R agricolae::lineXtester:
+    # [((l − 1)ML + (t − 1)MT)/(l + t − 2) − MLT] / [r(2lt − l − t)]. Kept on purpose so results match the textbook,
+    # agricolae and the software theses are checked against.
     cov_hs = (((l - 1) * ML + (t - 1) * MT) / (l + t - 2) - MLT) / (r * (2 * l * t - l - t))
     var_sca = (MLT - mse) / r
     rows = [["σ²GCA (Cov HS, average)", cov_hs], ["σ²SCA", var_sca],

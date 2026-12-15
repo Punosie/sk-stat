@@ -10,7 +10,9 @@ import numpy as np
 from scipy import optimize, stats
 
 from .common import Result, Sig, labels
-from .compare import srange_cdf, srange_ppf
+from .compare import dunnett_crit, dunnett_pvalue, srange_cdf, srange_ppf
+
+_Z975 = float(stats.norm.ppf(0.975))  # exact 97.5% normal quantile (1.959964...), not the rounded 1.96
 
 POSTHOC = {"tukey": "Tukey", "bonferroni": "Bonferroni", "sidak": "Šidák", "holm": "Holm-Šidák",
            "dunnett": "Dunnett (vs control)", "fisher": "Fisher's LSD (uncorrected)"}
@@ -225,7 +227,7 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
               [[nm, len(g), g.mean(), g.std(ddof=1), g.std(ddof=1) / math.sqrt(len(g)),
                 g.mean() - _err(g, "ci"), g.mean() + _err(g, "ci")] for nm, g in zip(names, gs)])
     res.table("ANOVA table", ["Source of variation", "SS", "DF", "MS", "F (DFn, DFd)", "P value", "Summary"],
-              [["Treatment (between columns)", ssb, dfb, msb, f"F ({dfb}, {dfw}) = {F:.4g}", p, stars(p)],
+              [["Treatment (between columns)", ssb, dfb, msb, f"F ({dfb}, {dfw}) = {F:.4f}", p, stars(p)],
                ["Residual (within columns)", ssw, dfw, msw, None, None, None],
                ["Total", ssb + ssw, int(N - 1), None, None, None, None]])
     # Welch's ANOVA (unequal variances)
@@ -243,7 +245,7 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
         bt = stats.bartlett(*gs)
         rows_v = [["Brown-Forsythe test", float(bf.statistic), f"({k - 1}, {dfw})", float(bf.pvalue), stars(bf.pvalue)],
                   ["Bartlett's test", float(bt.statistic), str(k - 1), float(bt.pvalue), stars(bt.pvalue)],
-                  ["Welch's ANOVA (does not assume equal SDs)", float(Fw), f"({k - 1}, {dfw2:.2f})", pw, stars(pw)]]
+                  ["Welch's ANOVA (does not assume equal SDs)", float(Fw), f"({k - 1}, {dfw2:.4f})", pw, stars(pw)]]
         res.table("Equal-variance tests and Welch's ANOVA", ["Test", "Statistic", "DF", "P value", "Summary"], rows_v)
     res.table("Goodness of fit", ["R squared", "Number of groups", "Total values"], [[ssb / (ssb + ssw), k, int(N)]])
     if posthoc and posthoc != "none":
@@ -251,14 +253,16 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
         if posthoc == "dunnett":
             ci = max(1, min(int(control), k)) - 1
             others = [i for i in range(k) if i != ci]
-            dn = stats.dunnett(*[gs[i] for i in others], control=gs[ci])
-            cint = dn.confidence_interval(0.95)
+            ratios = [ns[i] / ns[ci] for i in others]
+            crit = dunnett_crit(ratios, dfw, 0.95)
             rows = []
-            for n_, i in enumerate(others):
+            for i in others:
                 d = means[i] - means[ci]
-                rows.append([f"{names[i]} vs. {names[ci]}", d, float(cint.low[n_]), float(cint.high[n_]),
-                             float(dn.statistic[n_]), float(dn.pvalue[n_]), stars(dn.pvalue[n_]),
-                             "Yes" if dn.pvalue[n_] <= 0.05 else "No"])
+                se_d = math.sqrt(msw * (1 / ns[i] + 1 / ns[ci]))
+                t_d = d / se_d
+                p_d = dunnett_pvalue(t_d, ratios, dfw)
+                rows.append([f"{names[i]} vs. {names[ci]}", d, d - crit * se_d, d + crit * se_d,
+                             float(t_d), p_d, stars(p_d), "Yes" if p_d <= 0.05 else "No"])
             stat_lab = "t"
         else:
             rows, _ = _pairwise(posthoc, names, means, ns, msw, dfw)
@@ -346,7 +350,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
         F = (ss / df) / mse
         p = float(stats.f.sf(F, df, dfe))
         stats_out[src] = (ss, df, F, p)
-        rows.append([src, ss, df, ss / df, f"F ({df}, {dfe}) = {F:.4g}", p, stars(p), ss / sst * 100])
+        rows.append([src, ss, df, ss / df, f"F ({df}, {dfe}) = {F:.4f}", p, stars(p), ss / sst * 100])
     rows.append(["Residual", sse, dfe, mse, None, None, None, sse / sst * 100])
     res.table("ANOVA table (Type III sums of squares)", ["Source of variation", "SS", "DF", "MS", "F (DFn, DFd)",
                                                           "P value", "Summary", "% of total variation"], rows)
@@ -354,7 +358,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
     res.table("Data summary", ["Number of rows", "Number of column groups", "Total values", "Balanced"],
               [[a, b, N, "Yes" if balanced else "No (Type III SS used)"]])
     res.table("Cell means", [f"{A} \\ {B}"] + [f"{c} (mean ± SD, n)" for c in cn],
-              [[rn[i]] + [f"{cells[(i, j)].mean():.4g} ± {cells[(i, j)].std(ddof=1) if len(cells[(i, j)]) > 1 else 0:.4g} "
+              [[rn[i]] + [f"{cells[(i, j)].mean():.4f} ± {cells[(i, j)].std(ddof=1) if len(cells[(i, j)]) > 1 else 0:.4f} "
                            f"(n={len(cells[(i, j)])})" for j in range(b)] for i in range(a)])
     if posthoc and posthoc != "none" and posthoc in ("tukey", "sidak", "bonferroni", "fisher"):
         out = []
@@ -403,7 +407,7 @@ def fisher_exact(table: list[list[float]]) -> Result:
     if a_ + b_ > 0 and c_ + d_ > 0 and c_ > 0 and a_ > 0:
         rr = (a_ / (a_ + b_)) / (c_ / (c_ + d_))
         se = math.sqrt(1 / a_ - 1 / (a_ + b_) + 1 / c_ - 1 / (c_ + d_))
-        eff.append(["Relative risk (Katz log method)", rr, rr * math.exp(-1.96 * se), rr * math.exp(1.96 * se)])
+        eff.append(["Relative risk (Katz log method)", rr, rr * math.exp(-_Z975 * se), rr * math.exp(_Z975 * se)])
     res.table("Effect size", ["Measure", "Value", "95% CI lower", "95% CI upper"], eff)
     res.note("The conditional maximum-likelihood odds ratio and its exact interval match R's fisher.test.")
     res.data("p", p)
@@ -549,7 +553,7 @@ def survival(records: list[tuple[float, int, str]]) -> Result:
             hr = (O[0] / Ex[0]) / (O[1] / Ex[1])
             sl = math.sqrt(1 / Ex[0] + 1 / Ex[1])
             res.table("Hazard ratio (log-rank, O/E method)", ["Ratio", "Hazard ratio", "95% CI lower", "95% CI upper"],
-                      [[f"{groups[0]} / {groups[1]}", hr, hr * math.exp(-1.96 * sl), hr * math.exp(1.96 * sl)]])
+                      [[f"{groups[0]} / {groups[1]}", hr, hr * math.exp(-_Z975 * sl), hr * math.exp(_Z975 * sl)]])
         res.data("logrank", {"chi": chi, "p": p})
     res.chart("step", "Survival curves (Kaplan-Meier)", {"xlabel": "Time", "ylabel": "Fraction surviving", "series": series})
     res.data("median", [s[3] for s in summ])

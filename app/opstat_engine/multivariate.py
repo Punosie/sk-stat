@@ -100,7 +100,7 @@ def pca(columns: list[list[float]], names: list[str] | None = None, scores: bool
               ["Variable"] + pcs + [f"Communality (first {keep} PC{'s' if keep > 1 else ''})"],
               [[names[j]] + list(load[j]) + [float((load[j, :keep] ** 2).sum())] for j in range(k)])
     res.note(f"Kaiser criterion: retain components with eigenvalue > 1 — here {int((vals > 1).sum())} "
-             f"component(s), explaining {pct[vals > 1].sum():.2f}% of the total variance. The analysis uses the "
+             f"component(s), explaining {pct[vals > 1].sum():.4f}% of the total variance. The analysis uses the "
              "correlation matrix (variables standardised to mean 0, SD 1), so variables measured in different "
              "units contribute equally; the eigenvalues sum to the number of variables. A variable with a large "
              "absolute loading (≈ |0.6| or more) is strongly represented by that component. The sign of a "

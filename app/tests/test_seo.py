@@ -1,0 +1,274 @@
+"""Search-engine pages: titles and descriptions fit search results, META ids exist, every page is well formed."""
+import html
+import json
+import re
+
+import pytest
+
+from modules import catalog
+from seo_content import META, SECTION_META
+
+
+def _title(page):
+    return html.unescape(re.search(r"<title>(.*?)</title>", page, re.S).group(1))
+
+
+def _description(page):
+    return html.unescape(re.search(r'<meta name="description" content="(.*?)">', page, re.S).group(1))
+
+
+IDS = [m["id"] for m in catalog()]
+
+
+def test_meta_ids_exist_in_catalog():
+    assert set(META) <= set(IDS), sorted(set(META) - set(IDS))
+
+
+def test_keyword_file_pages_have_meta():
+    needed = ("mannwhitney transform gcorr lxt power rbd crd split strip splitsplit factorial genparam path diallel "
+              "stability oneway twoway survival probit doseresp kruskal").split()
+    assert [i for i in needed if i not in META] == []
+
+
+def test_section_meta_covers_every_group():
+    assert {m["group"] for m in catalog()} <= set(SECTION_META)
+
+
+@pytest.mark.parametrize("mid", IDS)
+def test_analysis_page_title_and_description_lengths(client, mid):
+    page = client.get(f"/analyses/{mid}").text
+    assert len(_title(page)) <= 60, _title(page)
+    assert 50 <= len(_description(page)) <= 155, _description(page)
+
+
+def test_index_faq_and_section_titles(client):
+    paths = ["/analyses", "/faq"] + [f"/analyses/section/{s}" for s in
+                                     ("experimental-designs", "plant-breeding-and-genetics", "basic-statistics")]
+    for path in paths:
+        page = client.get(path).text
+        assert len(_title(page)) <= 60, (path, _title(page))
+        assert len(_description(page)) <= 155, path
+
+
+def test_meta_titles_are_distinct():
+    titles = [t for t, _ in META.values()]
+    assert len(titles) == len(set(titles))
+
+
+def test_home_head(client):
+    page = client.get("/").text
+    assert len(_title(page)) <= 60 and len(_description(page)) <= 155
+    blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+    types = {json.loads(b)["@type"] for b in blocks}
+    assert {"WebApplication", "WebSite", "Organization"} <= types
+
+
+def test_every_seo_page_carries_the_disclaimer_line(client):
+    for path in ("/analyses", "/faq", "/analyses/rbd"):
+        page = client.get(path).text
+        assert "Results are provided as is" in page and 'href="/disclaimer"' in page
+
+
+# ------------------------------------------------------------------ long-form analysis pages (phase 2)
+import numpy as np
+from scipy import stats
+
+from seo_content import GUIDE
+from seo_examples import Example
+
+
+def _text(page):
+    return html.unescape(re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", page)))
+
+
+def _ld_blocks(page):
+    return [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)]
+
+
+def test_guide_ids_exist_and_cover_priority_pages():
+    assert set(GUIDE) <= set(IDS)
+    priority = ("mannwhitney transform gcorr lxt power rbd crd split splitsplit genparam probit oneway twoway kruskal "
+                "survival").split()
+    assert [i for i in priority if i not in GUIDE] == []
+
+
+@pytest.mark.parametrize("mid", list(GUIDE))
+def test_guide_page_structure(client, mid):
+    g = GUIDE[mid]
+    assert 40 <= len(g["intro"].split()) <= 60, len(g["intro"].split())
+    page = client.get(f"/analyses/{mid}").text
+    for heading in ("Formulas", "How to do it in SK Stat", "Worked example", "How to interpret the result", "Assumptions",
+                    "Frequently asked questions"):
+        assert f"<h2>{heading}</h2>" in page, heading
+    assert page.count("<h1>") == 1
+    faq = [b for b in _ld_blocks(page) if b["@type"] == "FAQPage"]
+    assert len(faq) == 1 and 3 <= len(faq[0]["mainEntity"]) <= 5
+    visible = _text(page)
+    for q in faq[0]["mainEntity"]:                      # structured data only for content the visitor can see
+        assert html.unescape(q["acceptedAnswer"]["text"]) in visible
+        assert q["name"] in visible
+    assert not re.search(r"\bnan\b", visible, re.I) and "<td>None</td>" not in page
+
+
+def test_examples_match_independent_calculations():
+    mw = Example("mannwhitney")
+    x = [float(r.split("\t")[0]) for r in mw.fields["data"].splitlines()]
+    y = [float(r.split("\t")[1]) for r in mw.fields["data"].splitlines()]
+    ref = stats.mannwhitneyu(x, y, method="exact")
+    assert mw.raw("Result", "", "U₁") == ref.statistic == 25
+    assert mw.raw("Result", "", "p (exact)") == pytest.approx(ref.pvalue, abs=5e-4)
+
+    kw = Example("kruskal")
+    groups = [[float(v) for v in col] for col in zip(*[r.split("\t") for r in kw.fields["data"].splitlines()])]
+    h = stats.kruskal(*groups)
+    assert kw.raw("Result", "", "H (corrected)") == pytest.approx(h.statistic, abs=5e-4)
+    assert kw.raw("Result", "", "p-value") == pytest.approx(h.pvalue, abs=5e-5)
+
+    rbd = Example("rbd")
+    ems, dfe = rbd.raw("ANOVA", "Error", "MSS"), rbd.raw("ANOVA", "Error", "df")
+    assert rbd.raw("SE and C.D.", "Treatments", "C.D. (5%)") == pytest.approx(
+        stats.t.ppf(0.975, dfe) * np.sqrt(2 * ems / 3), rel=2e-4)
+    assert rbd.raw("SE and C.D.", "Treatments", "SE(m) ±") == pytest.approx(np.sqrt(ems / 3), rel=2e-4)
+
+    tr = Example("transform", data="0\t5\n10\t25\n50\t75\n90\t100", kind="arcsine")
+    out = np.array(tr.sec("Transformed data")["rows"], float)
+    assert out == pytest.approx(np.degrees(np.arcsin(np.sqrt(np.array([[0, 5], [10, 25], [50, 75], [90, 100]]) / 100))),
+                                abs=5e-5)
+
+    gp = Example("genparam")
+    mg, me = gp.raw("ANOVA", "Yield", "Genotypes"), gp.raw("ANOVA", "Yield", "Error")
+    vg, vp_ = (mg - me) / 3, (mg - me) / 3 + me
+    assert gp.raw("Variability", "Yield", "GCV (%)") == pytest.approx(np.sqrt(vg) / 30.15 * 100, rel=2e-4)
+    assert gp.raw("Variability", "Yield", "GA (5%)") == pytest.approx(2.06 * np.sqrt(vp_) * vg / vp_, rel=2e-4)
+
+    pw = Example("power")
+    assert pw.raw("Power by number", "11", "Noncentrality λ") == pytest.approx(11 * 9 ** 2 / 2 / 5.4 ** 2, rel=1e-4)
+    assert pw.raw("Power by number", "11", "Error df") == 5 * 10
+
+    sv = Example("survival")
+    assert sv.raw("Kaplan-Meier estimate — Maintained", "9", "Survival") == pytest.approx(1 - 1 / 11, abs=5e-5)
+
+
+# ------------------------------------------------------------------ every indexed page (phases 3 and 4)
+from content_compare import COMPARE, USE_CASES
+from content_glossary import GLOSSARY
+from content_guides import GUIDES
+
+
+def _sitemap_paths(client):
+    xml = client.get("/sitemap.xml").text
+    return [p for p in re.findall(r"<loc>https?://[^/]+(/[^<]*)</loc>", xml)]
+
+
+def test_sitemap_lists_new_pages_and_every_url_is_a_good_page(client):
+    paths = _sitemap_paths(client)
+    assert len(paths) == len(set(paths))
+    need = ["/", "/analyses", "/faq", "/about", "/contact", "/validation", "/cite", "/changelog", "/glossary", "/guides",
+            "/disclaimer"]
+    need += [f"/guides/{g['slug']}" for g in GUIDES] + [f"/compare/{c['slug']}" for c in COMPARE]
+    need += [f"/use-cases/{c['slug']}" for c in USE_CASES] + [f"/analyses/{m}" for m in IDS]
+    assert [p for p in need if p not in paths] == []
+    for path in paths:
+        r = client.get(path)
+        assert r.status_code == 200, path
+        page = r.text
+        if path in ("/disclaimer", "/terms", "/privacy", "/licenses"):
+            continue                                       # legal pages are maintained separately
+        assert page.count("<h1") == 1, path
+        assert len(re.findall(r'<link rel="canonical" href="https?://[^"]+">', page)) == 1, path
+        assert len(_title(page)) <= 60, (path, _title(page))
+        assert len(_description(page)) <= 155, (path, len(_description(page)))
+        assert "Results are provided as is" in page or path == "/", path
+        blocks = re.findall(r'<script type="application/ld\+json">(.*?)</script>', page, re.S)
+        assert blocks, path
+        for b in blocks:
+            json.loads(b)                                  # valid JSON
+
+
+def test_every_seo_page_has_organization_website_and_breadcrumbs(client):
+    for path in ("/about", "/guides", f"/guides/{GUIDES[0]['slug']}", f"/compare/{COMPARE[0]['slug']}", "/analyses/rbd", "/glossary"):
+        types = {b["@type"] for b in _ld_blocks(client.get(path).text)}
+        assert {"Organization", "WebSite", "BreadcrumbList"} <= types, (path, types)
+
+
+def test_guides_have_dated_structured_data_and_visible_faq(client):
+    for g in GUIDES:
+        page = client.get(f"/guides/{g['slug']}").text
+        types = {b["@type"]: b for b in _ld_blocks(page)}
+        art = types.get("HowTo") or types.get("Article")
+        assert art and art["dateModified"] and "FAQPage" in types, g["slug"]
+        assert 40 <= len(g["intro"].split()) <= 60, (g["slug"], len(g["intro"].split()))
+        assert "Worked example" in page or g.get("table"), g["slug"]
+        assert "unavailable" not in page, g["slug"]
+        visible = _text(page)
+        for q in types["FAQPage"]["mainEntity"]:
+            assert q["name"] in visible and q["acceptedAnswer"]["text"] in visible
+
+
+def test_glossary_has_defined_terms_and_anchors(client):
+    page = client.get("/glossary").text
+    ld = next(b for b in _ld_blocks(page) if b["@type"] == "DefinedTermSet")
+    assert len(ld["hasDefinedTerm"]) == len(GLOSSARY)
+    for i, *_ in GLOSSARY:
+        assert f'id="{i}"' in page
+    for term in ("SE(m)", "C.D.", "C.V.", "LSD", "DMRT", "Tukey", "Satterthwaite", "GCV", "GCA"):
+        assert term in _text(page)
+
+
+def test_internal_links_resolve(client):
+    paths = set(_sitemap_paths(client))
+    anchors = {g[0] for g in GLOSSARY}
+    for path in sorted(paths):
+        if path in ("/disclaimer", "/terms", "/privacy", "/licenses"):
+            continue
+        page = client.get(path).text
+        for href, frag in set(re.findall(r'href="(/[^"#?]*)(#[^"]*)?"', page)):
+            if href.startswith("/static/") or href in ("/", ""):
+                continue
+            assert href in paths or href in ("/api/template",), (path, href)
+            if href == "/glossary" and frag:
+                assert frag[1:] in anchors, (path, frag)
+
+
+def test_llms_files_list_the_new_pages(client):
+    for url in ("/llms.txt", "/llms-full.txt"):
+        txt = client.get(url).text
+        for needle in ("/about", "/validation", "/cite", "/guides/", "/compare/opstat-alternative", "/use-cases/", "/glossary"):
+            assert needle in txt, (url, needle)
+
+
+def test_footers_link_to_the_trust_pages(client):
+    for path in ("/", "/analyses", "/about"):
+        page = client.get(path).text
+        for href in ("/guides", "/about", "/validation", "/cite"):
+            assert f'href="{href}"' in page, (path, href)
+
+
+def test_comparison_pages_state_independence_and_limits(client):
+    for c in COMPARE:
+        text = _text(client.get(f"/compare/{c['slug']}").text)
+        assert "not affiliated" in text and "does not" in text
+        assert not re.search(r"\b(worse|inferior|bad|terrible)\b", text, re.I)
+
+
+def test_validation_table_rows_name_existing_test_files():
+    from pathlib import Path
+    from content_pages import VALIDATION
+    tests = Path(__file__).parent
+    for *_, ref in VALIDATION:
+        for part in ref.split(";"):
+            fname, _, names = part.partition(":")
+            path = tests / fname.strip()
+            assert path.exists(), part
+            src = path.read_text(encoding="utf-8")
+            for name in re.findall(r"test_\w+", names):
+                assert f"def {name}" in src, (fname, name)
+
+
+def test_no_page_links_the_owners_github(client):
+    """The site never links the owner's GitHub (third-party attributions on /licenses point elsewhere)."""
+    paths = set(_sitemap_paths(client)) | {"/", "/llms.txt", "/llms-full.txt"}
+    for path in sorted(paths):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert "github.com/punosie" not in r.text.lower(), path

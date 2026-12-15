@@ -81,18 +81,21 @@ def test_python_jargon_is_translated():
 
 # ------------------------------------------------------------------ p values instead of marks
 def test_fmt_p():
-    assert fmt_p(1e-9) == "< 0.001" and fmt_p(0.0009999) == "< 0.001"
+    assert fmt_p(1e-9) == "< 0.0001" and fmt_p(0.00009999) == "< 0.0001"
+    assert fmt_p(0.0001) == 0.0001 and fmt_p(0.0009999) == 0.001 and fmt_p(0.00049) == 0.0005
     assert fmt_p(0.001) == 0.001 and fmt_p(0.012345) == 0.0123 and fmt_p(0.5) == 0.5
+    from opstat_engine.common import p_text
+    assert p_text(1e-9) == "< 0.0001" and p_text(0.00012345) == "0.0001" and p_text(0.012345) == "0.0123"
 
 
 def test_marks_become_p_values():
     res = Result("t")
-    res.table("A", ["Source", "F", "p-value", "Sig."], [["T", 9.1, 0.0004, sig_mark(0.0004)],
+    res.table("A", ["Source", "F", "p-value", "Sig."], [["T", 9.1, 0.00004, sig_mark(0.00004)],
                                                        ["R", 1.2, 0.3456, sig_mark(0.3456)]])
     res.table("B", ["Pair", "r", "Sig."], [["x–y", 0.8, sig_mark(0.02)]])
     a, b = [s for s in res.to_dict()["sections"]]
     assert a["columns"] == ["Source", "F", "p-value"]                     # duplicate marks column dropped
-    assert [r[2] for r in a["rows"]] == ["< 0.001", 0.3456]
+    assert [r[2] for r in a["rows"]] == ["< 0.0001", 0.3456]
     assert b["columns"] == ["Pair", "r", "p-value"] and b["rows"][0][2] == 0.02
     assert res.raw_rows("A")[0][3] == "**"                               # unrounded rows are unchanged
 

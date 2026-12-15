@@ -25,6 +25,8 @@ from pydantic import BaseModel
 from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx,
                     parse_upload)
 from modules import BY_ID, catalog, explain_error
+from content_pages import Content
+from seo_guides import GUIDE
 from seo_pages import Pages
 from opstat_engine import __version__
 
@@ -90,6 +92,7 @@ SITE_URL = os.environ.get("SITE_URL", "https://sk-stat.vercel.app").rstrip("/")
 # Google Search Console "HTML tag" verification: set GOOGLE_SITE_VERIFICATION to the content="…" value it gives you
 GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
 SEO = Pages(ROOT, SITE_URL, __version__)
+CONTENT = Content(SEO, ROOT)
 
 
 # search engines and AI assistants that may read the site (listed so their operators see an explicit welcome)
@@ -109,17 +112,44 @@ def robots():
 @app.get("/llms.txt", include_in_schema=False)
 def llms_txt():
     """Short guide to the site for AI assistants (llmstxt.org convention)."""
-    return Response(SEO.llms(), media_type="text/plain; charset=utf-8")
+    return Response(SEO.llms(extra=CONTENT.llms_lines()), media_type="text/plain; charset=utf-8")
 
 
 @app.get("/llms-full.txt", include_in_schema=False)
 def llms_full_txt():
-    return Response(SEO.llms(full=True), media_type="text/plain; charset=utf-8")
+    return Response(SEO.llms(full=True, extra=CONTENT.llms_lines(full=True)), media_type="text/plain; charset=utf-8")
 
 
 @app.get("/faq", response_class=HTMLResponse, include_in_schema=False)
 def faq_page():
     return HTMLResponse(SEO.faq())
+
+
+def _content_page(path: str):
+    page = CONTENT.render(path)
+    if page is None:
+        raise HTTPException(404, "No such page")
+    return HTMLResponse(page)
+
+
+for _path in CONTENT.static:                                  # /about, /contact, /validation, /cite, /changelog, /glossary, /guides
+    app.add_api_route(_path, (lambda p: lambda: _content_page(p))(_path), methods=["GET"], response_class=HTMLResponse,
+                      include_in_schema=False)
+
+
+@app.get("/guides/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def guide_page(slug: str):
+    return _content_page(f"/guides/{slug}")
+
+
+@app.get("/compare/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def compare_page(slug: str):
+    return _content_page(f"/compare/{slug}")
+
+
+@app.get("/use-cases/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def use_case_page(slug: str):
+    return _content_page(f"/use-cases/{slug}")
 
 
 # old or alternative addresses that should send visitors (and search engines) to the canonical site
@@ -178,19 +208,34 @@ def analysis_page(mid: str):
     return HTMLResponse(page)
 
 
+def _mtime(sources: list[Path]) -> float:
+    """Newest modification time of the files (or of the files in a folder) a page is built from."""
+    times = []
+    for src in sources:
+        if src.is_dir():
+            times += [f.stat().st_mtime for f in src.rglob("*.py")]
+        elif src.exists():
+            times.append(src.stat().st_mtime)
+    return max(times) if times else time.time()
+
+
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     """The pages a search engine should index. Analyses live behind #fragments on the home page, so they are part
-    of '/' rather than separate entries."""
+    of '/' rather than separate entries. Each page's lastmod is the modification time of the files it is built from."""
     static = ROOT / "static"
-    pages = [("/", static / "index.html", "weekly", "1.0")] + \
-            [(path, ROOT / "modules.py", "monthly", "0.8" if path.count("/") == 2 else "0.7") for path in SEO.urls()] + \
-            [(f"/{slug}", static / "legal" / f"{slug}.html", "yearly", "0.3") for slug in LEGAL]
+    pages = [("/", [static / "index.html"], "weekly", "1.0")]
+    for path in SEO.urls():
+        mid = path.rsplit("/", 1)[-1]
+        srcs = [ROOT / "modules.py", ROOT / "seo_content.py"] + ([ROOT / "seo_guides.py"] if mid in GUIDE else [])
+        pages.append((path, srcs, "monthly", "0.8" if path.count("/") == 2 else "0.7"))
+    pages += CONTENT.entries()
+    pages += [(f"/{slug}", [static / "legal" / f"{slug}.html"], "yearly", "0.3") for slug in LEGAL]
     urls = "".join(
         f"  <url><loc>{SITE_URL}{path}</loc>"
-        f"<lastmod>{datetime.fromtimestamp(src.stat().st_mtime, timezone.utc).date().isoformat()}</lastmod>"
+        f"<lastmod>{datetime.fromtimestamp(_mtime(srcs), timezone.utc).date().isoformat()}</lastmod>"
         f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>\n"
-        for path, src, freq, prio in pages)
+        for path, srcs, freq, prio in pages)
     xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
     return Response(xml, media_type="application/xml")
 

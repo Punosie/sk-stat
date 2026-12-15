@@ -1247,6 +1247,40 @@ function errorAction() {
   }
 }
 
+/** One-click fixes under a failed assumption check: a transformation, or the non-parametric test for the layout. */
+const FIX_NONPAR = { crd: 'kruskal', rbd: 'friedman' };   // same boxes and layout, so the data carries over
+function fixButtons(sec) {
+  if (sec.heading !== 'Assumption checks') return '';
+  const vi = sec.columns.indexOf('Verdict');
+  if (vi < 0 || !sec.rows.some(r => r[vi] === 'Check')) return '';
+  return `<div class="alert-actions assume-fix"><span class="muted small">A check failed. You could:</span>
+    <button type="button" class="mini" data-act="fix-transform">Try a transformation</button>
+    <button type="button" class="mini" data-act="fix-nonpar">Use a non-parametric test</button></div>`;
+}
+function carryTo(target, from, vals) {
+  select(target);
+  const carry = {};
+  state.current.fields.forEach(f => {
+    if (f.type !== 'select' && vals[f.name] !== undefined && from.fields.some(g => g.name === f.name)) carry[f.name] = vals[f.name];
+  });
+  setValues(carry);
+  $$('textarea', $('#formCard')).forEach(updateStatus);
+  saveDraft();
+}
+function assumptionFix(kind) {
+  const from = state.current, vals = getValues();
+  if (!from) return;
+  if (kind === 'transform') {
+    carryTo('transform', from, vals);
+    toast('Pick a transformation and run it, then analyse the transformed values with the same design.');
+  } else if (FIX_NONPAR[from.id]) {
+    carryTo(FIX_NONPAR[from.id], from, vals);
+  } else {
+    select('kruskal');
+    toast('Arrange the data with one column per treatment (Kruskal-Wallis), or one row per treatment and one column per block (Friedman, for a block design).');
+  }
+}
+
 function reportError() {
   const e = state.lastError || {};
   openFeedback('bug', `Analysis: ${e.moduleId || (state.current && state.current.id) || ''}\nError: ${e.msg || ''}\n${e.requestId ? `Reference: ${e.requestId}\n` : ''}\nWhat I was doing: `);
@@ -1922,7 +1956,7 @@ function render(res, { scroll = true } = {}) {
             const tip = starTip(v);
             return `<td class="${cellClass(s.columns[j] || '', v)}${tip ? ' has-tip' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(v)}</td>`;
           }).join('')}</tr>`).join('')}</tbody>
-        </table></div>${sigKey(s)}</section>`;
+        </table></div>${sigKey(s)}${fixButtons(s)}</section>`;
     } else if (s.type === 'chart') {
       html += `<section class="sec b-full" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.title)}</h3>
@@ -2437,6 +2471,8 @@ function bind() {
     else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
       `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
     else if (act === 'share') shareLink();
+    else if (act === 'fix-transform') assumptionFix('transform');
+    else if (act === 'fix-nonpar') assumptionFix('nonpar');
     else if (act === 'writeup') toggleWriteup(b);
     else if (act === 'writeup-copy') copyWriteup();
     else if (act === 'use') useSheet(b.dataset.id, res.use);

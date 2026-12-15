@@ -17,6 +17,7 @@ import re
 import numpy as np
 from scipy import stats
 
+from .assumptions import add_assumption_checks, tukey_nonadditivity
 from .common import Result, clean_ss, f_test, labels, sig_mark, t_crit
 from .compare import METHOD_LABEL, compare_means, letter_groups, srange_cdf, srange_ppf
 
@@ -120,6 +121,7 @@ def crd(groups: list[list[float]], names: list[str] | None = None, method: str =
                   ["Pair", "SE(d)", "C.D. (5%)", "C.D. (1%)", "|Difference|"], rows)
         r_eff = t / (1 / n_i).sum()
     res.table("General", ["Grand mean", "C.V. (%)", "Error MSS"], [[gm, math.sqrt(mse) / gm * 100, mse]])
+    add_assumption_checks(res, np.concatenate([g - g.mean() for g in data]), data)
     _add_comparison(res, names, means, mse, dfe, r_eff, method, reps=[int(k) for k in n_i])
     res.data("mse", mse)
     res.data("F", trss / dft / mse)
@@ -165,6 +167,8 @@ def rbd(matrix: list[list[float]], names: list[str] | None = None, method: str =
     # relative efficiency of RBD over CRD
     re = ((r - 1) * c["msr"] + r * (t - 1) * c["mse"]) / ((t * r - 1) * c["mse"]) * 100
     res.note(f"Relative efficiency of RBD over CRD = {re:.4f} %")
+    fitted = means[:, None] + Y.mean(axis=0)[None, :] - Y.mean()
+    add_assumption_checks(res, Y - fitted, list(Y), tukey_nonadditivity(Y))
     _add_comparison(res, names, list(means), c["mse"], c["dfe"], r, method)
     res.data("core", {k: float(v) for k, v in c.items()})
     return res
@@ -205,6 +209,10 @@ def latin_square(values: list[list[float]], treatments: list[list[str]], method:
     res.table("SE and C.D.", SE_COLS, [_se_cd_row("Treatments", math.sqrt(2 * mse / m), dfe)])
     gm = GT / m ** 2
     res.table("General", ["Grand mean", "C.V. (%)"], [[gm, math.sqrt(mse) / gm * 100]])
+    tm = np.array([[ttot[str(treatments[i][j]).strip()] / m for j in range(m)] for i in range(m)])
+    fitted = Y.mean(axis=1)[:, None] + Y.mean(axis=0)[None, :] + tm - 2 * gm
+    add_assumption_checks(res, Y - fitted, [[Y[i, j] for i in range(m) for j in range(m)
+                                              if str(treatments[i][j]).strip() == l] for l in labs])
     _add_comparison(res, labs, means, mse, dfe, m, method)
     res.data("mse", mse)
     return res
@@ -294,6 +302,8 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
                   [[lv(i, a)] + list(m[a]) for a in range(levels[i])])
     gm = Y.mean()
     res.table("General", ["Grand mean", "C.V. (%)", "Error MSS"], [[gm, math.sqrt(mse) / gm * 100, mse]])
+    fitted = Y.mean(axis=1, keepdims=True) + (Y.mean(axis=0, keepdims=True) - gm if design == "rbd" else 0.0)
+    add_assumption_checks(res, Y - fitted, list(Y), note="Groups for the variance tests are the treatment combinations.")
     if method and method != "none":
         for i in range(nfac):
             other = tuple(a for a in range(arr.ndim) if a != i)
@@ -438,6 +448,11 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %"],
               [[gm, math.sqrt(Ea) / gm * 100, math.sqrt(Eb) / gm * 100]])
     mAB = arr.mean(axis=2)
+    # residuals of the sub-plot stratum (Error b): y - mean(A,B) - mean(A, rep) + mean(A)
+    fitted = mAB[:, :, None] + arr.mean(axis=1)[:, None, :] - arr.mean(axis=(1, 2))[:, None, None]
+    add_assumption_checks(res, arr - fitted, list(Y),
+                          note="Residuals are those of Error (b), the sub-plot stratum; groups for the variance "
+                               "tests are the main x sub combinations.")
     res.table(f"Means {A} x {B}", [f"{A} \\ {B}"] + [f"{B}{j + 1}" for j in range(b)] + [f"Mean {A}"],
               [[f"{A}{i + 1}"] + list(mAB[i]) + [mAB[i].mean()] for i in range(a)] +
               [[f"Mean {B}"] + list(mAB.mean(axis=0)) + [gm]])

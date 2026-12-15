@@ -7,7 +7,7 @@ import io
 import math
 from datetime import date, datetime
 
-from opstat_engine import longform
+from opstat_engine import __version__, longform
 
 MAX_BYTES = 5 * 1024 * 1024
 TEXT_EXT = {"csv", "tsv", "txt", "tab", "dat"}
@@ -177,6 +177,10 @@ def _number_format(v, column: str) -> str:
     return "0.0000"
 
 
+RESULT_NOTICE = ("Computed by SK Stat {v}. Results are provided as is, without any claim of accuracy \u2014 "
+                 "verify before use in research or publication. See the Disclaimer (https://sk-stat.vercel.app/disclaimer).")
+
+
 def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[list[str]] | None = None,
                 module: str | None = None) -> bytes:
     """Thesis-ready workbook: a formatted Results sheet (tables, notes and the graphs as images, in the order
@@ -212,9 +216,10 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     c.font = Font(size=16, bold=True, color=GREEN)
     meta = f"Generated {datetime.now():%d %b %Y, %H:%M}" + (f"  ·  Analysis: {module}" if module else "")
     ws.cell(row=3, column=1, value=meta).font = Font(size=9, italic=True, color=MUTED)
+    ws.cell(row=4, column=1, value=RESULT_NOTICE.format(v=__version__)).font = Font(size=9, italic=True, color=MUTED)
     for col in range(1, span + 1):
-        ws.cell(row=4, column=col).border = Border(top=Side(style="medium", color=GREEN))
-    row = 5
+        ws.cell(row=5, column=col).border = Border(top=Side(style="medium", color=GREEN))
+    row = 6
     images = {}
     for ch in charts or []:
         images.setdefault(int(ch.get("i", -1)), []).append(ch)

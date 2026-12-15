@@ -44,6 +44,7 @@ def test_workbook_layout_formats_images_and_inputs():
     ws = wb["Results"]
     assert ws["A2"].value == "Randomized Block Design (RBD)"
     assert "RBD (One Factor)" in ws["A3"].value
+    assert "without any claim of accuracy" in ws["A4"].value and "verify before use" in ws["A4"].value
     cells = {c.value: c for row in ws.iter_rows() for c in row if c.value is not None}
     head = cells["Source of variation"]
     assert head.fill.fgColor.rgb.endswith("2E6B3F") and head.font.color.rgb.endswith("FFFFFF") and head.font.bold

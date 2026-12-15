@@ -25,7 +25,7 @@ from pydantic import BaseModel
 
 from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx,
                     parse_upload)
-from modules import BY_ID, catalog, explain_error
+from modules import BY_ID, catalog, explain_error_action
 from content_pages import Content
 from seo_guides import CONTENT_UPDATED, GUIDE
 from seo_pages import Pages
@@ -490,7 +490,11 @@ def analyze(module_id: str, req: AnalyzeRequest):
         return mod["run"](req.fields).to_dict()
     except (ValueError, IndexError, KeyError, ZeroDivisionError, np.linalg.LinAlgError) as e:
         # the "Input problem:" tag marks a data problem for API callers; the page shows only the explanation
-        raise HTTPException(400, f"Input problem: {explain_error(mod, req.fields, e)}")
+        msg, action = explain_error_action(mod, req.fields, e)
+        body = {"detail": f"Input problem: {msg}"}
+        if action:
+            body["action"] = action
+        return JSONResponse(body, status_code=400)
     except Exception:
         # unexpected: log the details with a reference, show the visitor only the reference
         request_id = uuid.uuid4().hex[:8]

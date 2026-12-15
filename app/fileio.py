@@ -204,7 +204,8 @@ def _number_format(v, column: str) -> str:
 
 
 RESULT_NOTICE = ("Computed by SK Stat {v}. Results are provided as is, without any claim of accuracy \u2014 "
-                 "verify before use in research or publication. See the Disclaimer (https://sk-stat.vercel.app/disclaimer).")
+                 "verify before use in research or publication. See the Disclaimer (https://sk-stat.vercel.app/disclaimer). "
+                 "Analysed with SK Stat v{v} (https://sk-stat.vercel.app). How to cite: https://sk-stat.vercel.app/cite")
 
 
 def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[list[str]] | None = None,

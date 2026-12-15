@@ -1138,6 +1138,19 @@ _PY_SHAPE = ("cannot reshape", "could not broadcast", "shapes", "index", "too ma
 
 def explain_error(m, fields: dict, e: Exception) -> str:
     """The message shown to the user for a failed analysis."""
+    return explain_error_action(m, fields, e)[0]
+
+
+def explain_error_action(m, fields: dict, e: Exception) -> tuple[str, dict | None]:
+    """The message for a failed analysis plus an optional follow-up action, e.g. open the missing-plot analysis."""
+    msg = _explain(m, fields, e)
+    action = None
+    if "missing plots" in msg.lower() and m.get("id") not in ("missrbd", "misslsd") and "missrbd" in BY_ID:
+        action = {"label": "Open missing-plot RBD", "module": "missrbd"}
+    return msg, action
+
+
+def _explain(m, fields: dict, e: Exception) -> str:
     msg = str(e).strip()
     hit = _PY_NUMBER.search(msg)
     if hit:

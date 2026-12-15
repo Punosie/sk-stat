@@ -640,3 +640,7 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
   td.has-tip { text-decoration: none; }
   .sig-key { font-size: 8.5pt; color: #56665a; }
 }
+.alert-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.cite-chip { margin: 14px 0 4px; text-align: right; }
+.cite-chip a { text-decoration: none; }
+@media print { .cite-chip, .alert-actions { display: none; } }

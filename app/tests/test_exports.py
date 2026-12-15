@@ -83,3 +83,10 @@ def test_exported_cells_use_four_decimal_formats_at_every_magnitude():
     assert got["huge"].number_format == "#,##0.0000"
     assert got["whole"].number_format == "#,##0"
     assert got["large"].value == pytest.approx(98765.4322, abs=1e-9)    # value shown to 4 dp, not 2
+
+
+def test_xlsx_carries_cite_line():
+    data = export_xlsx(_run("rbd"))
+    ws = load_workbook(io.BytesIO(data))["Results"]
+    assert "How to cite: https://sk-stat.vercel.app/cite" in ws["A4"].value
+    assert "verify before use" in ws["A4"].value

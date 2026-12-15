@@ -134,3 +134,13 @@ def test_zip_bomb_xlsx_and_non_zip_rejected():
         parse_upload("bomb.xlsx", bomb)
     with pytest.raises(ValueError, match="valid Excel"):
         parse_upload("fake.xlsx", base64.b64encode(b"not a zip at all").decode())
+
+
+def test_missing_plot_error_carries_open_action():
+    from modules import explain_error_action
+    err = ValueError("Cell B3 is empty. If a plot is missing, use the 'with missing plots' analysis or CRD.")
+    msg, action = explain_error_action(BY_ID["rbd"], {}, err)
+    assert "missing plots" in msg
+    assert action == {"label": "Open missing-plot RBD", "module": "missrbd"}
+    assert explain_error_action(BY_ID["missrbd"], {}, err)[1] is None
+    assert explain_error_action(BY_ID["rbd"], {}, ValueError("Something else."))[1] is None

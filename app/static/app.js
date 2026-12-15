@@ -174,7 +174,7 @@ const FB_PROMPT = {
   bug: ['What went wrong?', 'What you did, what you expected, and what happened instead…'],
 };
 
-function openFeedback(kind = 'feedback') {
+function openFeedback(kind = 'feedback', prefill = '') {
   const dlg = $('#feedbackDlg');
   if ($('#helpDlg').open) $('#helpDlg').close();
   $('#fbBody').hidden = false;
@@ -187,6 +187,7 @@ function openFeedback(kind = 'feedback') {
   updateFeedbackPrompt();
   $('#fbModule').textContent = state.current ? state.current.name : 'home page';
   dlg.showModal();
+  if (prefill) $('#fbMessage').value = prefill;
   $('#fbMessage').focus();
 }
 
@@ -232,7 +233,7 @@ async function sendFeedback(e) {
       <h3>Thank you!</h3><p>Your message reached Shubhankar &amp; Shashank. Ideas like yours shape what SK Stat does next.</p>
       <button type="button" class="btn" data-close>Done</button></div>`);
   } catch (ex) {
-    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not reach the server. Is it still running?</div></div>`;
+    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>${NET_ERROR}</div></div>`;
   } finally {
     btn.disabled = false;
     btn.innerHTML = 'Send';
@@ -409,7 +410,7 @@ async function showTemplate() {
   if (!state.templateInfo) {
     home.innerHTML = '<p class="muted">Loading the template…</p>';
     try { state.templateInfo = await (await fetch('/api/template/info')).json(); }
-    catch (e) { home.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the template. Is the server running?</div></div>`; return; }
+    catch (e) { home.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the template. Check your connection and reload the page.</div></div>`; return; }
   }
   if (state.page !== 'template') return;              // the user moved on while it loaded
   const t = state.templateInfo;
@@ -760,17 +761,19 @@ async function run() {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: getValues() }),
     });
     let j;
-    try { j = await r.json(); } catch (e) { j = { detail: `Server returned ${r.status}` }; }
+    try { j = await r.json(); } catch (e) { j = {}; }
     if (!r.ok) {
-      const msg = String(j.detail || 'Something went wrong').replace(/^Input problem:\s*/, '');
-      err.innerHTML = errorBox(msg);
+      const msg = httpErrorMessage(r.status, j).replace(/^Input problem:\s*/, '');
+      state.lastError = { msg, status: r.status, requestId: j.request_id || '', action: j.action || null, moduleId: state.current.id };
+      err.innerHTML = errorBox(msg, state.lastError);
       $('.alert', err).focus();
       return;
     }
     state.lastResult = j;
     render(j);
   } catch (e) {
-    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>Could not reach the server. Is it still running?</div></div>`;
+    state.lastError = { msg: NET_ERROR, status: 0, requestId: '', action: null, moduleId: state.current.id };
+    err.innerHTML = errorBox(NET_ERROR, state.lastError);
   } finally {
     state.running = false;
     btn.disabled = false;
@@ -779,12 +782,49 @@ async function run() {
 }
 
 /** A failed analysis: what went wrong, and where to get help with the layout when that is the problem. */
-function errorBox(msg) {
+function errorBox(msg, info = {}) {
   const layout = /layout|rows|columns|row \d|cell [a-z]+\d|not a number|heading|label|levels|replicat|blocks?\b/i.test(msg);
   const hint = layout ? `<p class="alert-hint">Not sure how to arrange the data? See the
       <a href="#template">data template</a> or use <a href="#convert">Convert data to template</a>.</p>` : '';
+  const buttons = errorButtons(info);
   return `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div><b class="alert-title">Couldn't ${verb(state.current)[2]} this data</b>
-    <p>${esc(msg)}</p>${hint}</div></div>`;
+    <p>${esc(msg)}</p>${hint}<div class="alert-actions">${buttons}</div></div></div>`;
+}
+
+const NET_ERROR = "Couldn't reach SK Stat. Check your connection and try again.";
+/** Plain-words message for a failed request; never the raw status line. */
+function httpErrorMessage(status, j) {
+  if (status === 413) return 'This data or file is too large to send (limit about 3 MB for uploads). Split it into smaller sheets.';
+  if (status === 502 || status === 503 || status === 504) return 'The server took too long. Please try again in a moment.';
+  return String((j && j.detail) || 'Something went wrong. Please try again.');
+}
+
+/** Buttons under an error: re-run, the follow-up analysis the server suggested, and report. */
+function errorButtons(info) {
+  let b = '<button type="button" class="mini" data-err="retry">Retry</button>';
+  if (info.action && info.action.module) b += `<button type="button" class="mini" data-err="action">${esc(info.action.label || 'Open')}</button>`;
+  if (!info.status || info.status >= 500) b += '<button type="button" class="mini" data-err="report">Report this</button>';
+  return b;
+}
+
+function errorAction() {
+  const e = state.lastError;
+  if (!e || !e.action) return;
+  const from = state.current, vals = getValues();
+  select(e.action.module);
+  // the plain treatments x replications grids of RBD and CRD can be carried into the missing-plot analysis
+  if (from && ['rbd', 'crd'].includes(from.id) && state.current.fields.some(f => f.name === 'data')) {
+    const carry = { data: vals.data };
+    if (vals.names !== undefined && state.current.fields.some(f => f.name === 'names')) carry.names = vals.names;
+    setValues(carry);
+    $$('textarea', $('#formCard')).forEach(updateStatus);
+    saveDraft();
+  }
+}
+
+function reportError() {
+  const e = state.lastError || {};
+  openFeedback('bug', `Analysis: ${e.moduleId || (state.current && state.current.id) || ''}\nError: ${e.msg || ''}\n${e.requestId ? `Reference: ${e.requestId}\n` : ''}\nWhat I was doing: `);
 }
 
 /** Words for the run button: [label, while running, verb]; most modules analyse, the converter converts. */
@@ -1325,7 +1365,7 @@ function framedSVG(i) {
   <text x="${pad}" y="52" font-size="12.5" fill="#56665a">${esc(state.lastResult.title)}</text>
   <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#2e6b3f" stroke-width="1.5"/>
   ${inner}
-  <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)}</text>
+  <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)} · ${esc(location.host)}</text>
 </svg>` };
 }
 
@@ -1435,6 +1475,7 @@ function render(res) {
     }
   });
   html += '</div>';
+  html += `<p class="cite-chip"><a class="mini" href="/cite" target="_blank" rel="noopener">How to cite SK Stat</a></p>`;
   out.innerHTML = html;
   out.hidden = false;
   layoutBento();
@@ -1478,9 +1519,28 @@ function layoutBento() {
 }
 
 const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
-async function copyText(text, what) {
-  try { await navigator.clipboard.writeText(text); toast(`${what} copied — paste into Excel or Word`); }
-  catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
+/** A clean HTML table (inline borders) that Word and Google Docs keep as a real table when pasted. */
+function tableHTML(s, caption = true) {
+  const td = 'style="border:1px solid #000;padding:2px 6px;"';
+  const head = s.columns.map(c => `<th ${td}>${esc(c)}</th>`).join('');
+  const body = s.rows.map(r => `<tr>${r.map(v => `<td ${td}>${esc(v)}</td>`).join('')}</tr>`).join('');
+  return `${caption && s.heading ? `<p><b>${esc(s.heading)}</b></p>` : ''}<table border="1" cellspacing="0" cellpadding="3" style="border-collapse:collapse;"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+async function copyText(text, what, html = '') {
+  try {
+    if (html && window.ClipboardItem && navigator.clipboard.write) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([`<html><body>${html}</body></html>`], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        })]);
+        toast(`${what} copied — paste into Excel or Word`);
+        return;
+      } catch (e) { /* fall back to plain text below */ }
+    }
+    await navigator.clipboard.writeText(text);
+    toast(`${what} copied — paste into Excel or Word`);
+  } catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
 }
 function download(blob, name) {
   const a = document.createElement('a');
@@ -1576,7 +1636,7 @@ function printHeader(res) {
     <h1>${esc(res.title)}</h1>
     <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
     <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
-    <p class="ph-notice">${resultNotice(false)}</p>
+    <p class="ph-notice">${resultNotice(false)} Analysed with SK Stat v${esc(APP_VERSION)} (${esc(location.origin)}). How to cite: ${esc(location.origin)}/cite</p>
   </div>`;
 }
 
@@ -1597,10 +1657,10 @@ async function startUpload(file, target, sheet = null) {
   try { b64 = await readAsBase64(file); } catch (e) { toast('Could not read the file'); return; }
   const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ filename: file.name, content_b64: b64, sheet }) });
-  const j = await r.json().catch(() => ({ detail: 'Upload failed' }));
+  const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = $('#err');
-    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(String(j.detail).replace(/^File problem:\s*/, ''))}</div></div>`;
+    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(httpErrorMessage(r.status, j).replace(/^File problem:\s*/, ''))}</div></div>`;
     return;
   }
   const hasNames = state.current.fields.some(f => f.name === 'names');
@@ -1850,13 +1910,22 @@ function bind() {
     if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); startUpload(e.dataTransfer.files[0], d.dataset.target); }
   }));
 
+  $('#err').addEventListener('click', e => {
+    const b = e.target.closest('[data-err]');
+    if (!b) return;
+    if (b.dataset.err === 'retry') run();
+    else if (b.dataset.err === 'action') errorAction();
+    else if (b.dataset.err === 'report') reportError();
+  });
+
   $('#out').addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const res = state.lastResult;
     const act = b.dataset.act;
-    if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table');
-    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results');
+    if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
+    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
+      `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
     else if (act === 'use') useSheet(b.dataset.id, res.use);
     else if (act === 'sheet-copy') copyText(res.use.data, 'Data sheet');
     else if (act === 'sheet-xlsx') downloadSheet(res.use.data);
@@ -1942,7 +2011,7 @@ async function init() {
   try {
     state.modules = await (await fetch('/api/modules')).json();
   } catch (e) {
-    $('#formCard').innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the analyses. Is the server running?</div></div>`;
+    $('#formCard').innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the analyses. Check your connection and reload the page.</div></div>`;
     return;
   }
   route();

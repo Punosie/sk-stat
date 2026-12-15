@@ -1,0 +1,50 @@
+name: graphify
+
+# Every pull request into main must carry the knowledge graph for its own code: run `graphify update .` and commit
+# graphify-out/graph.json and graphify-out/GRAPH_REPORT.md. The AST build is deterministic, so this job rebuilds the
+# graph and compares its nodes and edges with the committed one.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  graph-is-current:
+    name: Graph is current
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install graphify
+        run: pip install "graphifyy==0.9.28"
+      - name: Keep the committed graph
+        run: |
+          test -f graphify-out/graph.json || { echo "::error::graphify-out/graph.json is missing. Run 'graphify update .' and commit it."; exit 1; }
+          cp graphify-out/graph.json "$RUNNER_TEMP/committed.json"
+      - name: Rebuild the graph
+        run: graphify update .
+      - name: Compare
+        run: |
+          python - "$RUNNER_TEMP/committed.json" graphify-out/graph.json <<'PY'
+          import json, sys
+
+          def key(path):
+              g = json.load(open(path, encoding="utf-8"))
+              nodes = sorted((n["id"], n.get("source_file")) for n in g["nodes"])
+              edges = sorted((min(e["source"], e["target"]), max(e["source"], e["target"]), e.get("relation", ""))
+                             for e in g.get("links", g.get("edges", [])))
+              return nodes, edges
+
+          old, new = key(sys.argv[1]), key(sys.argv[2])
+          if old != new:
+              print(f"::error::graphify-out/graph.json is stale (committed {len(old[0])} nodes / {len(old[1])} edges, "
+                    f"current code {len(new[0])} / {len(new[1])}). Run 'graphify update .' at the repo root and commit "
+                    "graphify-out/graph.json and graphify-out/GRAPH_REPORT.md.")
+              sys.exit(1)
+          print(f"Graph is current: {len(new[0])} nodes, {len(new[1])} edges.")
+          PY

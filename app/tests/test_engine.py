@@ -157,7 +157,9 @@ def test_studentized_range_matches_scipy(p, k, df):
 
 def test_fmt_keeps_precision():
     from opstat_engine.common import fmt
-    assert fmt(57100201.333) == 57100201.33      # large SS: no 4-digit scientific notation
+    assert fmt(57100201.33333) == 57100201.3333  # large SS: 4 decimals at every magnitude
+    assert fmt(1.23456789012e9) == 1234567890.1200
+    assert fmt(98765.43219) == 98765.4322 and fmt(0.5) == 0.5
     assert fmt(0.0113909) == 0.01139             # small coefficient: 4 significant digits
     assert fmt(12.345678) == 12.3457
     assert fmt(3.2e-6) == "3.2000e-06"

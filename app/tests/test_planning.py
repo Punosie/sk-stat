@@ -38,16 +38,15 @@ def test_response_surface_matches_statsmodels(heady):
     assert an["Linear"][2] == pytest.approx(a1.sum_sq.iloc[0] + a1.sum_sq.iloc[1], rel=1e-9)
     assert an["Quadratic"][2] == pytest.approx(a1.sum_sq.iloc[2] + a1.sum_sq.iloc[3], rel=1e-9)
     assert an["Cross-product"][2] == pytest.approx(a1.sum_sq.iloc[4], rel=1e-9)
-    # lack of fit: pure error from the replicate groups; statsmodels' cell-means fit is rank-deficient here
-    # (untested N x P cells), which costs it ~6 significant digits, so it is only a loose cross-check
+    # lack of fit: pure error from the replicate groups, cross-checked against a full-rank cell-means model
     pe = float(sum(((g - g.mean()) ** 2).sum() for _, g in heady.groupby(["N", "P"])["yield"]))
     ncell = heady.groupby(["N", "P"]).ngroups
     F_ref = ((fit.ssr - pe) / (ncell - 6)) / (pe / (len(heady) - ncell))
     got = res.raw("lof")
     assert got[2] == pytest.approx(F_ref, rel=1e-9)
     assert got[3] == pytest.approx(stats.f.sf(F_ref, ncell - 6, len(heady) - ncell), rel=1e-8)
-    cells = smf.ols("Q('yield') ~ C(N):C(P)", heady).fit()
-    assert got[2] == pytest.approx(sm.stats.anova_lm(fit, cells).F.iloc[1], rel=1e-4)
+    cells = smf.ols("Q('yield') ~ 0 + C(cell)", heady.assign(cell=heady.N.astype(str) + "_" + heady.P.astype(str))).fit()
+    assert got[2] == pytest.approx(sm.stats.anova_lm(fit, cells).F.iloc[1], rel=1e-9)     # full-rank cell-means model
     # stationary point: gradient of the fitted surface is zero there
     xs = res.raw("stationary")
     gN = b[1] + 2 * b[3] * xs[0] + b[5] * xs[1]

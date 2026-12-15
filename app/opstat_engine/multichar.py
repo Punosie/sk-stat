@@ -287,7 +287,7 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
         summary.append([ch, gm, F, p, sig_mark(p), sem, sed, t5 * sed, t1 * sed, math.sqrt(mse) / gm * 100 if gm else "NA",
                         t5, t1, dfe])
         for i in range(t):
-            mean_se[i].append(f"{means[i]:.2f} ± {sem:.2f}")
+            mean_se[i].append(f"{means[i]:.4f} ± {sem:.4f}")
         anova = [["Treatments", t - 1, trss, trss / (t - 1), F, p, sig_mark(p)]]
         if design == "rbd":
             Fr = (rss / (r - 1)) / mse if mse > 0 else float("nan")

@@ -272,3 +272,26 @@ def test_no_page_links_the_owners_github(client):
         r = client.get(path)
         assert r.status_code == 200, path
         assert "github.com/punosie" not in r.text.lower(), path
+
+
+def test_head_matches_get_with_empty_body(client):
+    for path in ("/", "/analyses/anova-one-way", "/sitemap.xml", "/robots.txt", "/about"):
+        got = client.get(path)
+        head = client.head(path)
+        assert head.status_code == got.status_code, path
+        assert head.content == b"", path
+        assert head.headers["content-type"] == got.headers["content-type"], path
+
+
+def test_sitemap_has_real_lastmod_dates(client):
+    xml = client.get("/sitemap.xml").text
+    dates = re.findall(r"<lastmod>(\d{4}-\d{2}-\d{2})</lastmod>", xml)
+    assert dates and len(dates) == xml.count("<url>")
+    assert not any(d.startswith("2018-") for d in dates)
+
+
+def test_cdn_cache_header_only_on_pages(client):
+    for path in ("/", "/analyses", "/sitemap.xml", "/robots.txt", "/llms.txt"):
+        assert "s-maxage=86400" in client.get(path).headers["cache-control"], path
+    assert "s-maxage" not in client.get("/api/version").headers.get("cache-control", "")
+    assert "s-maxage" not in client.get("/analyses/no-such-page").headers.get("cache-control", "")

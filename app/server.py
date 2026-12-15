@@ -26,7 +26,7 @@ from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE
                     parse_upload)
 from modules import BY_ID, catalog, explain_error
 from content_pages import Content
-from seo_guides import GUIDE
+from seo_guides import CONTENT_UPDATED, GUIDE
 from seo_pages import Pages
 from opstat_engine import __version__
 
@@ -169,6 +169,22 @@ async def canonical_host(request: Request, call_next):
     return response
 
 
+CDN_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"
+
+
+@app.middleware("http")
+async def cdn_cache(request: Request, call_next):
+    """Let Vercel's CDN keep pages, sitemap, robots and llms files; never API calls, errors or anything that sets its own."""
+    response = await call_next(request)
+    path = request.url.path
+    ctype = response.headers.get("content-type", "")
+    if (request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers
+            and not path.startswith(("/api/", "/static/", "/feedback"))
+            and ctype.startswith(("text/html", "text/plain", "application/xml"))):
+        response.headers["Cache-Control"] = CDN_CACHE
+    return response
+
+
 @app.get("/{key}.txt", include_in_schema=False)
 def indexnow_key(key: str):
     """IndexNow key file (tells Bing, Yandex and others that we own the site); the key is public by design."""
@@ -208,21 +224,19 @@ def analysis_page(mid: str):
     return HTMLResponse(page)
 
 
-def _mtime(sources: list[Path]) -> float:
-    """Newest modification time of the files (or of the files in a folder) a page is built from."""
-    times = []
-    for src in sources:
-        if src.is_dir():
-            times += [f.stat().st_mtime for f in src.rglob("*.py")]
-        elif src.exists():
-            times.append(src.stat().st_mtime)
-    return max(times) if times else time.time()
+SITE_UPDATED = "2026-12-16"           # W3C date of the latest release; bump it with every deploy that changes pages
+_CONTENT_PREFIXES = ("/guides", "/compare/", "/use-cases/", "/glossary")
+
+
+def _lastmod(path: str) -> str:
+    """Guides, comparisons and the glossary carry their own "last updated" date; every other page the release date."""
+    return CONTENT_UPDATED if path.startswith(_CONTENT_PREFIXES) else SITE_UPDATED
 
 
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     """The pages a search engine should index. Analyses live behind #fragments on the home page, so they are part
-    of '/' rather than separate entries. Each page's lastmod is the modification time of the files it is built from."""
+    of '/' rather than separate entries. lastmod comes from fixed dates (file times are not kept on Vercel)."""
     static = ROOT / "static"
     pages = [("/", [static / "index.html"], "weekly", "1.0")]
     for path in SEO.urls():
@@ -233,7 +247,7 @@ def sitemap():
     pages += [(f"/{slug}", [static / "legal" / f"{slug}.html"], "yearly", "0.3") for slug in LEGAL]
     urls = "".join(
         f"  <url><loc>{SITE_URL}{path}</loc>"
-        f"<lastmod>{datetime.fromtimestamp(_mtime(srcs), timezone.utc).date().isoformat()}</lastmod>"
+        f"<lastmod>{_lastmod(path)}</lastmod>"
         f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>\n"
         for path, srcs, freq, prio in pages)
     xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
@@ -507,6 +521,27 @@ for _slug in LEGAL:
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+
+class HeadAsGet:
+    """Answer HEAD for every GET route: run it as GET (same status and headers) and send no body."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "HEAD":
+            return await self.inner(scope, receive, send)
+
+        async def no_body(message):
+            if message["type"] == "http.response.body":
+                message = {"type": "http.response.body", "body": b"", "more_body": message.get("more_body", False)}
+            await send(message)
+
+        await self.inner({**scope, "method": "GET"}, receive, no_body)
+
+
+app.add_middleware(HeadAsGet)      # added last, so it is the outermost layer
 
 if __name__ == "__main__":
     import uvicorn

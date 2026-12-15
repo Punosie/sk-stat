@@ -15,7 +15,8 @@ ALSO_CALLED = {
                   "2 x 3 factorial experiment"],
     "split": ["split plot design ANOVA", "split-plot analysis", "main plot and sub plot", "Ea and Eb errors"],
     "strip": ["strip plot design", "split block design", "horizontal and vertical factors"],
-    "splitsplit": ["split-split plot design", "three-factor split plot", "sub-sub plot"],
+    "splitsplit": ["split-split plot design", "three-factor split plot", "sub-sub plot", "Tukey HSD simple effects",
+                   "split-split plot interaction comparisons"],
     "pooled": ["pooled analysis over years", "pooled ANOVA over locations", "combined analysis of RBD",
                "Bartlett's test for homogeneity of error variances"],
     "augmented": ["augmented block design", "Federer augmented design", "checks and test entries", "adjusted means"],
@@ -92,6 +93,13 @@ FAQ = [
     ("Which mean comparison tests are available?",
      "LSD (critical difference), Duncan's multiple range test (DMRT) and Tukey's HSD with letter groupings for the "
      "designs, and Tukey, Dunnett, Šidák, Bonferroni, Holm-Šidák and Fisher's LSD for one- and two-way ANOVA."),
+    ("Can I get Tukey HSD for simple effects in a split-split plot?",
+     "Yes. Choose Tukey's HSD in the Split-Split Plot Design analysis. Besides the main effects and the sub-sub plot "
+     "factor within each main × sub plot combination, SK Stat compares the sub plot factor within each main × sub-sub "
+     "plot combination using the correct split-split error structure: SE(d) = √(2[(c−1)Ec + Eb]/(rc)), with "
+     "Satterthwaite degrees of freedom for the combined error. You get grouping letters and every Tukey-adjusted pair "
+     "with its q and p value. 'All simple effects' adds the other slices, such as the main plot factor within each sub "
+     "plot level."),
     ("What data formats can I use?",
      "Paste straight from Excel, or upload CSV, TSV, TXT or Excel (.xlsx) files. A heading row and a label column are "
      "always allowed. The standard data sheet — one row per plot with factor columns, a Replication column and one "

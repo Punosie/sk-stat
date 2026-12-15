@@ -7,6 +7,8 @@ from typing import Any, Iterable
 import numpy as np
 from scipy import stats
 
+from .limits import check_cells, check_text_size
+
 
 class Result:
     """A report made of ordered sections (tables and notes), serialisable to JSON."""
@@ -207,7 +209,9 @@ def to_number(c: str, row: int, col: int) -> float:
 def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:
     """Parse text pasted from Excel (tabs, commas, or spaces). Blank cells allowed
     only when allow_ragged=True (used for CRD with unequal replication)."""
+    check_text_size(text)
     rows: list[list[float]] = []
+    n_cells = 0
     for i, line in enumerate(text.strip().splitlines(), 1):
         if not line.strip():
             continue
@@ -228,6 +232,8 @@ def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:
             vals.append(to_number(c, i, j))
         if vals:
             rows.append(vals)
+            n_cells += len(vals)
+            check_cells(n_cells)
     if not rows:
         raise ValueError("No numbers found in the data box. Paste the table from Excel, or use Upload file.")
     if not allow_ragged and len({len(r) for r in rows}) != 1:
@@ -241,6 +247,7 @@ def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:
 
 def parse_blocks(text: str) -> list[list[list[float]]]:
     """Split pasted text into several matrices separated by blank lines."""
+    check_text_size(text)
     blocks, cur = [], []
     for line in text.strip().splitlines():
         if line.strip() == "":

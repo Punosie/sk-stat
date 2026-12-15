@@ -97,3 +97,40 @@ def test_feedback_with_consent_records_it(client, monkeypatch, tmp_path):
     assert r.status_code == 200
     saved = (tmp_path / "fb.jsonl").read_text(encoding="utf-8")
     assert '"consent": true' in saved and server.LEGAL_UPDATED in saved
+
+
+def test_unexpected_error_is_generic_with_request_id(client, monkeypatch):
+    from modules import BY_ID
+
+    def boom(fields):
+        raise RuntimeError("secret internal detail /srv/app/x.py")
+    monkeypatch.setitem(BY_ID["t2"], "run", boom)
+    r = client.post("/api/analyze/t2", json={"fields": {"data": "1 2\n3 4"}})
+    assert r.status_code == 500
+    j = r.json()
+    assert len(j["request_id"]) == 8 and j["request_id"] in j["detail"]
+    assert "secret" not in r.text and "RuntimeError" not in r.text and "Traceback" not in r.text
+
+
+def test_oversize_text_is_a_user_error(client):
+    r = client.post("/api/analyze/descriptive", json={"fields": {"data": "1\n" * 20_001, "names": ""}})
+    assert r.status_code == 400 and "more than 20,000 rows" in r.json()["detail"]
+    r = client.post("/api/analyze/descriptive", json={"fields": {"data": "1" * 2_000_001, "names": ""}})
+    assert r.status_code == 400 and "characters" in r.json()["detail"]
+
+
+def test_feedback_limiter_uses_forwarded_ip(client, monkeypatch, tmp_path):
+    import server
+    monkeypatch.setattr(server, "RESEND_API_KEY", "")
+    monkeypatch.setattr(server, "FEEDBACK_FILE", tmp_path / "fb.jsonl")
+    seen = {}
+    monkeypatch.setattr(server, "_feedback_times", seen)
+    body = {"kind": "feedback", "message": "A perfectly fine message.", "consent": True}
+    client.post("/api/feedback", json=body, headers={"x-forwarded-for": "203.0.113.9, 10.0.0.1"})
+    client.post("/api/feedback", json=body, headers={"x-real-ip": "198.51.100.7"})
+    assert set(seen) == {"203.0.113.9", "198.51.100.7"}
+
+
+def test_feedback_recipient_has_no_hardcoded_default():
+    import server
+    assert "@" not in (server.FEEDBACK_TO or "") or server.FEEDBACK_TO == __import__("os").environ.get("FEEDBACK_TO")

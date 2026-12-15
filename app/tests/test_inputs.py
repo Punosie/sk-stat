@@ -113,3 +113,24 @@ def test_no_significance_marks_in_any_example(mid):
 def test_blank_template_has_headings_only():
     up = parse_upload("t.xlsx", base64.b64encode(data_sheet_xlsx(blank=True)).decode())
     assert up["rows"] == [["Factor A", "Factor B", "Replication", "Character 1", "Character 2"]]
+
+
+def test_matrix_row_and_cell_caps():
+    from opstat_engine.common import parse_matrix
+    with pytest.raises(ValueError, match="more than 20,000 rows"):
+        parse_matrix("1\n" * 20_001)
+    with pytest.raises(ValueError, match="more than 200,000 cells"):
+        parse_matrix("\n".join(" ".join(["1"] * 50) for _ in range(4_001)))
+
+
+def test_zip_bomb_xlsx_and_non_zip_rejected():
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/worksheets/sheet1.xml", b"0" * 60_000_000)      # ~60 MB, compresses to a few KB
+    bomb = base64.b64encode(buf.getvalue()).decode()
+    with pytest.raises(ValueError, match="unreasonable size"):
+        parse_upload("bomb.xlsx", bomb)
+    with pytest.raises(ValueError, match="valid Excel"):
+        parse_upload("fake.xlsx", base64.b64encode(b"not a zip at all").decode())

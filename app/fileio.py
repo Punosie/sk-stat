@@ -5,11 +5,12 @@ import base64
 import csv
 import io
 import math
+import zipfile
 from datetime import date, datetime
 
 from opstat_engine import __version__, longform
-
-MAX_BYTES = 5 * 1024 * 1024
+from opstat_engine.limits import (MAX_UPLOAD_BYTES as MAX_BYTES, MAX_ZIP_MEMBERS, MAX_ZIP_RATIO, MAX_ZIP_UNCOMPRESSED,
+                                  _RATIO_MIN_SIZE, check_cells)
 TEXT_EXT = {"csv", "tsv", "txt", "tab", "dat"}
 EXCEL_EXT = {"xlsx", "xlsm"}
 
@@ -84,6 +85,24 @@ def _decode(raw: bytes) -> str:
     raise ValueError("Could not read the file's text encoding; save it as UTF-8 CSV.")
 
 
+def _check_xlsx_zip(raw: bytes) -> None:
+    """Reject non-zip data and zip bombs before openpyxl unpacks anything."""
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(raw))
+    except zipfile.BadZipFile:
+        raise ValueError("This does not look like a valid Excel (.xlsx) file.") from None
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_ZIP_MEMBERS:
+            raise ValueError("This Excel file has an unusual structure and was rejected. Save it again as .xlsx or .csv.")
+        total = sum(i.file_size for i in infos)
+        too_dense = any(i.file_size > _RATIO_MIN_SIZE and i.file_size > MAX_ZIP_RATIO * max(1, i.compress_size)
+                        for i in infos)
+        if total > MAX_ZIP_UNCOMPRESSED or too_dense:
+            raise ValueError("This Excel file expands to an unreasonable size and was rejected. Save the data as a "
+                             "plain .csv file and upload that.")
+
+
 def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> dict:
     """Return the file as a grid of strings plus layout guesses for the UI."""
     try:
@@ -96,13 +115,19 @@ def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> d
     sheets: list[str] = []
     if ext in EXCEL_EXT:
         from openpyxl import load_workbook
+        _check_xlsx_zip(raw)
         try:
             wb = load_workbook(io.BytesIO(raw), read_only=True, data_only=True)
         except Exception:
             raise ValueError("This does not look like a valid Excel (.xlsx) file.") from None
         sheets = wb.sheetnames
         name = sheet if sheet in sheets else sheets[0]
-        rows = [[_cell_text(v) for v in r] for r in wb[name].iter_rows(values_only=True)]
+        rows = []
+        n_cells = 0
+        for r in wb[name].iter_rows(values_only=True):
+            n_cells += len(r)
+            check_cells(n_cells)
+            rows.append([_cell_text(v) for v in r])
         wb.close()
         sheet = name
     elif ext == "xls":
@@ -113,6 +138,7 @@ def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> d
     else:
         raise ValueError(f"Unsupported file type '.{ext}'. Upload .csv, .tsv, .txt or .xlsx.")
     rows = _trim(rows)
+    check_cells(sum(len(r) for r in rows))
     if not rows:
         raise ValueError("The file (or sheet) is empty.")
     filled = [r for r in rows if r]

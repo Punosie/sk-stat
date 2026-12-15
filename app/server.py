@@ -13,12 +13,13 @@ from email.message import EmailMessage
 import time
 import urllib.request
 import traceback
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
@@ -29,6 +30,7 @@ from content_pages import Content
 from seo_guides import CONTENT_UPDATED, GUIDE
 from seo_pages import Pages
 from opstat_engine import __version__
+from opstat_engine.limits import check_text_size
 
 ROOT = Path(__file__).parent
 
@@ -278,11 +280,19 @@ FEEDBACK_FILE = ROOT / "data" / "feedback.jsonl"
 # Feedback is emailed when email is set up (see .env.example); otherwise it is saved to FEEDBACK_FILE.
 # Preferred: RESEND_API_KEY, a send-only key that cannot read any mailbox. Fallback: SMTP_* (e.g. a Gmail app password).
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
-FEEDBACK_TO = os.environ.get("FEEDBACK_TO", "shubhankar.kaushik2003@gmail.com")
+FEEDBACK_TO = os.environ.get("FEEDBACK_TO", "")        # environment only; unset means feedback is saved, not emailed
 FEEDBACK_FROM = os.environ.get("FEEDBACK_FROM", "SK Stat <onboarding@resend.dev>")
 SMTP = {k: os.environ.get(k, "") for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")}
 FEEDBACK_KINDS = {"feature": "Feature request", "feedback": "Feedback", "bug": "Bug report"}
+# In-memory and per instance: each serverless instance counts separately and the counts vanish on a cold start.
+# The real limit is a Vercel Firewall rate-limit rule on /api/feedback; this only stops casual repeat sends.
 _feedback_times: dict[str, list[float]] = {}
+
+
+def client_ip(request: Request) -> str:
+    """The visitor's IP behind Vercel's proxy: first x-forwarded-for entry, else x-real-ip, else the socket peer."""
+    fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return fwd or request.headers.get("x-real-ip", "").strip() or (request.client.host if request.client else "?")
 
 
 class ExportRequest(BaseModel):
@@ -327,7 +337,7 @@ def feedback(req: FeedbackRequest, request: Request):
     email = req.email.strip()
     if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(400, "That email address does not look right — leave it empty if you prefer.")
-    ip = request.client.host if request.client else "?"
+    ip = client_ip(request)
     now = time.time()
     recent = [t for t in _feedback_times.get(ip, []) if now - t < 3600]
     if len(recent) >= 10:
@@ -354,7 +364,8 @@ def feedback(req: FeedbackRequest, request: Request):
 
 
 def email_configured() -> bool:
-    return bool(RESEND_API_KEY) or all(SMTP[k] for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
+    sender = bool(RESEND_API_KEY) or all(SMTP[k] for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
+    return bool(FEEDBACK_TO) and sender
 
 
 def send_feedback_email(entry: dict) -> None:
@@ -470,14 +481,23 @@ def analyze(module_id: str, req: AnalyzeRequest):
     mod = BY_ID.get(module_id)
     if not mod:
         raise HTTPException(404, f"Unknown module {module_id}")
+    for value in req.fields.values():
+        try:
+            check_text_size(value)
+        except ValueError as e:
+            raise HTTPException(400, f"Input problem: {e}")
     try:
         return mod["run"](req.fields).to_dict()
     except (ValueError, IndexError, KeyError, ZeroDivisionError, np.linalg.LinAlgError) as e:
         # the "Input problem:" tag marks a data problem for API callers; the page shows only the explanation
         raise HTTPException(400, f"Input problem: {explain_error(mod, req.fields, e)}")
-    except Exception as e:  # pragma: no cover
-        traceback.print_exc()
-        raise HTTPException(500, f"Analysis failed: {e}")
+    except Exception:
+        # unexpected: log the details with a reference, show the visitor only the reference
+        request_id = uuid.uuid4().hex[:8]
+        log.error(f"analysis failed [{request_id}] module={module_id}\n{traceback.format_exc()}")
+        msg = ("Something went wrong on our side while running this analysis. Please try again; if it keeps "
+               f"happening, send feedback and quote reference {request_id}.")
+        return JSONResponse({"detail": msg, "request_id": request_id}, status_code=500)
 
 
 @app.get("/favicon.ico", include_in_schema=False)

@@ -9,7 +9,7 @@ from html import escape
 from pathlib import Path
 
 from modules import catalog
-from seo_content import ALSO_CALLED, FAQ
+from seo_content import (ALSO_CALLED, FAQ, FAQ_META, INDEX_META, META, SECTION_META, SITE_NAME)
 
 GROUP_DESC = {
     "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from OPSTAT grids, Prism "
@@ -29,6 +29,11 @@ GROUP_DESC = {
 }
 
 
+def faq_ld(qa: list[tuple[str, str]]) -> dict:
+    return {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
+        {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in qa]}
+
+
 def group_slug(g: str) -> str:
     """Same rule as groupSlug() in app.js, so '/#section/<slug>' and '/analyses/section/<slug>' match."""
     s = re.sub(r"[^a-z0-9]+", "-", g.lower().replace("&", "and"))
@@ -38,6 +43,25 @@ def group_slug(g: str) -> str:
 def _short(text: str, n: int = 155) -> str:
     text = " ".join(str(text).split())
     return text if len(text) <= n else text[: n - 1].rsplit(" ", 1)[0] + "…"
+
+
+TITLE_SUFFIX = " | SK Stat"
+TITLE_MAX = 60
+
+
+def full_title(title: str) -> str:
+    """The <title>: the page's own title, plus ' | SK Stat' when that still fits in 60 characters (search engines
+    cut longer titles), and shortened at a word if it is longer than that on its own."""
+    title = " ".join(title.split())
+    if len(title) + len(TITLE_SUFFIX) <= TITLE_MAX:
+        return title + TITLE_SUFFIX
+    if len(title) <= TITLE_MAX:
+        return title
+    return title[: TITLE_MAX - 1].rsplit(" ", 1)[0] + "…"
+
+
+def ld_script(obj: dict) -> str:
+    return '<script type="application/ld+json">' + json.dumps(obj, ensure_ascii=False).replace("</", "<\\/") + "</script>"
 
 
 class Pages:
@@ -55,7 +79,22 @@ class Pages:
                 + [f"/analyses/{m['id']}" for m in self.mods])
 
     # ---- page assembly
-    def _page(self, path: str, title: str, description: str, body: str, crumbs: list[tuple[str, str]], current: str) -> str:
+    def site_ld(self) -> list[dict]:
+        """Organization and WebSite structured data, on every page."""
+        org = {"@context": "https://schema.org", "@type": "Organization", "@id": self.site + "/#organization",
+               "name": SITE_NAME, "url": self.site + "/", "logo": self.site + "/static/icons/icon-512.png",
+               "description": "Free, no-login statistics web app for agricultural and life-science research. A personal, "
+                              "non-commercial project.",
+               "founder": [{"@type": "Person", "name": "Shubhankar Kaushik"}, {"@type": "Person", "name": "Shashank Kaushik"}],
+               "sameAs": ["https://github.com/Punosie/sk-stat"],
+               "contactPoint": {"@type": "ContactPoint", "email": "shubhankar.kaushik2003@gmail.com",
+                                "contactType": "customer support"}}
+        site = {"@context": "https://schema.org", "@type": "WebSite", "@id": self.site + "/#website", "name": SITE_NAME,
+                "url": self.site + "/", "inLanguage": "en", "publisher": {"@id": self.site + "/#organization"}}
+        return [org, site]
+
+    def _page(self, path: str, title: str, description: str, body: str, crumbs: list[tuple[str, str]], current: str,
+              extra_ld: list[dict] | None = None) -> str:
         nav = "".join(f'<a href="/analyses/section/{group_slug(g)}"{" aria-current=\"page\"" if g == current else ""}>'
                       f'{escape(g)}</a>' for g in self.groups)
         crumb_html = " <span aria-hidden=\"true\">›</span> ".join(
@@ -63,13 +102,14 @@ class Pages:
         ld = {"@context": "https://schema.org", "@type": "BreadcrumbList", "itemListElement": [
             {"@type": "ListItem", "position": i + 1, "name": t, **({"item": self.site + u} if u else {})}
             for i, (t, u) in enumerate(crumbs)]}
-        values = {"{{title}}": escape(title), "{{description}}": escape(_short(description)), "{{canonical}}": self.site + path,
-                  "{{site}}": self.site, "{{v}}": self.version, "{{nav}}": nav, "{{crumbs}}": crumb_html, "{{body}}": body,
-                  "{{jsonld}}": json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")}
+        scripts = "\n".join(ld_script(x) for x in [ld, *self.site_ld(), *(extra_ld or [])])
+        values = {"{{title}}": escape(full_title(title)), "{{description}}": escape(_short(description)),
+                  "{{canonical}}": self.site + path, "{{site}}": self.site, "{{v}}": self.version, "{{nav}}": nav,
+                  "{{crumbs}}": crumb_html, "{{jsonld}}": scripts}
         page = self.shell
         for k, v in values.items():
             page = page.replace(k, v)
-        return page
+        return page.replace("{{body}}", body)       # last, so that text in the body is never read as a placeholder
 
     def _card(self, m: dict) -> str:
         return (f'<a class="seo-card" href="/analyses/{escape(m["id"])}"><b>{escape(m["name"])}</b>'
@@ -83,9 +123,7 @@ class Pages:
             mods = [m for m in self.mods if m["group"] == g]
             body.append(f'<h2><a href="/analyses/section/{group_slug(g)}">{escape(g)}</a></h2>'
                         f'<p>{escape(GROUP_DESC.get(g, ""))}</p><div class="seo-grid">{"".join(map(self._card, mods))}</div>')
-        return self._page("/analyses", "All analyses — free agricultural statistics online",
-                          "Every analysis in SK Stat: experimental designs (CRD, RBD, factorial, split plot), breeding and "
-                          "genetics, non-parametric tests, multivariate methods and graphs.",
+        return self._page("/analyses", INDEX_META[0], INDEX_META[1],
                           "\n".join(body), [("Home", "/"), ("Analyses", None)], "")
 
     def section(self, slug: str) -> str | None:
@@ -96,7 +134,8 @@ class Pages:
         body = (f'<h1>{escape(g)}</h1><p class="seo-lead">{escape(GROUP_DESC.get(g, ""))}</p>'
                 f'<p><a class="btn" href="/#section/{slug}">Open {escape(g)} in SK Stat →</a></p>'
                 f'<div class="seo-grid">{"".join(map(self._card, mods))}</div>')
-        return self._page(f"/analyses/section/{slug}", f"{g} — free online analysis", GROUP_DESC.get(g, g), body,
+        title, desc = SECTION_META.get(g, (f"{g}: free online analysis", GROUP_DESC.get(g, g)))
+        return self._page(f"/analyses/section/{slug}", title, desc, body,
                           [("Home", "/"), ("Analyses", "/analyses"), (g, None)], g)
 
     def faq(self) -> str:
@@ -104,14 +143,8 @@ class Pages:
         body = ('<h1>Frequently asked questions</h1><p class="seo-lead">About SK Stat, the free statistics app for '
                 f'agricultural research.</p>{qa}<p><a class="btn" href="/">Open SK Stat →</a> '
                 '<a href="/analyses">Browse all analyses</a></p>')
-        page = self._page("/faq", "FAQ — free agricultural statistics, OPSTAT alternative",
-                          "Answers about SK Stat: free ANOVA, critical difference (C.D.) in RBD, split plot, many "
-                          "characters at once, plant breeding analyses, data formats and thesis export.",
-                          body, [("Home", "/"), ("FAQ", None)], "")
-        ld = {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [
-            {"@type": "Question", "name": q, "acceptedAnswer": {"@type": "Answer", "text": a}} for q, a in FAQ]}
-        return page.replace("</head>", '<script type="application/ld+json">'
-                            + json.dumps(ld, ensure_ascii=False).replace("</", "<\\/") + "</script>\n</head>", 1)
+        return self._page("/faq", FAQ_META[0], FAQ_META[1], body, [("Home", "/"), ("FAQ", None)], "",
+                          extra_ld=[faq_ld(FAQ)])
 
     def llms(self, full: bool = False) -> str:
         """Markdown guide for AI assistants (the llms.txt convention): what the site is and where everything is."""
@@ -178,8 +211,10 @@ class Pages:
         if related:
             body.append(f'<h2>Related analyses</h2><div class="seo-grid">{"".join(map(self._card, related[:9]))}</div>')
         aka = ALSO_CALLED.get(mid, [])
-        return self._page(f"/analyses/{mid}", f"{m['name']} — free online calculator",
-                          f"{m['name']} online, free: {m['desc']}" + (f" Also: {', '.join(aka[:3])}." if aka else ""),
+        title, desc = META.get(mid) or (f"{m['name']}: Free Online Calculator",
+                                        f"{m['name']} online, free: {m['desc']}"
+                                        + (f" Also: {', '.join(aka[:3])}." if aka else ""))
+        return self._page(f"/analyses/{mid}", title, desc,
                           "\n".join(body),
                           [("Home", "/"), ("Analyses", "/analyses"), (g, f"/analyses/section/{group_slug(g)}"),
                            (m["name"], None)], g)

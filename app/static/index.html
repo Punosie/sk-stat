@@ -4,17 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>SK Stat — Free Agricultural Statistics: ANOVA, RBD, C.D.</title>
+<title>SK Stat: Free Agricultural Statistics Online | ANOVA, C.D.</title>
 <meta name="author" content="Shubhankar Kaushik &amp; Shashank Kaushik">
-<meta name="description" content="Free online statistics for agricultural research: CRD, RBD, factorial and split plot ANOVA with SE(m), SE(d), C.D. and C.V., breeding and genetics analyses, and thesis-ready tables. No login.">
-<meta name="keywords" content="agricultural statistics, OPSTAT, ANOVA, RBD, CRD, factorial design, split plot, critical difference, C.D., SE(m), heritability, path analysis, line x tester, diallel, statistics for thesis">
+<meta name="description" content="Free, no-login statistics for agri and life-science research: CRD, RBD, split plot ANOVA with SE(m), C.D., C.V., breeding and tests. Excel upload.">
+<meta name="keywords" content="agricultural statistics, OPSTAT alternative, free statistics software, ANOVA online, RBD, CRD, split plot, critical difference, C.D., SE(m), C.V., heritability, GCV PCV, line x tester, path analysis, Mann-Whitney U test, arcsine transformation, Kaplan-Meier, probit LD50, statistics for thesis">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{{site}}/">
 {{gsv}}
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="SK Stat">
-<meta property="og:title" content="SK Stat — Free statistics for agricultural research">
-<meta property="og:description" content="ANOVA, C.D. and thesis-ready tables for every common field design — CRD, RBD, factorial, split plot, breeding and genetics. Free, no login, nothing stored.">
+<meta property="og:title" content="SK Stat: Free Agricultural Statistics Online | ANOVA, C.D.">
+<meta property="og:description" content="Free, no-login statistics for agri and life-science research: CRD, RBD, split plot ANOVA with SE(m), C.D., C.V., breeding and tests. Excel upload.">
 <meta property="og:url" content="{{site}}/">
 <meta property="og:image" content="{{site}}/static/og-image.png">
 <meta property="og:image:width" content="1200">
@@ -22,16 +22,17 @@
 <meta property="og:image:alt" content="SK Stat home page with a 3D response surface">
 <meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="SK Stat — Free statistics for agricultural research">
-<meta name="twitter:description" content="ANOVA, C.D. and thesis-ready tables for every common field design. Free, no login.">
+<meta name="twitter:title" content="SK Stat: Free Agricultural Statistics Online | ANOVA, C.D.">
+<meta name="twitter:description" content="Free, no-login statistics for agri and life-science research: CRD, RBD, split plot ANOVA with SE(m), C.D., C.V., breeding and tests. Excel upload.">
 <meta name="twitter:image" content="{{site}}/static/og-image.png">
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
   "@type": "WebApplication",
+  "@id": "{{site}}/#app",
   "name": "SK Stat",
   "url": "{{site}}/",
-  "description": "Free statistical analysis for agricultural research: experimental designs (CRD, RBD, Latin square, factorial, split plot), ANOVA with SE(m), SE(d), C.D. and C.V., plant breeding and genetics analyses, non-parametric tests and publication graphs.",
+  "description": "Free statistical analysis for agricultural and life-science research: experimental designs (CRD, RBD, Latin square, factorial, split plot, strip plot), ANOVA with SE(m), SE(d), C.D. and C.V., plant breeding and genetics analyses, non-parametric tests and publication graphs. No login; nothing is stored.",
   "applicationCategory": "EducationalApplication",
   "operatingSystem": "Any (web browser)",
   "inLanguage": "en",
@@ -42,7 +43,51 @@
     { "@type": "Person", "name": "Shubhankar Kaushik" },
     { "@type": "Person", "name": "Shashank Kaushik" }
   ],
-  "featureList": ["CRD and RBD ANOVA", "Factorial, split plot and strip plot designs", "Critical difference (C.D.) and letter groupings", "Heritability, path analysis, line x tester and diallel", "Excel template and export"]
+  "publisher": { "@id": "{{site}}/#organization" },
+  "featureList": [
+    "CRD, RBD, Latin square, factorial, split plot, strip plot and split-split plot ANOVA",
+    "SE(m), SE(d), critical difference (C.D.) at 5% and 1%, C.V. and LSD, DMRT or Tukey letter groups",
+    "CRD and RBD for many characters at once from one Excel sheet",
+    "Pooled analysis over years or locations, augmented block design and missing plots",
+    "GCV, PCV, heritability and genetic advance",
+    "Genotypic and phenotypic correlation and path coefficient analysis",
+    "Line x tester, diallel (Griffing), Eberhart-Russell stability, Mahalanobis D2 and generation means",
+    "Mann-Whitney, Wilcoxon signed-rank, Kruskal-Wallis and Friedman tests",
+    "One-way and two-way ANOVA with Tukey, Dunnett, Bonferroni, Sidak and Holm tests",
+    "t-tests, chi-square, Fisher's exact test, correlation, regression, PCA and normality tests",
+    "Probit analysis (LD50, LC50) with fiducial limits, dose-response EC50 and Kaplan-Meier survival with log-rank test",
+    "Arcsine, square root and log transformations",
+    "Number of replications and power, field layout randomization and 3D response surfaces",
+    "Excel and CSV upload, converter from OPSTAT and GraphPad Prism layouts, export to Excel, CSV, PDF, SVG and PNG"
+  ]
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Organization",
+  "@id": "{{site}}/#organization",
+  "name": "SK Stat",
+  "url": "{{site}}/",
+  "logo": "{{site}}/static/icons/icon-512.png",
+  "description": "Free, no-login statistics web app for agricultural and life-science research. A personal, non-commercial project.",
+  "founder": [
+    { "@type": "Person", "name": "Shubhankar Kaushik" },
+    { "@type": "Person", "name": "Shashank Kaushik" }
+  ],
+  "sameAs": ["https://github.com/Punosie/sk-stat"],
+  "contactPoint": { "@type": "ContactPoint", "email": "shubhankar.kaushik2003@gmail.com", "contactType": "customer support" }
+}
+</script>
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": "{{site}}/#website",
+  "name": "SK Stat",
+  "url": "{{site}}/",
+  "inLanguage": "en",
+  "publisher": { "@id": "{{site}}/#organization" }
 }
 </script>
 <meta name="theme-color" content="#2e6b3f">

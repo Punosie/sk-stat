@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>{{title}} | SK Stat</title>
+<title>{{title}}</title>
 <meta name="description" content="{{description}}">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{{canonical}}">
@@ -15,11 +15,14 @@
 <meta property="og:url" content="{{canonical}}">
 <meta property="og:image" content="{{site}}/static/og-image.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="{{title}}">
+<meta name="twitter:description" content="{{description}}">
+<meta name="twitter:image" content="{{site}}/static/og-image.png">
 <link rel="icon" href="/static/logo.svg?v={{v}}" type="image/svg+xml">
 <link rel="stylesheet" href="/static/app.css?v={{v}}">
 <link rel="stylesheet" href="/static/legal/legal.css?v={{v}}">
 <link rel="stylesheet" href="/static/seo/seo.css?v={{v}}">
-<script type="application/ld+json">{{jsonld}}</script>
+{{jsonld}}
 <script>
   try { const t = localStorage.getItem('opstat-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
@@ -34,6 +37,7 @@
   <article class="legal-doc seo-doc">
     <p class="seo-crumbs">{{crumbs}}</p>
 {{body}}
+    <p class="seo-disclaimer">Results are provided as is — verify before publishing (see <a href="/disclaimer">Disclaimer</a>).</p>
   </article>
 </main>
 <footer class="site-foot legal-foot">

@@ -45,8 +45,10 @@ GLOSSARY: list[tuple[str, str, str, list[str]]] = [
      "term. SK Stat marks these rows “weighted t”.", ["split", "strip", "splitsplit"]),
     ("satterthwaite", "Satterthwaite degrees of freedom",
      "An approximation for the df of a combination of mean squares, df ≈ (Σ a<sub>i</sub>MS<sub>i</sub>)² / Σ[(a<sub>i</sub>MS<sub>i</sub>)² / df<sub>i</sub>]. "
-     "Mixed-model software uses it for such comparisons. SK Stat's split-plot C.D. uses the Cochran-Cox weighted t instead, "
-     "a closely related textbook approach.", ["split"]),
+     "Mixed-model software uses it for comparisons whose standard error combines several error terms. In SK Stat, Tukey's HSD "
+     "simple effects of the split-split plot (sub plot within each main × sub-sub plot) use Satterthwaite df, for example "
+     "ν = [(c − 1)E<sub>c</sub> + E<sub>b</sub>]² / {[(c − 1)E<sub>c</sub>]²/f<sub>c</sub> + E<sub>b</sub>²/f<sub>b</sub>}; the LSD (C.D.) "
+     "rows of split, strip and split-split plots use the Cochran-Cox weighted t instead.", ["splitsplit", "split"]),
     ("replication", "Replication",
      "Repeating each treatment on more than one experimental unit. It gives an estimate of error and increases the precision "
      "of treatment means (SE(m) falls as 1/√r).", ["power"]),
@@ -91,7 +93,7 @@ GLOSSARY: list[tuple[str, str, str, list[str]]] = [
      "standardised partial regression coefficients (Wright; Dewey and Lu, 1959).", ["path"]),
     ("stability", "Stability parameters (Eberhart and Russell)",
      "For each genotype the regression coefficient b<sub>i</sub> of its mean on the environmental index and the deviation from regression "
-     "S²d<sub>i</sub>. A stable genotype has b<sub>i</sub> near 1 and S²d<sub>i</sub> near 0 (Eberhart and Russell, 1966).", ["stability"]),
+     "S²d<sub>i</sub>. A desirable stable genotype has a high mean, b<sub>i</sub> near 1 and S²d<sub>i</sub> near 0 (Eberhart and Russell, 1966).", ["stability"]),
     ("d2", "Mahalanobis D²",
      "A measure of genetic divergence between genotypes that accounts for the correlation of characters; D² clusters (Tocher's method) "
      "group genotypes with small mutual distances.", ["d2"]),
@@ -112,6 +114,7 @@ GLOSSARY: list[tuple[str, str, str, list[str]]] = [
      "A subject is censored when follow-up ends or it is lost before the event happens: we know only that it survived at least until "
      "then. Kaplan-Meier estimates use censored subjects while they are at risk.", ["survival"]),
     ("hazard-ratio", "Hazard ratio",
-     "The ratio of event rates of two groups at any time, assuming it is constant over time. Below 1 means fewer events in the first group.",
+     "The ratio of the hazards (instantaneous event rates) of two groups, assumed constant over time. Below 1 means a lower event rate in the first group. "
+     "SK Stat estimates it from the log-rank observed and expected events, (O<sub>1</sub>/E<sub>1</sub>)/(O<sub>2</sub>/E<sub>2</sub>).",
      ["survival"]),
 ]

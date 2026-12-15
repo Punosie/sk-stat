@@ -75,7 +75,7 @@ class Example:
         return self.row(heading, first, nth)[col_index(s["columns"], col)]
 
     def v(self, heading: str, first, col: str, nth: int = 0) -> str:
-        """The value, formatted and safe to put in HTML (p values can read '< 0.001')."""
+        """The value, formatted and safe to put in HTML (p values can read '< 0.0001')."""
         return escape(fmt(self.raw(heading, first, col, nth)))
 
     def one(self, heading: str, col: str, nth: int = 0) -> str:

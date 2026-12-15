@@ -19,8 +19,11 @@ def _f(caption: str, formula: str) -> tuple[str, str]:
 
 
 def _p(x) -> float:
-    """A p value as a number ('< 0.001' counts as 0.0005)."""
-    return 0.0005 if isinstance(x, str) else float(x)
+    """A p value as a number (the display '< 0.0001' counts as 0.00005)."""
+    if isinstance(x, str):
+        x = x.replace("&lt;", "<").strip()
+        return 0.00005 if x.startswith("<") else float(x)
+    return float(x)
 
 
 def _ex_mannwhitney() -> str:
@@ -114,6 +117,14 @@ def _ex_power() -> str:
     ass = dict(zip(a["columns"], a["rows"][0]))
     need80, need90 = E.raw("Recommendation", "80%", "Replications needed"), E.raw("Recommendation", "90%", "Replications needed")
     sd = fmt(ass["σ (error SD)"])
+    t, mean = int(ass["Treatments"]), float(ass["Expected mean"])
+    sigma = float(E.fields["cv"]) * mean / 100
+    d = float(E.fields["diff"]) * mean / 100
+    ssq = 2 * (d / 2) ** 2
+    lam11 = 11 * ssq / sigma ** 2
+    assert E.fields["scenario"] == "extremes" and E.fields["design"] == "rbd"
+    assert abs(lam11 - float(E.raw("Power by number", "11", "Noncentrality λ"))) < 5e-4
+    assert int(E.raw("Power by number", "11", "Error df")) == (t - 1) * 10
     return ("<p>Example: an RBD with <b>" + fmt(ass["Treatments"]) + "</b> treatments, an expected mean of <b>"
             + fmt(ass["Expected mean"]) + "</b>, C.V. <b>" + fmt(ass["C.V. (%)"]) + "%</b> (so σ = <b>" + sd
             + "</b>) and a difference to detect of <b>" + escape(str(ass["Difference to detect"])) + "</b>, α = "
@@ -121,9 +132,10 @@ def _ex_power() -> str:
             + E.table_html("Power by number", ["Replications", "Error df", "Noncentrality λ", "Power of F test (exact)",
                                                "Power of F test (simulated)"], rows=["9", "10", "11", "12", "13"])
             + f"<p>The exact power first reaches 80% at <b>{need80} replications</b> and 90% at <b>{need90}</b>. "
-              "Check of the λ column: with two treatments d = 9 apart and the rest at the mean, Σ(μ<sub>i</sub> − μ̄)² = "
-              f"2 × 4.5² = 40.5, so λ = r × 40.5 / {sd}² = r × 1.3889; for r = 11 that is 15.278, the value in the table. "
-              "The error degrees of freedom are (t − 1)(r − 1) = 5 × 10 = 50.</p>")
+              f"Check of the λ column: with two treatments d = {fmt(d)} apart and the rest at the mean, Σ(μ<sub>i</sub> − μ̄)² = "
+              f"2 × {fmt(d / 2)}² = {fmt(round(ssq, 4))}, so λ = r × {fmt(round(ssq, 4))} / {sd}² = r × {fmt(round(ssq / sigma ** 2, 4))}; "
+              f"for r = 11 that is {fmt(round(lam11, 4))}, the value in the table ({E.v('Power by number', '11', 'Noncentrality λ')}). "
+              f"The error degrees of freedom are (t − 1)(r − 1) = {t - 1} × 10 = {(t - 1) * 10}.</p>")
 
 
 def _power_numbers() -> tuple:
@@ -213,7 +225,35 @@ def _ex_splitsplit() -> str:
               f"by the C.D. of {E.v('SE and C.D.', 'Variety means', 'C.D. (5%)')} (5%), as the letters show.</p>"
               f"<p>Check: SE(d) of variety means = √(2 E<sub>c</sub>/(r·a·b)) = √(2 × {E.v('ANOVA', 'Error (c)', 'MSS')}/(3 × 2 × 3)) = "
               f"{E.v('SE and C.D.', 'Variety means', 'SE(d)')}.</p>"
-            + E.table_html("LSD / C.D. — Variety (Error c)"))
+            + E.table_html("LSD / C.D. — Variety (Error c)")
+            + _ex_splitsplit_tukey())
+
+
+def _ex_splitsplit_tukey() -> str:
+    """Tukey simple effects of the sub plot factor (management) within each nitrogen x variety combination."""
+    T = Example("splitsplit", method="tukey")
+    r, c = len(T.fields["data"].splitlines()[0].split("\t")), int(T.fields["c"])
+    ms = lambda k: float(T.raw("ANOVA", k, "SS")) / float(T.raw("ANOVA", k, "df"))
+    Eb, Ec = ms("Error (b)"), ms("Error (c)")
+    fb, fc = int(T.raw("ANOVA", "Error (b)", "df")), int(T.raw("ANOVA", "Error (c)", "df"))
+    sed = (2 * ((c - 1) * Ec + Eb) / (r * c)) ** 0.5
+    nu = ((c - 1) * Ec + Eb) ** 2 / (((c - 1) * Ec) ** 2 / fc + Eb ** 2 / fb)
+    head = "Tukey pairwise comparisons — Management within each Nitrogen x Variety"
+    pw = T.sec(head)
+    sed_e = pw["rows"][0][pw["columns"].index("SE(d)")]
+    note = next(x["text"] for x in T.res["sections"] if x["type"] == "note" and x["text"].startswith("Management within"))
+    nu_e = float(note.split("df = ")[1].split(" ")[0])
+    hsd = note.split("HSD = ")[1].rstrip(".")
+    assert abs(sed - sed_e) < 5e-4 and abs(nu - nu_e) < 1e-2, (sed, sed_e, nu, nu_e)
+    first = pw["rows"][0][0]
+    return ("<h3>Tukey simple effects: management within each nitrogen × variety combination</h3>"
+            "<p>With Method = Tukey HSD, SK Stat also compares the sub-plot factor (management) inside every main-plot × "
+            "sub-sub-plot combination (nitrogen × variety). Such a difference mixes two errors: SE(d) = √(2[(c − 1)E<sub>c</sub> + "
+            f"E<sub>b</sub>]/(r·c)) = √(2[{c - 1} × {fmt(round(Ec, 4))} + {fmt(round(Eb, 4))}]/({r} × {c})) = <b>{fmt(sed_e)}</b>, "
+            "and the studentized range is taken at the Satterthwaite degrees of freedom ν = [(c − 1)E<sub>c</sub> + E<sub>b</sub>]² / "
+            f"{{[(c − 1)E<sub>c</sub>]²/f<sub>c</sub> + E<sub>b</sub>²/f<sub>b</sub>}} = <b>{fmt(nu_e)}</b> (f<sub>b</sub> = {fb}, "
+            f"f<sub>c</sub> = {fc}), giving HSD = <b>{escape(hsd)}</b>. The pairwise table for {escape(first)}:</p>"
+            + html_table(pw["columns"], [[fmt(x) for x in row] for row in pw["rows"] if row[0] == first]))
 
 
 def _ex_genparam() -> str:
@@ -236,6 +276,7 @@ def _ex_genparam() -> str:
 
 def _ex_probit() -> str:
     E = Example("probit")
+    assert _p(E.raw("Heterogeneity", "", "p-value")) < 0.05, "the text below describes a significant heterogeneity"
     return ("<p>Built-in sample: six doses, about 50 insects each, and the number that responded (dose on a log10 scale).</p>"
             + E.table_html("Data and fit", ["Dose", "Exposed (n)", "Responded (r)", "Observed %"])
             + "<p>Probit regression and the lethal doses:</p>" + E.table_html("Probit regression")
@@ -279,10 +320,15 @@ def _ex_twoway() -> str:
 def _ex_kruskal() -> str:
     E = Example("kruskal")
     assert _p(E.one("Result", "p-value")) < 0.05
+    g = E.sec("Groups")
+    rs, ni = g["columns"].index("Rank sum"), g["columns"].index("N")
+    assert len({r[ni] for r in g["rows"]}) == 1, "the sentence divides every R² by the same n"
+    N = int(sum(r[ni] for r in g["rows"]))
     return ("<p>Built-in sample: R's <i>PlantGrowth</i> data again, three groups of 10.</p>" + E.table_html("Groups")
             + E.table_html("Result")
-            + "<p>Check: H = 12/(N(N+1)) × ΣR<sub>i</sub><sup>2</sup>/n<sub>i</sub> − 3(N+1) with N = 30 and "
-              "ΣR<sub>i</sub><sup>2</sup>/n<sub>i</sub> = (147.5² + 103.5² + 214²)/10, divided by the tie correction "
+            + f"<p>Check: H = 12/(N(N+1)) × ΣR<sub>i</sub><sup>2</sup>/n<sub>i</sub> − 3(N+1) with N = {N} and "
+              f"ΣR<sub>i</sub><sup>2</sup>/n<sub>i</sub> = ({' + '.join(fmt(r[rs]) + '²' for r in g['rows'])})/{fmt(g['rows'][0][ni])}, "
+              "divided by the tie correction "
               f"C = {E.one('Result', 'Tie correction C')}, gives H = <b>{E.one('Result', 'H (corrected)')}</b> on "
               f"{E.one('Result', 'df')} df, p = <b>{E.one('Result', 'p-value')}</b>. At the 5% level at least one group tends to "
               "give larger values than the others. SK Stat does not run a post-hoc test after Kruskal-Wallis; to find which pair "
@@ -293,25 +339,29 @@ def _ex_kruskal() -> str:
 def _ex_survival() -> str:
     E = Example("survival")
     km = "Kaplan-Meier estimate — Maintained"
+    first = E.sec(km)["rows"][0]
+    assert abs(first[4] - (1 - first[2] / first[1])) < 6e-5 and float(E.one("Log-rank", "P value")) > 0.05
+    n_all = len([ln for ln in E.fields["data"].splitlines() if ln.strip() and ln.strip()[0].isdigit()])
     return ("<p>Built-in sample: the <i>aml</i> data of the R <i>survival</i> package, weeks to relapse of acute myelogenous "
             "leukaemia patients with (Maintained) and without (Nonmaintained) maintenance chemotherapy. Each row is "
             "<code>time, event, group</code> with event 1 = relapse and 0 = censored.</p>"
             + E.table_html("Summary") + E.table_html(km)
-            + f"<p>Check of the first step: 11 patients at risk, 1 relapse at week 9, so S(9) = 1 − 1/11 = "
-              f"{E.v(km, '9', 'Survival')}. The log-rank test and hazard ratio:</p>"
+            + f"<p>Check of the first step: {fmt(first[1])} patients at risk, {fmt(first[2])} relapse at week {fmt(first[0])}, so "
+              f"S({fmt(first[0])}) = 1 − {fmt(first[2])}/{fmt(first[1])} = {fmt(first[4])}. The log-rank test and hazard ratio:</p>"
             + E.table_html("Log-rank") + E.table_html("Observed and expected") + E.table_html("Hazard ratio")
             + f"<p>Median survival is {E.v('Summary', 'Maintained', 'Median survival')} weeks with maintenance and "
               f"{E.v('Summary', 'Nonmaintained', 'Median survival')} without. The log-rank χ² = {E.one('Log-rank', 'Chi square')} on 1 df "
-              f"gives p = {E.one('Log-rank', 'P value')}: not significant at 5% with these 23 patients, although maintained "
+              f"gives p = {E.one('Log-rank', 'P value')}: not significant at 5% with these {n_all} patients, although maintained "
               f"patients had fewer relapses than expected (observed {E.v('Observed and expected', 'Maintained', 'Observed')} "
               f"against {E.v('Observed and expected', 'Maintained', 'Expected')} expected).</p>")
 
 
 def _qa_power():
     need80, need90 = _power_numbers()
+    f = Example("power").fields
     return [("How many replications do I need for a field experiment?",
-             "It depends on the C.V., the difference you want to detect and the number of treatments. With 6 treatments, C.V. 12% "
-             f"and a 20% difference between the two extreme treatments, an RBD needs {need80} replications for 80% power at the 5% "
+             f"It depends on the C.V., the difference you want to detect and the number of treatments. With {f['t']} treatments, "
+             f"C.V. {f['cv']}% and a {f['diff']}% difference between the two extreme treatments, an RBD needs {need80} replications for 80% power at the 5% "
              f"level and {need90} for 90%; with fewer, a real difference of that size is missed too often."),
             ("What C.V. should I enter?",
              "Use the C.V. of the error from earlier trials of the same crop, character and environment; SK Stat prints it in the "
@@ -388,10 +438,12 @@ GUIDE: dict[str, dict] = {
         interpret=["Run the ANOVA on the transformed values, but present the treatment means in the original units "
                    "(back-transformed), stating that the test was done on transformed data. The transformation is right when the "
                    "residuals look more normal and the spread no longer grows with the mean."],
-        assumptions=["Arcsine: values are percentages between 0 and 100 that come from counts (for example germination %). It "
-                     "helps most when many values lie in 0–30% or 70–100%; values mostly between 30% and 70% need no transformation.",
-                     "Gomez and Gomez (1984) suggest replacing 0 by 1/(4n) and 100 by 100 − 1/(4n), where n is the number of units the "
-                     "percentage is based on, before transforming. SK Stat applies the plain formula, so do this first if you follow that rule.",
+        assumptions=["Arcsine: values are percentages between 0 and 100 that come from counts (binomial data such as germination %). "
+                     "Gomez and Gomez (1984) give these rules for such data: no transformation when the values lie between 30% and 70%; "
+                     "the square root when they lie within 0–30% or within 70–100% (but not both); the arcsine when they cover a wider range.",
+                     "For the arcsine, Gomez and Gomez (1984) recommend replacing 0% by (1/4n) and 100% by (100 − 1/4n) before the angular "
+                     "transformation, where n is the number of units on which the percentage is based. SK Stat does not make this "
+                     "substitution: it transforms 0% to 0° and 100% to 90°, so replace those values yourself first if you follow the rule.",
                      "Square root: counts of rare events, often with zeros; x + 0.5 keeps zero defined.",
                      "Log: positive data whose spread grows in proportion to the mean; x + 1 keeps zero defined."],
         excel="Arcsine: <code>=DEGREES(ASIN(SQRT(A2/100)))</code> for a percentage in A2. Square root: <code>=SQRT(A2+0.5)</code>. "
@@ -614,27 +666,37 @@ GUIDE: dict[str, dict] = {
             ("Why is the main plot factor less sensitive?",
              "It is tested against Ea, which usually has fewer degrees of freedom, (r − 1)(a − 1), so the test has less power than for the sub-plot factor."),
             ("What is the difference between split plot and strip plot?",
-             "In a split plot the sub-plot factor is randomized separately inside every main plot. In a strip plot the second factor "
-             "is applied in strips across all main plots, giving three errors and more precision for the interaction.")]),
+             "In a split plot the sub-plot factor is randomized separately inside every main plot. In a strip plot each factor is "
+             "applied in strips, one horizontal and one vertical, across each replication; this gives three errors, and the "
+             "interaction is estimated more precisely than either main effect.")]),
 
     "splitsplit": dict(
         intro="A split-split plot design adds a third factor on sub-sub plots, giving three error terms: Ea for main plots, Eb for "
-              "sub plots and Ec for sub-sub plots and their interactions. SK Stat reports the ANOVA with all three errors, SE(m), "
-              "SE(d), C.D. and the C.V.s (a), (b) and (c), with letter groups.",
+              "sub plots and Ec for sub-sub plots and their interactions. SK Stat gives the ANOVA, SE(m), SE(d), C.D., C.V.s, "
+              "letter groups and Tukey simple effects of the sub-plot factor within each main × sub-sub combination.",
         formulas=[
             _f("Errors and tests", "A tested against E<sub>a</sub>; B and A × B against E<sub>b</sub>; C, A × C, B × C and A × B × C against E<sub>c</sub>"),
             _f("SE(d) of main effects (a, b, c levels, r replications)",
                "A: √(2E<sub>a</sub>/(r·b·c)); &nbsp; B: √(2E<sub>b</sub>/(r·a·c)); &nbsp; C: √(2E<sub>c</sub>/(r·a·b))"),
             _f("Same-level comparisons", "C at the same A × B: √(2E<sub>c</sub>/r); &nbsp; comparisons that cross strata use a weighted t as in the split plot"),
+            _f("Tukey simple effects of B within each A × C",
+               "SE(d) = √(2[(c − 1)E<sub>c</sub> + E<sub>b</sub>]/(r·c)), &nbsp; HSD = q<sub>0.05; b, ν</sub> × SE(d)/√2, &nbsp; "
+               "ν = [(c − 1)E<sub>c</sub> + E<sub>b</sub>]² / {[(c − 1)E<sub>c</sub>]²/f<sub>c</sub> + E<sub>b</sub>²/f<sub>b</sub>}"
+               "<small>ν = Satterthwaite degrees of freedom; f<sub>b</sub>, f<sub>c</sub> = df of E<sub>b</sub> and E<sub>c</sub>. "
+               "With LSD the same SE(d) is used with the weighted t.</small>"),
             _f("C.V.", "C.V.(a), (b), (c) = √E<sub>a</sub>, √E<sub>b</sub>, √E<sub>c</sub> divided by the grand mean × 100")],
         steps=["Open Split-Split Plot Design (<a href=\"/#splitsplit\">/#splitsplit</a>).",
                "Paste one row per A × B × C combination (A slowest, C fastest) and one column per replication, or the one-row-per-plot "
                "sheet. Enter a, b and c and name the three factors.",
-               "Choose LSD / C.D., DMRT or Tukey HSD and press Analyse."],
+               "Choose LSD / C.D., DMRT or Tukey HSD, and under Simple-effect comparisons keep “Sub plot (B) within each main × "
+               "sub-sub (A × C)” (the default) or pick “All simple effects”. Press Analyse."],
         example=_ex_splitsplit,
         interpret=["Check the interactions from the highest order down. When an interaction is significant, compare means within "
-                   "levels using the C.D. listed for that comparison; when none is, compare main-effect means."],
+                   "levels using the C.D. listed for that comparison; when none is, compare main-effect means. For the sub-plot "
+                   "factor within each main × sub-sub combination, the Tukey simple-effect table gives letters, adjusted p values "
+                   "and the HSD at the Satterthwaite degrees of freedom."],
         assumptions=["Main plots in randomized blocks, sub plots randomized within main plots and sub-sub plots within sub plots.",
+                     "DMRT is not offered for simple effects that combine two error terms; use Tukey HSD or LSD (weighted t) for those.",
                      "Errors independent, normal, with equal variance within each stratum.",
                      "Complete data: every combination in every replication."],
         excel=None,
@@ -647,7 +709,13 @@ GUIDE: dict[str, dict] = {
              "One row per A × B × C combination, with A changing slowest and C fastest, and one column per replication. The "
              "one-row-per-plot sheet with factor columns and a replication column also works."),
             ("Which mean comparison tests are offered for split-split plot means?",
-             "The Method field offers LSD / C.D., DMRT and Tukey HSD for the letter groups of the means.")]),
+             "The Method field offers LSD / C.D., DMRT and Tukey HSD for the letter groups of the means. DMRT is used only "
+             "where a comparison rests on a single error term."),
+            ("How does SK Stat compare sub-plot means within a main × sub-sub plot combination?",
+             "With Tukey HSD it compares the sub-plot (B) levels inside every A × C combination. The SE of a difference is "
+             "√(2[(c − 1)Ec + Eb]/(rc)), which mixes Error (b) and Error (c), so the studentized range is taken at the "
+             "Satterthwaite degrees of freedom. The table gives letters, adjusted p values and the HSD; “All simple effects” "
+             "adds the other slices, such as A within each B × C.")]),
 
     "genparam": dict(
         intro="Genetic parameters describe how much of the variation in a character is heritable. GCV and PCV are the genotypic "
@@ -666,7 +734,8 @@ GUIDE: dict[str, dict] = {
         interpret=["The working classes used by SK Stat: GCV and PCV below 10% low, 10–20% moderate, above 20% high (Sivasubramanian "
                    "and Menon, 1973); h² below 30% low, 30–60% moderate, above 60% high (Robinson et al., 1949); genetic advance as "
                    "% of mean below 10% low, 10–20% moderate, above 20% high (Johnson et al., 1955). High h² with high genetic advance "
-                   "indicates additive gene action and effective selection. A small gap between GCV and PCV means the environment "
+                   "is conventionally read as a sign of additive gene action and effective selection (Panse, 1957); broad-sense h² "
+                   "alone cannot separate additive from non-additive variance. A small gap between GCV and PCV means the environment "
                    "has influenced the character little."],
         assumptions=["Replicated RBD data on a set of genotypes from one environment; h² from a single environment overestimates "
                      "heritability because σ²<sub>g</sub> includes genotype × environment variance.",
@@ -706,7 +775,8 @@ GUIDE: dict[str, dict] = {
                    "empirical probit column."],
         assumptions=["Quantal (dead/alive) responses and a normal distribution of tolerances on the log-dose scale.",
                      "Several doses giving partial responses; 0% and 100% doses do not help to estimate the line.",
-                     "g (a measure of how well the slope is determined) should be well below 1; the fiducial limits are very wide when g exceeds about 0.5."],
+                     "g = t²·V(b)/b² measures how well the slope is determined: below about 0.05 it can be ignored, the fiducial limits "
+                     "widen sharply as g approaches 1, and for g ≥ 1 (slope not significant) finite limits do not exist."],
         excel=None,
         qa=[("How do I calculate LD50 or LC50?",
              "Fit a probit regression of mortality on log dose; LD50 is the antilog of (5 − a)/b. SK Stat does the maximum-likelihood fit "

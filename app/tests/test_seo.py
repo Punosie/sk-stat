@@ -263,3 +263,12 @@ def test_validation_table_rows_name_existing_test_files():
             src = path.read_text(encoding="utf-8")
             for name in re.findall(r"test_\w+", names):
                 assert f"def {name}" in src, (fname, name)
+
+
+def test_no_page_links_the_owners_github(client):
+    """The site never links the owner's GitHub (third-party attributions on /licenses point elsewhere)."""
+    paths = set(_sitemap_paths(client)) | {"/", "/llms.txt", "/llms-full.txt"}
+    for path in sorted(paths):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert "github.com/punosie" not in r.text.lower(), path

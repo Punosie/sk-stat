@@ -95,7 +95,6 @@ class Pages:
                "description": "Free, no-login statistics web app for agricultural and life-science research. A personal, "
                               "non-commercial project.",
                "founder": [{"@type": "Person", "name": "Shubhankar Kaushik"}, {"@type": "Person", "name": "Shashank Kaushik"}],
-               "sameAs": ["https://github.com/Punosie/sk-stat"],
                "contactPoint": {"@type": "ContactPoint", "email": "shubhankar.kaushik2003@gmail.com",
                                 "contactType": "customer support"}}
         site = {"@context": "https://schema.org", "@type": "WebSite", "@id": self.site + "/#website", "name": SITE_NAME,

@@ -145,8 +145,8 @@ META = {
     "strip": ("Strip Plot Design ANOVA Online with C.D. (Free)",
               "Free strip plot (split block) ANOVA online with three error terms, SE(m), SE(d), C.D. and C.V. for each comparison and interaction means."),
     "splitsplit": ("Split-Split Plot ANOVA Online: C.D. & Tukey (Free)",
-                   "Free split-split plot ANOVA online with errors (a), (b) and (c), SE(m), SE(d), C.D. at 5% and 1%, C.V. "
-                   "and LSD, DMRT or Tukey groups. Paste from Excel."),
+                   "Free split-split plot ANOVA: errors (a), (b), (c), SE(m), SE(d), C.D., C.V., letter groups and Tukey "
+                   "simple effects of sub plots within main × sub-sub."),
     "factorial": ("Factorial ANOVA Online (2- and 3-Factor) with C.D.",
                   "Free 2- or 3-factor factorial ANOVA in RBD or CRD: main effects and interactions, SE(m), SE(d), C.D., "
                   "C.V. and letter groups. Paste from Excel, no login."),
@@ -228,8 +228,8 @@ META = {
                  "Free normality tests (Shapiro-Wilk, D'Agostino-Pearson, Anderson-Darling) with descriptive statistics, "
                  "SD, SEM and 95% CI for each column."),
     "grubbs": ("Grubbs Outlier Test Calculator Online (Free)",
-               "Free Grubbs test for a single outlier: G statistic, critical value and p value for the suspect value "
-               "in your data. Paste from Excel."),
+               "Free two-sided Grubbs outlier test, repeated step by step: G statistic, critical value and approximate p "
+               "value at each step. Paste your values from Excel."),
     "fisher": ("Fisher's Exact Test Calculator for 2 x 2 Tables (Free)",
                "Free Fisher's exact test for a 2 x 2 table: exact p values, odds ratio and relative risk with 95% "
                "confidence intervals. No login."),

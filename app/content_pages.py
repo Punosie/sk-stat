@@ -14,7 +14,6 @@ from seo_guides import CONTENT_UPDATED, CONTENT_UPDATED_TEXT
 from seo_pages import Pages, faq_ld, ld_script
 
 EMAIL = "shubhankar.kaushik2003@gmail.com"
-GITHUB = "https://github.com/Punosie/sk-stat"
 AUTHORS = ["Shubhankar Kaushik", "Shashank Kaushik"]
 
 
@@ -42,22 +41,28 @@ VALIDATION = [
     ("Basic statistics", "Descriptive statistics, simple and multiple regression, correlation matrix", "statsmodels OLS, SciPy", "mcleod.barley (agridat)", "test_realdata.py: test_regression_correlation_descriptive"),
     ("Basic statistics", "One-sample, two-sample (pooled and Welch) and paired t-tests", "SciPy", "PlantGrowth, sleep (R datasets)", "test_realdata.py: test_t_tests"),
     ("Basic statistics", "Chi-square test of a contingency table", "SciPy chi2_contingency", "HairEyeColor (R datasets)", "test_realdata.py: test_chi_square_contingency"),
+    ("Basic statistics", "Chi-square goodness of fit, transformations, Grubbs critical value, t-tests, variance-ratio F and Welch tests, regression SE/t/p, correlation and partial correlation p, normality tests, PCA", "SciPy, statsmodels and NumPy, on unrounded engine values", "Generated data and textbook examples", "test_reference_basic.py: test_chigof_matches_scipy, test_transform_formulas, test_grubbs_critical_value_and_p, test_regression_se_t_p_match_statsmodels, test_normality_tests_match_scipy, test_pca_matches_numpy_eigh"),
     ("Designs", "CRD ANOVA and Tukey HSD; unequal replication (Tukey-Kramer)", "statsmodels anova_lm and Tukey HSD", "PlantGrowth", "test_realdata.py: test_crd_anova_and_tukey, test_crd_unequal_tukey_kramer_matches_statsmodels"),
     ("Designs", "Latin square ANOVA; missing value in a Latin square", "statsmodels OLS", "OrchardSprays (R datasets)", "test_realdata.py: test_latin_square_orchard_sprays; test_new_modules.py: test_missing_latin_square_matches_least_squares"),
     ("Designs", "Factorial ANOVA and interaction letter groups", "statsmodels OLS; pairwise LSD", "npk (R datasets), Oats (nlme)", "test_realdata.py: test_factorial_npk_crd, test_factorial_interaction_letters_match_pairwise_lsd"),
     ("Designs", "Split plot ANOVA", "Published sums of squares (Yates, 1935) to ±0.01", "Oats (nlme)", "test_realdata.py: test_split_plot_yates_oats_published"),
     ("Designs", "Strip plot and split-split plot ANOVA, SE(d) and weighted-t C.D.", "Gomez and Gomez (1984) rice trials; formulas of the weighted t", "gomez.stripplot, gomez.splitsplit (agridat)", "test_realdata.py: test_strip_plot_gomez, test_split_split_plot_gomez"),
+    ("Designs", "Split-split plot Tukey HSD simple effects (sub plot within each main × sub-sub plot), SE(d) and Satterthwaite df", "statsmodels ANOVA error terms and a REML mixed model (statsmodels MixedLM)", "gomez.splitsplit (agridat)", "test_realdata.py: test_split_split_tukey_b_within_a_x_c_gomez, test_split_split_tukey_se_matches_reml_mixed_model, test_split_split_simple_all_slices_and_lsd_cd"),
+    ("Designs", "SE(m), SE(d), C.D. at 5% and 1% and weighted t of CRD, RBD (with relative efficiency), Latin square, split, strip and split-split plot", "Gomez and Gomez (1984) formulas coded separately from the engine; SciPy t quantiles", "Generated data", "test_reference_designs.py: test_crd_unequal_replication_pairwise_cd, test_rbd_se_cd_and_relative_efficiency, test_split_plot_se_cd_and_weighted_t, test_split_split_plot_se_cd_and_weighted_t"),
     ("Designs", "RBD with 50 entries (letter groups and speed)", "Pairwise C.D.", "besag.elbatan (agridat)", "test_realdata.py: test_rbd_50_entries_letters_and_speed"),
     ("Designs", "Pooled RBD over environments", "Per-environment ANOVA", "omer.sorghum (agridat)", "test_realdata.py: test_pooled_rbd_omer_sorghum"),
     ("Designs", "RBD with missing plots (Yates' formula); augmented block design", "Least squares (statsmodels OLS); Yates (1933)", "rothamsted.oats, kling.augmented (agridat)", "test_new_modules.py: test_missing_rbd_matches_least_squares, test_augmented_design_kling_matches_ols"),
     ("Genetics", "Genetic parameters and genotypic/phenotypic correlations", "ANOVA and covariance components", "rothamsted.oats (agridat)", "test_realdata.py: test_genetic_parameters_and_correlations_rothamsted"),
     ("Genetics", "Line x tester with parents", "Independent least squares; agricolae example", "agricolae LxT", "test_realdata.py: test_line_x_tester_agricolae_with_parents"),
     ("Genetics", "Diallel (Griffing methods 1 to 4)", "Successive least-squares projections; Singh and Chaudhary (1985) standard errors", "grover.diallel (agridat)", "test_realdata.py: test_diallel_griffing_matches_least_squares"),
+    ("Genetics", "GCV, PCV, h² and GA at k = 2.06, 1.76 and 2.64; genotypic correlations; line x tester effects, SEs and components; diallel SEs and Model II components; Eberhart-Russell b, t and deviation F", "Formulas coded separately from the engine; statsmodels ANOVA (Kempthorne, 1957; Singh and Chaudhary, 1977; Griffing, 1956)", "Generated data", "test_reference_genetics.py: test_genetic_parameters_gcv_pcv_h2_ga, test_genetic_correlations_from_covariance_anova, test_line_x_tester_effects_ses_and_components, test_diallel_standard_errors_and_model2_components, test_eberhart_russell_b_t_and_deviation_f"),
     ("Genetics", "Eberhart-Russell stability, Mahalanobis D², generation means", "OLS of means on environmental index; SciPy; Mather, Hayman and Cavalli formulas", "omer.sorghum, rothamsted.oats", "test_new_modules.py: test_eberhart_russell_omer_sorghum, test_mahalanobis_d2_matches_scipy_with_error_covariance, test_generation_mean_scaling_tests_and_models"),
+    ("Non-parametric", "Mann-Whitney and Wilcoxon Z, normal and exact p; Friedman χ², p and Kendall's W", "SciPy; exact distributions", "Generated data", "test_reference_basic.py: test_mann_whitney_z_and_p, test_mann_whitney_exact_p_without_ties, test_wilcoxon_z_and_p, test_wilcoxon_exact_p_without_ties, test_friedman_chi_p_and_kendall_w"),
     ("Non-parametric", "Mann-Whitney U (R: W = 25.5, p = 0.06933) and Wilcoxon signed-rank (R: V = 0, p = 0.009091)", "R wilcox.test; SciPy exact", "sleep (R datasets)", "test_new_modules.py: test_mann_whitney_sleep_matches_r, test_wilcoxon_signed_rank_sleep_matches_r"),
     ("Non-parametric", "Kruskal-Wallis (R: chi-squared = 29.267, df = 4, p = 6.901e-06)", "R kruskal.test", "airquality (R datasets)", "test_new_modules.py: test_kruskal_wallis_airquality_matches_r"),
     ("Non-parametric", "Friedman (R: chi-squared = 11.143, df = 2, p = 0.003805)", "R ?friedman.test example (Hollander and Wolfe)", "Rounding-times data", "test_new_modules.py: test_friedman_rounding_times_matches_r"),
-    ("Advanced", "One-way ANOVA with Tukey, Welch, Bartlett, Levene, other p adjustments and Dunnett", "R TukeyHSD and published outputs; statsmodels", "PlantGrowth", "test_advanced.py: test_one_way_anova_plantgrowth_matches_r and related"),
+    ("Advanced", "One-way ANOVA with Tukey, Welch, Bartlett, Brown-Forsythe and other p adjustments", "R TukeyHSD and published outputs; statsmodels", "PlantGrowth", "test_advanced.py: test_one_way_anova_plantgrowth_matches_r, test_one_way_p_adjustments_match_statsmodels"),
+    ("Advanced", "Dunnett's test: exact two-sided critical value and adjusted p (multivariate t), equal and unequal n", "Independent numerical integration of the multivariate t (critical value 2.3334 for 2 comparisons on 27 df)", "PlantGrowth", "test_advanced.py: test_dunnett_plantgrowth_exact_critical_value_and_pvalues, test_dunnett_unequal_n_matches_reference_and_is_deterministic"),
     ("Advanced", "Two-way ANOVA (balanced and unbalanced Type III)", "R summary(aov(len ~ supp * factor(dose))); statsmodels", "ToothGrowth (R datasets)", "test_advanced.py: test_two_way_anova_toothgrowth_matches_r"),
     ("Advanced", "Fisher's exact test with odds-ratio limits", "R fisher.test (tea-tasting example)", "Published example", "test_advanced.py: test_fisher_exact_tea_tasting_matches_r"),
     ("Advanced", "Four-parameter logistic fit (R: b = 2.98222, c = 0.48141, d = 7.79296, e = 3.05795)", "R drc::drm with LL.4()", "ryegrass (drc)", "test_advanced.py: test_four_parameter_logistic_matches_drc"),
@@ -73,6 +78,8 @@ CITE_REFS = [
     ("Kaplan-Meier estimate", "Kaplan, E. L., & Meier, P. (1958). Nonparametric estimation from incomplete observations. <i>Journal of the American Statistical Association, 53</i>(282), 457–481."),
     ("Probit analysis", "Finney, D. J. (1971). <i>Probit analysis</i> (3rd ed.). Cambridge University Press."),
     ("Tukey's HSD", "Tukey, J. W. (1949). Comparing individual means in the analysis of variance. <i>Biometrics, 5</i>(2), 99–114."),
+    ("Dunnett's test", "Dunnett, C. W. (1955). A multiple comparison procedure for comparing several treatments with a control. <i>Journal of the American Statistical Association, 50</i>(272), 1096–1121."),
+    ("Satterthwaite degrees of freedom", "Satterthwaite, F. E. (1946). An approximate distribution of estimates of variance components. <i>Biometrics Bulletin, 2</i>(6), 110–114."),
     ("Duncan's multiple range test", "Duncan, D. B. (1955). Multiple range and multiple F tests. <i>Biometrics, 11</i>(1), 1–42."),
     ("Design analyses (CRD, RBD, split plot…)", "Gomez, K. A., & Gomez, A. A. (1984). <i>Statistical procedures for agricultural research</i> (2nd ed.). John Wiley & Sons."),
     ("Augmented design", "Federer, W. T. (1956). Augmented (or hoonuiaku) designs. <i>Hawaiian Planters' Record, 55</i>, 191–208."),
@@ -86,17 +93,24 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
-    ("0.3.0", "December 2026", ["Split-split plot design: simple-effect comparisons with Tukey's HSD."]),
-    ("Site, December 2026", "15 December 2026", [
+    ("0.3.0", "15 December 2026", [
+        "Split-split plot design: Tukey's HSD simple effects of the sub plot factor within each main plot × sub-sub plot "
+        "combination, with SE(d) = √(2[(c − 1)Ec + Eb]/(rc)) and Satterthwaite degrees of freedom; an “All simple effects” "
+        "option adds the other slices (LSD uses the weighted t; DMRT is not offered for comparisons that mix error terms).",
+        "Accuracy audit: Dunnett's test now uses the exact multivariate-t critical value and p values; every table is shown "
+        "to 4 decimal places (at least 4 significant digits for small values); p values are shown to 4 decimals, or as "
+        "“< 0.0001” below that.",
+        "New reference tests that compare unrounded results with SciPy, statsmodels and formulas coded independently for "
+        "basic statistics, designs and plant breeding (see Validation)."]),
+    ("Site", "15 December 2026", [
         "Answer-first pages for the main analyses with formulas, worked examples computed by the engine, interpretation and FAQs.",
         "New pages: About, Contact, Validation, Cite, Changelog, Glossary, step-by-step Guides, comparison pages and use cases.",
         "Dependency updates (FastAPI, NumPy, openpyxl, httpx, Pillow and others) and CI action updates."]),
     ("0.2.x", "25 October 2026", [
         "Standard data sheet (one row per plot) with an Excel template and a converter from OPSTAT grids and Prism grouped tables.",
         "p values shown in place of significance stars, field-level help, redesigned results layout.",
-        "Terms of Use, Privacy Policy, Disclaimer and open-source licences pages; 3D home page hero.",
-        "Search-engine work: page metadata, social previews, structured data, sitemap, crawlable analysis pages, FAQ, llms.txt and IndexNow.",
-        "Project files on GitHub: README with screenshots, contribution guide and issue templates."]),
+        "Terms of Use, Privacy Policy, Disclaimer and a page listing the licences of third-party software used; 3D home page hero.",
+        "Search-engine work: page metadata, social previews, structured data, sitemap, crawlable analysis pages, FAQ, llms.txt and IndexNow."]),
     ("0.2.x", "24 October 2026", [
         "First public version: statistics for agricultural research with designs, genetics, non-parametric tests, multivariate methods and graphs.",
         "Feedback form sending e-mail; deployment on Vercel."]),
@@ -178,7 +192,7 @@ SK Stat puts them in one free browser tool that accepts what you already have (a
 <h2>Who</h2>
 <p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with OPSTAT, GraphPad, IBM or any other tool it mentions.</p>
 <h2>Get in touch</h2>
-<p>Questions, bug reports and feature requests are welcome: see <a href="/contact">Contact</a>. The project is on <a href="{GITHUB}">GitHub</a>.</p>
+<p>Questions, bug reports and feature requests are welcome: see <a href="/contact">Contact</a>.</p>
 <p><a class="btn" href="/">Open SK Stat →</a> <a href="/guides">Read the guides</a></p>"""
         return self.p._page("/about", "About SK Stat: Free Statistics for Agri Research",
                             "SK Stat is a free, no-login statistics app for agricultural and life-science research, made as a personal non-commercial project by Shubhankar and Shashank Kaushik.",
@@ -187,18 +201,17 @@ SK Stat puts them in one free browser tool that accepts what you already have (a
     def contact(self) -> str:
         body = f"""<p class="seo-kicker">Contact</p><h1>Contact SK Stat</h1>
 <p class="seo-lead seo-answer">The quickest way to reach us is the Feedback button inside the app. You can also write to
-<a href="mailto:{EMAIL}">{EMAIL}</a> or open an issue on GitHub. We read every message, but SK Stat is a personal project, so replies can take a few days.</p>
+<a href="mailto:{EMAIL}">{EMAIL}</a>. We read every message, but SK Stat is a personal project, so replies can take a few days.</p>
 <h2>Ways to reach us</h2>
 <ul><li><b>Feedback button.</b> In the app, use the Feedback button in the top bar to send a feature request, bug report or comment. Choose the type and, if you want a reply, leave an e-mail address.</li>
-<li><b>E-mail.</b> <a href="mailto:{EMAIL}">{EMAIL}</a></li>
-<li><b>GitHub.</b> <a href="{GITHUB}">{GITHUB.replace('https://', '')}</a>: report a bug or request a feature with an <a href="{GITHUB}/issues/new/choose">issue</a>.</li></ul>
+<li><b>E-mail.</b> <a href="mailto:{EMAIL}">{EMAIL}</a></li></ul>
 <h2>When you report a problem</h2>
 <p>Tell us which analysis you ran, paste (or describe) a small version of your data that shows the problem, and say what you expected. Please do not send confidential data.
 If a result differs from another program, say which program and options, so that we can compare.</p>
 <h2>Not able to help with</h2>
 <p>We cannot give statistical advice on your particular study or confirm that a result is right for publication; ask your supervisor or a statistician, and read the <a href="/disclaimer">Disclaimer</a>.</p>"""
         return self.p._page("/contact", "Contact SK Stat: Questions, Bugs, Feature Requests",
-                            "Contact SK Stat: use the Feedback button in the app, e-mail us, or open an issue on GitHub for bugs and feature requests.",
+                            "Contact SK Stat: use the Feedback button in the app or e-mail us with questions, bug reports and feature requests.",
                             body, [("Home", "/"), ("Contact", None)], "")
 
     def cite(self) -> str:
@@ -232,20 +245,21 @@ Name the design, the error terms, the mean comparison test and the significance 
 <p class="seo-lead seo-answer">Each analysis is tested against an independent reference: R output, statsmodels or SciPy computations, or values printed in a textbook, using public datasets. The tests run automatically
 on every change. This lowers the chance of errors but is not a guarantee; results are provided as is, so verify important ones.</p>
 <h2>What is checked, and against what</h2>
-<div class="seo-table"><table><thead><tr><th>Area</th><th>Analysis</th><th>Reference</th><th>Data</th><th>Test (in <code>app/tests</code>)</th></tr></thead><tbody>{rows}</tbody></table></div>
+<div class="seo-table"><table><thead><tr><th>Area</th><th>Analysis</th><th>Reference</th><th>Data</th><th>Automated test</th></tr></thead><tbody>{rows}</tbody></table></div>
 <p>Datasets come from R's <i>datasets</i> package and from the packages <i>agridat</i>, <i>agricolae</i>, <i>nlme</i>, <i>drc</i> and <i>survival</i>; 26 of them are stored with the tests. They are used for testing, not redistributed as a product.</p>
 <h2>Tolerance policy</h2>
-<ul><li>SK Stat displays results rounded to at least 4 significant digits, so tests through the web API compare with a relative tolerance of 2 × 10<sup>−4</sup> (and a small absolute tolerance for values near zero).</li>
-<li>Where a test reads the unrounded engine value directly, the tolerance is tighter: 10<sup>−6</sup> for most modules, 10<sup>−9</sup> for the checks that two data layouts give identical results.</li>
-<li>Published values are matched to their printed precision, for example sums of squares of the Yates oats split plot to ±0.01, and R's printed p values to their printed digits.</li>
-<li>Exact distributions (Mann-Whitney exact p, Fisher's exact test, studentized range) are compared with SciPy or R, not just with the normal approximation.</li></ul>
+<ul><li>SK Stat shows results to 4 decimal places (values below 1 keep at least 4 significant digits). p values are shown to 4 decimals, or as “&lt; 0.0001” when smaller.</li>
+<li>Tests compare the unrounded engine values, not the rounded display. Against an independent computation (SciPy, statsmodels, NumPy or a formula coded separately in the test) the tolerance is usually 10<sup>−8</sup> or tighter and never looser than an absolute 5 × 10<sup>−5</sup>, so every displayed 4th decimal is right.</li>
+<li>Against rounded published values (R output, textbook tables) the tolerance is half a unit in the last printed digit, for example ±0.0005 for a value printed to 3 decimals and ±0.01 for the sums of squares of the Yates oats split plot.</li>
+<li>Exact distributions (Mann-Whitney and Wilcoxon exact p, Fisher's exact test, the studentized range, Dunnett's multivariate t) are compared with exact references, not with approximations.</li>
+<li>A few checks compare two different methods and use the tolerance that the method allows: REML mixed-model estimates (relative 10<sup>−4</sup> to 10<sup>−3</sup>) and simulated power (within simulation error).</li></ul>
 <h2>What this does not mean</h2>
 <ul><li>It is not a guarantee. Passing these tests shows agreement with the references on those datasets; it does not prove the absence of errors on every possible input.</li>
 <li>It is not an audit or certification, and no independent party has certified SK Stat.</li>
 <li>Correct software cannot fix a wrong design or wrong data: the analysis must match how the experiment was laid out.</li>
 <li>Worked examples on this site are computed by the same engine from the built-in sample data; they illustrate the method, they are not additional validation.</li></ul>
 <h2>Run the tests yourself</h2>
-<p>The tests are in the <a href="{GITHUB}">project repository</a> (<code>app/tests</code>) and run in continuous integration with <code>python -m pytest -q -m "not e2e" --ignore=tests/e2e</code>. If you find a result that disagrees with another program, please tell us (<a href="/contact">Contact</a>).</p>"""
+<p>These tests are part of the project's automated test suite and run on every change. If you find a result that disagrees with another program, please tell us (<a href="/contact">Contact</a>).</p>"""
         return self.p._page("/validation", "How SK Stat Results Are Validated (R, SciPy, Published)",
                             "How SK Stat results are checked against R, statsmodels, SciPy and published examples, with the datasets, tolerances and limits. Not a guarantee.",
                             body, [("Home", "/"), ("Validation", None)], "")

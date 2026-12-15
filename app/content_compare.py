@@ -39,7 +39,7 @@ COMPARE: list[dict] = [
               "Convert data to template tool turns OPSTAT grids into the standard one-row-per-plot sheet and back.",
          open="convert", analyses=["rbd", "crd", "factorial", "split", "genparam", "lxt"],
          qa=[("Is SK Stat the same as OPSTAT?", "No. SK Stat is a separate, independent project. It covers many of the analyses students use in OPSTAT and accepts data in the OPSTAT layout, but it is not affiliated with OPSTAT or CCS Haryana Agricultural University."),
-             ("Will SK Stat give the same C.D. as OPSTAT?", "For the same design and data both should give the same ANOVA and critical difference, because the formulas are standard textbook ones. Small differences in the last digit can come from rounding. If you find a difference, please tell us through Feedback."),
+             ("Will SK Stat give the same C.D. as OPSTAT?", "For standard designs SK Stat uses the textbook formulas (Gomez and Gomez, 1984), so the ANOVA and critical difference are expected to agree with any program that uses the same formulas, apart from rounding. We have not compared every OPSTAT analysis ourselves. If you find a difference, please tell us through Feedback."),
              ("Can I cite SK Stat in my thesis?", "Yes; see the citation page for APA and BibTeX. Also cite the original references of the statistical methods, and check results independently before publishing.")]),
 
     dict(slug="graphpad-prism-alternative", title="Free GraphPad Prism Alternative for ANOVA and Curves",
@@ -82,7 +82,7 @@ COMPARE: list[dict] = [
          rows=[["Cost", "Free, no account", "Commercial licence"],
                ["Where it runs", "In your browser", "Desktop application"],
                ["Agricultural designs (CRD, RBD, split plot…)", "Built in, with SE(m), SE(d), C.D., C.V. and letter groups", "Possible through its general linear models; output is organised differently"],
-               ["Plant breeding (GCV, line x tester, diallel…)", "Built in", "Not built in"],
+               ["Plant breeding (GCV, line x tester, diallel…)", "Built in", "No dedicated procedures that we know of; can be derived from its ANOVA output"],
                ["Tests and basic models", "t-tests, chi-square, correlation, linear and multiple regression, non-parametric tests, one- and two-way ANOVA", "Yes, and a much larger range"],
                ["Advanced methods", "No mixed models, logistic regression, factor analysis, cluster analysis or Cox regression", "Yes"],
                ["Scripting and large data", "No scripting; paste or upload sheets", "Syntax, scripting, large data files"],

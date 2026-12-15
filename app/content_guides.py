@@ -270,22 +270,29 @@ def ex_which_test() -> str:
     lsd_rows = out["lsd"].sec("Mean comparison")["rows"]
     dm = {r[0]: r[2] for r in out["dmrt"].sec("Mean comparison")["rows"]}
     tk = {r[0]: r[2] for r in out["tukey"].sec("Mean comparison")["rows"]}
-    ems, edf, k, r = float(out["lsd"].raw("ANOVA", "Error", "MSS")), 8, 5, 3
+    E0 = out["lsd"]
+    ems, edf = float(E0.raw("ANOVA", "Error", "SS")) / float(E0.raw("ANOVA", "Error", "df")), int(E0.raw("ANOVA", "Error", "df"))
+    k, r = len(lsd_rows), len(E0.fields["data"].splitlines()[0].split("\t"))
     sem = (ems / r) ** 0.5
     hsd = stats.studentized_range.ppf(0.95, k, edf) * sem
     cd = stats.t.ppf(0.975, edf) * (2 * ems / r) ** 0.5
     rows = [[n, fmt(mean), g, dm[n], tk[n]] for n, mean, g in lsd_rows]
+    assert abs(cd - float(E0.one("SE and C.D.", "C.D. (5%)"))) < 5e-4
+    means = [m for _, m, _ in lsd_rows]
+    diffs = [abs(a - b) for i, a in enumerate(means) for b in means[i + 1:]]
+    n_lsd, n_tk = sum(d > cd for d in diffs), sum(d > hsd for d in diffs)
+    assert n_lsd > n_tk and len(diffs) == k * (k - 1) // 2
     crit = html_table(["Method", "Critical difference for two means", "Basis"], [
-        ["LSD (C.D.)", fmt(round(float(cd), 4)), "t(0.05, 8 df) × SE(d)"],
-        ["Tukey HSD", fmt(round(float(hsd), 4)), f"q(0.05; 5, 8 df) = {fmt(round(float(stats.studentized_range.ppf(0.95, k, edf)), 4))} × SE(m)"],
+        ["LSD (C.D.)", fmt(round(float(cd), 4)), f"t(0.05, {edf} df) × SE(d)"],
+        ["Tukey HSD", fmt(round(float(hsd), 4)), f"q(0.05; {k}, {edf} df) = {fmt(round(float(stats.studentized_range.ppf(0.95, k, edf)), 4))} × SE(m)"],
         ["DMRT", "from " + fmt(round(float(stats.studentized_range.ppf(0.95, 2, edf) * sem), 4)) + " (adjacent means) to "
          + fmt(round(float(stats.studentized_range.ppf(0.95 ** (k - 1), k, edf) * sem), 4)) + " (extremes)",
          "q at protection level (0.95)^(p−1) × SE(m), p = number of steps apart"]])
-    return ("<p>The same RBD sample (5 treatments, 3 replications, error MS " + fmt(ems) + " on 8 df, SE(m) = "
+    return (f"<p>The same RBD sample ({k} treatments, {r} replications, error MS " + fmt(round(ems, 4)) + f" on {edf} df, SE(m) = "
             + fmt(round(float(sem), 4)) + ") analysed with each method; means sharing a letter are not significantly different:</p>"
             + html_table(["Treatment", "Mean", "LSD", "DMRT", "Tukey HSD"], rows) + "<p>The critical values behind the letters:</p>" + crit
-            + "<p>LSD and DMRT separate more pairs than Tukey, because Tukey's one wide critical difference guards against false positives "
-              "over all 10 pairs. All three agree on the clearly different treatments; they differ on the borderline pairs.</p>")
+            + f"<p>Here LSD declares {n_lsd} of the {len(diffs)} pairs different and Tukey {n_tk}: Tukey's one wide critical difference "
+              f"guards against false positives over all {len(diffs)} pairs. All three agree on the clearly different treatments; they differ on the borderline pairs.</p>")
 
 
 def ex_transform_choice() -> str:
@@ -332,6 +339,7 @@ def ex_km() -> str:
     km = "Kaplan-Meier estimate — Maintained"
     s = E.sec(km)
     rows = s["rows"]
+    assert rows[1][3] == 1 and rows[2][1] == rows[1][1] - rows[1][2] - rows[1][3], "the sentence describes one censoring at row 2"
     prod = 1.0
     for r in rows:
         prod *= 1 - r[2] / r[1]
@@ -341,8 +349,8 @@ def ex_km() -> str:
             + E.table_html(km)
             + "<p>Each row multiplies the previous survival by (1 − events / at risk): "
             + " × ".join(f"(1 − {fmt(r[2])}/{fmt(r[1])})" for r in rows[:3])
-            + f" = {fmt(rows[2][4])} after week {fmt(rows[2][0])}. The patient censored at week 13 leaves the risk set without lowering the curve, "
-              f"so 8 (not 9) patients were at risk at week 18. Median survival is the first time the curve reaches 0.5 or below: "
+            + f" = {fmt(rows[2][4])} after week {fmt(rows[2][0])}. The patient censored at week {fmt(rows[1][0])} leaves the risk set without lowering the curve, "
+              f"so {fmt(rows[2][1])} (not {fmt(rows[2][1] + rows[1][3])}) patients were at risk at week {fmt(rows[2][0])}. Median survival is the first time the curve reaches 0.5 or below: "
               f"{E.v('Summary', 'Maintained', 'Median survival')} weeks (Maintained) and {E.v('Summary', 'Nonmaintained', 'Median survival')} "
               f"(Nonmaintained). Log-rank test: χ² = {E.one('Log-rank', 'Chi square')}, df {E.one('Log-rank', 'df')}, p = {E.one('Log-rank', 'P value')}.</p>")
 
@@ -358,9 +366,11 @@ def ex_replications() -> str:
     for diff in (10, 15, 20, 30):
         E = Example("power", diff=diff, sims=200, rmax=30)
         rows2.append([f"{diff}%", E.raw("Recommendation", "80%", "Replications needed"), E.raw("Recommendation", "90%", "Replications needed")])
-    return ("<p>RBD with 6 treatments, mean 45, α = 5%, two treatments differing (others in between). First, the difference to detect "
-            "is 20% of the mean and the C.V. changes:</p>" + html_table(["C.V.", "Replications for 80% power", "for 90% power"], rows)
-            + "<p>Now the C.V. is 12% and the difference to detect changes:</p>"
+    f = Example("power").fields
+    assert f["design"] == "rbd" and f["scenario"] == "extremes" and f["alpha"] == "0.05" and f["diff"] == "20" and f["cv"] == "12"
+    return (f"<p>RBD with {f['t']} treatments, mean {f['mean']}, α = 5%, two extreme treatments differing and the rest at the mean. "
+            f"First, the difference to detect is {f['diff']}% of the mean and the C.V. changes:</p>" + html_table(["C.V.", "Replications for 80% power", "for 90% power"], rows)
+            + f"<p>Now the C.V. is {f['cv']}% and the difference to detect changes:</p>"
             + html_table(["Difference to detect (% of mean)", "Replications for 80% power", "for 90% power"], rows2)
             + f"<p>Replications needed grow roughly with the square of the C.V. and fall roughly with the square of the difference: raising "
               f"the C.V. from 8% to 16% took r from {rows[0][1]} to {rows[2][1]} here, and a 15% instead of a 20% difference needs "
@@ -431,13 +441,13 @@ GUIDES: list[dict] = [
                 "Back-transform the treatment means with <code>=100*SIN(RADIANS(B2))^2</code> and report them as percentages, noting that the analysis used angles."],
          formulas=[("Transformation", "Y = sin<sup>−1</sup>(√(p/100)) in degrees"), ("Back-transformation", "p = 100 · sin²(Y)")],
          example=ex_arcsine,
-         notes=["Use it for percentages that come from counts (germination, survival, infection) and mostly lie below 30% or above 70%.",
-                "Gomez and Gomez (1984) suggest replacing 0% by 1/(4n) and 100% by 100 − 1/(4n) first, with n the number of units behind each percentage; apply that before the formula if you follow the rule.",
+         notes=["Use it for percentages that come from counts (germination, survival, infection). Gomez and Gomez (1984) recommend no transformation when all values lie between 30% and 70%, the square root when they lie within 0–30% or within 70–100% (but not both), and the arcsine when they cover a wider range.",
+                "Gomez and Gomez (1984) recommend replacing 0% by (1/4n) and 100% by (100 − 1/4n) before the angular transformation, where n is the number of units on which the percentage is based. SK Stat does not make this substitution (0% becomes 0° and 100% becomes 90°), so replace those values yourself before transforming if you follow the rule.",
                 "Percentages that are not counts out of a total (for example a percentage of dry matter) are not binomial, and the arcsine transformation is not meant for them."],
          qa=[("Is the arcsine transformation in degrees or radians?",
               "Agricultural texts use degrees; SK Stat and the Excel formula above return degrees. Radians would give the same ANOVA conclusions but different numbers."),
              ("Why does 100% become 90 degrees?",
-              "Because arcsin(√1) = arcsin(1) = 90°, and arcsin(√0) = 0°. The scale is stretched at both ends, which steadies the variance of percentages.")]),
+              "Because arcsin(√1) = arcsin(1) = 90°, and arcsin(√0) = 0°. The scale is stretched at both ends, which steadies the variance of percentages. SK Stat applies the formula as it is; it does not replace 0% and 100% by the (1/4n) values.")]),
 
     dict(slug="critical-difference-cd", kind="howto",
          title="How to Calculate Critical Difference (C.D.), SE(m), C.V.",
@@ -481,7 +491,7 @@ GUIDES: list[dict] = [
                    ("Genetic advance", "GA = k·√σ²<sub>p</sub>·h², &nbsp; GAM = GA/x̄ × 100")],
          example=ex_heritability,
          notes=["Heritability from one environment is inflated by genotype × environment variance; confirm with multi-environment data.",
-                "High heritability with low genetic advance indicates non-additive gene action; high values of both indicate additive gene action, favourable for selection."],
+                "By a common convention (Panse, 1957), high heritability with high genetic advance is read as a sign of additive gene action, favourable for selection, and high heritability with low genetic advance as a sign of non-additive action. Broad-sense h² cannot separate the two; a mating design (line x tester, diallel) can."],
          qa=[("Why is PCV always larger than GCV?",
               "Because σ²p = σ²g + σ²e adds the environmental variance to the genotypic one, so √σ²p ≥ √σ²g."),
              ("Can heritability be above 100%?",
@@ -607,7 +617,7 @@ GUIDES: list[dict] = [
                 "Report means back-transformed and say which transformation you used."],
          formulas=[("Arcsine", "sin<sup>−1</sup>√(p/100) in degrees"), ("Square root", "√(x + 0.5)"), ("Log", "log<sub>10</sub>(x + 1)")],
          example=ex_transform_choice,
-         notes=["Percentages mostly between 30% and 70% rarely need the arcsine.", "If no transformation helps, use a non-parametric test (Kruskal-Wallis or Friedman) or a different model."],
+         notes=["Percentages that all lie between 30% and 70% need no transformation (Gomez and Gomez, 1984).", "If no transformation helps, use a non-parametric test (Kruskal-Wallis or Friedman) or a different model."],
          qa=[("Can I transform if the data are already normal?",
               "There is no reason to; a transformation changes the scale of inference. Transform only to meet the assumptions."),
              ("Which transformation for counts with many zeros?",

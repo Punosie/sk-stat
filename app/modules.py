@@ -20,8 +20,9 @@ from opstat_engine import (
     prism,
     probit,
     rsm,
+    thesis,
 )
-from opstat_engine.common import Result, parse_blocks, parse_matrix, strip_headings, to_number
+from opstat_engine.common import parse_blocks, parse_matrix, strip_headings, to_number
 
 METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
                 "options": [["lsd", "LSD / C.D."], ["dmrt", "DMRT (Duncan)"], ["tukey", "Tukey HSD"], ["none", "None"]],
@@ -116,6 +117,37 @@ def _read_as(res, p):
     return res
 
 
+def _sheet(on_sheet, on_blocks):
+    """run() for the thesis set: a one-row-per-plot sheet is turned into the blocks the engine takes; text with
+    blank-line separated blocks goes the old way."""
+    def run(f):
+        p = thesis.is_sheet(f["data"])
+        if p is None:
+            return on_blocks(f)
+        return _read_as(on_sheet(f, p), p)
+    return run
+
+
+def _char_names(f, p, example=None):
+    return thesis.pick_names(p, _names(f.get("names")), example)
+
+
+def _per_env(f, p, what, on_blocks):
+    """Sheet with Genotype and Environment columns: the analysis of each character from its environment blocks."""
+    blocks, genos, _envs = thesis.environment_blocks(p, what)
+    typed = _names(f.get("names"))
+    names = typed if typed and len(typed) == len(genos) else genos
+    parts = [on_blocks(b, names) for b in blocks]
+    if len(parts) == 1:
+        return parts[0]
+    return thesis.combine(parts, p.value_names, f"{parts[0].title} — {len(parts)} characters")
+
+
+def _path_run(f, corr, names):
+    g = f.get("level", "g") == "g"
+    return genetics.path_analysis(corr.raw("Rg" if g else "Rp"), names, "(genotypic)" if g else "(phenotypic)")
+
+
 def _long(what, nfac, on_long, on_grid):
     """run() that takes the long-format route when the sheet has label columns; a sheet with several
     character columns is analysed character by character."""
@@ -126,19 +158,7 @@ def _long(what, nfac, on_long, on_grid):
         if len(p.value_names) == 1:
             return _read_as(on_long(f, p), p)
         parts = [on_long(f, p.single(i)) for i in range(len(p.value_names))]
-        res = Result(f"{parts[0].title} — {len(parts)} characters")
-        for ch, part in zip(p.value_names, parts):
-            for sec in part.sections:
-                sec = dict(sec)
-                if sec["type"] == "table":
-                    sec["heading"] = f"{ch}: {sec['heading']}"
-                elif sec["type"] == "chart":
-                    sec["title"] = f"{ch}: {sec['title']}"
-                elif sec["type"] == "note":
-                    sec["heading"] = f"{ch} — {sec['heading']}" if sec["heading"] else ch
-                elif sec["type"] == "data":
-                    sec["key"] = f"{ch}:{sec['key']}"
-                res.sections.append(sec)
+        res = thesis.combine(parts, p.value_names, f"{parts[0].title} — {len(parts)} characters")
         return _read_as(res, p)
     return run
 
@@ -274,6 +294,8 @@ SAMPLE_TRAITS = """52.1\t50.8\t53.0
 24.9\t25.6\t24.0
 36.0\t35.1\t36.9
 29.0\t29.8\t28.4"""
+
+EX_TRAITS = "Plant height, Tillers, Yield"
 
 SAMPLE_ENV = """52.1\t50.8\t53.0
 48.2\t47.5\t49.1
@@ -702,7 +724,10 @@ MODULES = [
          help='Paste one block per environment (rows = treatments, columns = replications), separating the blocks with a blank line. Keep the treatments in the same order in every block.',
          fields=[dict(name="data", label="Environment blocks", type="textarea", default=SAMPLE_ENV),
                  dict(name="names", label="Treatment names", type="text", default=""), METHOD_FIELD],
-         run=lambda f: designs.pooled_rbd(parse_blocks(f["data"]), _names(f.get("names")), f.get("method", "lsd"))),
+         run=_sheet(lambda f, p: _per_env(f, p, "Pooled analysis",
+                                          lambda b, n: designs.pooled_rbd(b, n, f.get("method", "lsd"))),
+                    lambda f: designs.pooled_rbd(parse_blocks(f["data"]), _names(f.get("names")),
+                                                 f.get("method", "lsd")))),
     # ------------------------------------------------ designs (additional)
     dict(id="augmented", group="Experimental Designs", name="Augmented Block Design (Federer)",
          desc="Checks repeated in every block, new (test) entries once each: ANOVA, adjusted means, SE and C.D.",
@@ -738,23 +763,29 @@ MODULES = [
                  dict(name="names", label="Character names", type="text", default="Plant height, Tillers, Yield"),
                  dict(name="intensity", label="Selection intensity", type="select",
                       options=[["5", "5% (k = 2.06)"], ["10", "10% (k = 1.76)"], ["1", "1% (k = 2.64)"]], default="5")],
-         run=lambda f: genetics.genetic_parameters(parse_blocks(f["data"]), _names(f.get("names")), _num(f.get("intensity", 5)))),
+         run=_sheet(lambda f, p: genetics.genetic_parameters(thesis.character_blocks(p, "Genetic parameters"),
+                                                             _char_names(f, p, EX_TRAITS), _num(f.get("intensity", 5))),
+                    lambda f: genetics.genetic_parameters(parse_blocks(f["data"]), _names(f.get("names")),
+                                                          _num(f.get("intensity", 5))))),
     dict(id="gcorr", group="Plant Breeding & Genetics", name="Genotypic & Phenotypic Correlation",
          desc="One Genotypes x Replications block per character (put yield last), separated by blank lines.",
          help='Paste one block per character (rows = genotypes, columns = replications), separated by blank lines, with yield as the last block. Keep the genotypes in the same order.',
          fields=[dict(name="data", label="Character blocks", type="textarea", default=SAMPLE_TRAITS),
                  dict(name="names", label="Character names", type="text", default="Plant height, Tillers, Yield")],
-         run=lambda f: genetics.genetic_correlations(parse_blocks(f["data"]), _names(f.get("names")))),
+         run=_sheet(lambda f, p: genetics.genetic_correlations(thesis.character_blocks(p, "Correlations"),
+                                                               _char_names(f, p, EX_TRAITS)),
+                    lambda f: genetics.genetic_correlations(parse_blocks(f["data"]), _names(f.get("names"))))),
     dict(id="path", group="Plant Breeding & Genetics", name="Path Coefficient Analysis",
          desc="From replicated data (genotypic & phenotypic paths) — last character is the dependent variable (yield).",
          help='Paste one block per character (rows = genotypes, columns = replications), separated by blank lines; the last block is the dependent character (yield).',
          fields=[dict(name="data", label="Character blocks", type="textarea", default=SAMPLE_TRAITS),
                  dict(name="names", label="Character names (dependent last)", type="text", default="Plant height, Tillers, Yield"),
                  dict(name="level", label="Level", type="select", options=[["g", "Genotypic"], ["p", "Phenotypic"]], default="g")],
-         run=lambda f: (lambda c: genetics.path_analysis(c.raw("Rg" if f.get("level", "g") == "g" else "Rp"),
-                                                         _names(f.get("names")),
-                                                         "(genotypic)" if f.get("level", "g") == "g" else "(phenotypic)"))(
-             genetics.genetic_correlations(parse_blocks(f["data"]), _names(f.get("names"))))),
+         run=_sheet(lambda f, p: _path_run(f, genetics.genetic_correlations(thesis.character_blocks(p, "Path analysis"),
+                                                                            _char_names(f, p, EX_TRAITS)),
+                                           _char_names(f, p, EX_TRAITS)),
+                    lambda f: _path_run(f, genetics.genetic_correlations(parse_blocks(f["data"]), _names(f.get("names"))),
+                                        _names(f.get("names"))))),
     dict(id="lxt", group="Plant Breeding & Genetics", name="Line x Tester Analysis",
          desc="Crosses: rows L1xT1, L1xT2, ..., L2xT1 ...; columns = replications. Parents optional (lines first, then testers).",
          help='Paste the crosses one per row (L1xT1, L1xT2, ..., L2xT1 ...) with replications in columns. Optionally paste the parents (lines first, then testers) in the second box.',
@@ -791,8 +822,9 @@ MODULES = [
                       default="4"),
                  dict(name="mse", label="Pooled error MS, plot basis (means table only)", type="number",
                       default="24659.48")],
-         run=lambda f: breeding.eberhart_russell(parse_blocks(f["data"]), _names(f.get("names")),
-                                                 _opt_num(f.get("reps"), int), _opt_num(f.get("mse")))),
+         run=_sheet(lambda f, p: _per_env(f, p, "Stability analysis", lambda b, n: breeding.eberhart_russell(b, n)),
+                    lambda f: breeding.eberhart_russell(parse_blocks(f["data"]), _names(f.get("names")),
+                                                        _opt_num(f.get("reps"), int), _opt_num(f.get("mse"))))),
     dict(id="d2", group="Plant Breeding & Genetics", name="Mahalanobis D² & Tocher Clustering",
          desc="Genetic divergence (Rao 1952): D² between genotypes from replicated data, Tocher's clusters, "
               "intra/inter-cluster distances, cluster means and contribution of each character.",
@@ -801,8 +833,11 @@ MODULES = [
          fields=[dict(name="data", label="Character blocks", type="textarea", default=SAMPLE_TRAITS),
                  dict(name="names", label="Character names", type="text", default="Plant height, Tillers, Yield"),
                  dict(name="genotypes", label="Genotype names (optional)", type="text", default="")],
-         run=lambda f: multivariate.mahalanobis_d2(parse_blocks(f["data"]), _names(f.get("names")),
-                                                   _names(f.get("genotypes")))),
+         run=_sheet(lambda f, p: multivariate.mahalanobis_d2(thesis.character_blocks(p, "D² analysis"),
+                                                             _char_names(f, p, EX_TRAITS),
+                                                             _names(f.get("genotypes")) or p.combos),
+                    lambda f: multivariate.mahalanobis_d2(parse_blocks(f["data"]), _names(f.get("names")),
+                                                          _names(f.get("genotypes"))))),
     dict(id="gma", group="Plant Breeding & Genetics", name="Generation Mean Analysis",
          desc="Scaling tests A, B, C, D; Cavalli's joint scaling test; Hayman's six-parameter model and type of epistasis.",
          help="Paste six rows in this order: P1, P2, F1, F2, BC1 (F1 x P1), BC2 (F1 x P2). Each row: mean, "
@@ -1039,6 +1074,19 @@ MODULES.insert(next(i for i, m in enumerate(MODULES) if m["id"] == "crd"), dict(
                                             f.get("layout", "auto"), _names(f.get("chars")), _names(f.get("names")),
                                             f.get("method", "lsd"), f.get("pairwise", "1") == "1")))
 
+# thesis-set analyses: one row per plot with a Genotype column (Environment too for stability and pooled)
+THESIS_IDS = ("genparam", "gcorr", "path", "d2", "stability", "pooled")
+ENV_IDS = ("stability", "pooled")
+for m_ in MODULES:
+    if m_["id"] in THESIS_IDS:
+        m_["long"] = True
+        m_["sheet"] = True
+        cols = ("Genotype, Environment (or Location), Replication, then one column per character"
+                if m_["id"] in ENV_IDS else "Genotype, Replication, then one column per character")
+        m_["help"] = (m_.get("help") or m_["desc"]) + (
+            f" Or paste the standard data sheet with one row per plot — {cols}, headings included; the characters "
+            "and genotypes are then taken from the sheet.")
+
 # modules that also read a sheet with one row per plot (factor / replication label columns, headings included)
 LONG_IDS = ("crd", "rbd", "factorial", "split", "strip", "splitsplit", "missrbd", "oneway", "kruskal", "twoway")
 for m_ in MODULES:
@@ -1080,6 +1128,35 @@ MODULES.insert(0, dict(
     run=lambda f: convert.convert(f["data"], f.get("layout", "auto"), f.get("factors", ""),
                                   f.get("reps", ""), f.get("level_names", ""), f.get("chars", ""))))
 
+SAMPLE_THESIS = ("Genotype\tReplication\tPlant height\tTillers\tYield\n"
+                 + "\n".join(f"G{g + 1}\t{k + 1}\t{h}\t{t}\t{y}" for g, (hs, ts, ys) in enumerate(zip(
+                     [[52.1, 50.8, 53.0], [48.2, 47.5, 49.1], [55.6, 56.4, 54.9], [45.0, 46.2, 44.1], [58.3, 57.0, 59.2],
+                      [50.0, 51.2, 49.4]],
+                     [[12.1, 11.8, 12.6], [10.2, 10.9, 10.0], [13.5, 13.0, 13.9], [9.8, 10.1, 9.4], [14.2, 13.8, 14.6],
+                      [11.6, 11.9, 11.0]],
+                     [[30.2, 29.5, 31.0], [26.8, 27.4, 26.0], [34.1, 33.2, 34.8], [24.9, 25.6, 24.0], [36.0, 35.1, 36.9],
+                      [29.0, 29.8, 28.4]])) for k, (h, t, y) in enumerate(zip(hs, ts, ys))))
+
+MODULES.insert(1, dict(
+    id="thesis", group="Plant Breeding & Genetics", name="Thesis set (one sheet)",
+    desc="Paste the one-row-per-plot sheet once and get, one after another: ANOVA of every character with a summary "
+         "table, genetic parameters, genotypic and phenotypic correlations and path analysis.",
+    help="Paste the standard data sheet: a Genotype (or Treatment) column, a Replication column and one column per "
+         "character, headings included. The dependent character for the path analysis is the last column unless you "
+         "name another. Stability, pooled analysis over environments and D² read the same sheet in their own pages "
+         "(with an Environment column for the first two).",
+    raw=True,
+    action=["Run the set", "Running…", "run"],
+    fields=[dict(name="data", label="Standard data sheet (one row per plot)", type="textarea", default=SAMPLE_THESIS),
+            dict(name="design", label="Design", type="select", options=[["rbd", "RBD"], ["crd", "CRD"]], default="rbd"),
+            dict(name="dependent", label="Dependent character for path analysis (blank = last column)", type="text",
+                 default=""),
+            dict(name="intensity", label="Selection intensity", type="select",
+                 options=[["5", "5% (k = 2.06)"], ["10", "10% (k = 1.76)"], ["1", "1% (k = 2.64)"]], default="5"),
+            METHOD_FIELD],
+    run=lambda f: thesis.thesis_set(f["data"], f.get("design", "rbd"), f.get("dependent", ""),
+                                    _num(f.get("intensity", 5)), f.get("method", "lsd"))))
+
 # ---- every analysis accepts a heading row and a label column in its data
 # where the names box is filled from: the heading row (one column per group / variable) or the label column
 # (one row per treatment / genotype); "header_x" skips the first heading (regression: Y, then the X columns)
@@ -1099,7 +1176,10 @@ def _accept_headings(m, run):
     defaults_ = {fd["name"]: str(fd.get("default", "")) for fd in m["fields"]}
 
     def wrapped(f):
-        if m.get("long"):
+        if m.get("sheet"):
+            if thesis.is_sheet(f.get("data", "")) is not None:
+                return run(f)
+        elif m.get("long"):
             try:
                 sheet = longform.parse(f.get("data", ""))
             except ValueError:

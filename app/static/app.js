@@ -391,9 +391,11 @@ function showHome() {
       <div class="hero-art" aria-hidden="true">${heroArt()}</div>
     </div>
     <section class="home-sec tpl-card">
-      <div class="tpl-txt"><h2>One data sheet for every analysis</h2>
+      <div class="tpl-txt"><h2>One data sheet for the whole thesis</h2>
         <p>Enter data once, one row per plot: factor columns, <b>Replication</b>, then one column per character — the
-          indexed layout GraphPad Prism imports. Every design reads it directly. Have it as a Prism grouped table instead? Convert it in one step.</p></div>
+          indexed layout GraphPad Prism imports. The designs (CRD, RBD, factorial, split, strip, split-split), the quick paste,
+          genetic parameters, correlations, path analysis, D², stability and the pooled analysis read it directly, and
+          <a href="#thesis">Thesis set</a> runs ANOVA, genetic parameters, correlations and path in one go. Have it as a Prism grouped table instead? Convert it in one step.</p></div>
       <div class="tpl-actions"><a class="btn" href="/api/template" download>${ICON.template}Download Excel template</a>
         <a class="btn ghost" href="#template">See the template</a>
         <a class="btn ghost" href="#convert">Convert my data</a></div>
@@ -479,7 +481,7 @@ async function showTemplate() {
     <section class="card tpl-page">
       <p class="crumb">Data template</p>
       <h2>The standard data sheet</h2>
-      <p class="desc">One sheet layout for every analysis: <b>one row per plot</b>, the factor columns first, then a
+      <p class="desc">One sheet layout for the designs and the thesis set (genetic parameters, correlations, path, D², stability, pooled): <b>one row per plot</b>, the factor columns first, then a
         <b>Replication</b> column, then one column per character. This is the layout GraphPad Prism imports as
         "indexed" data; SK Stat turns a Prism grouped table into it for you.</p>
       <div class="tpl-actions">
@@ -1612,12 +1614,24 @@ function render(res, { scroll = true } = {}) {
     html += `<nav class="toc" aria-label="Result sections">${res.sections.map((s, i) => s.type === 'table'
       ? `<a href="#sec${i}">${esc(s.heading.length > 42 ? s.heading.slice(0, 40) + '…' : s.heading)}</a>` : '').join('')}</nav>`;
   }
-  html += '<div class="bento">';
+  // several characters: one tab per character (plus All); each section carries the tab it belongs to
+  const tabs = Array.isArray(res.tabs) && res.tabs.length > 1 ? res.tabs : null;
+  const tabOf = s => {
+    if (!tabs) return '';
+    const label = s.heading || s.title || '';
+    const k = tabs.findIndex(ch => label.startsWith(ch + ': ') || label.includes(' \u2014 ' + ch + ': '));
+    return k < 0 ? '' : ` data-tab="${k}"`;
+  };
+  if (tabs) {
+    html += `<div class="char-tabs" role="tablist" aria-label="Characters">${['All', ...tabs].map((t, k) =>
+      `<button type="button" role="tab" class="char-tab" id="ctab${k}" data-ctab="${k}" aria-selected="${k === 0}" aria-controls="ctabpanel" tabindex="${k === 0 ? 0 : -1}">${esc(t)}</button>`).join('')}</div>`;
+  }
+  html += `<div class="bento"${tabs ? ' id="ctabpanel" role="tabpanel" aria-labelledby="ctab0"' : ''}>`;
   res.sections.forEach((s, i) => {
     if (s.type === 'table') {
       const chart = chartItems(s) !== null;
       const tall = s.rows.length > TALL_ROWS;
-      html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}" data-w="${tableWidth(s)}" id="sec${i}">
+      html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}" data-w="${tableWidth(s)}" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.heading)}</h3>
           <div class="sec-tools">${chart ? `<button class="mini" data-act="toggle-chart" data-i="${i}">Hide chart</button>
             <button class="mini" data-act="svg" data-i="${i}">SVG</button><button class="mini" data-act="png" data-i="${i}">PNG</button>` : ''}
@@ -1632,7 +1646,7 @@ function render(res, { scroll = true } = {}) {
           }).join('')}</tr>`).join('')}</tbody>
         </table></div>${sigKey(s)}</section>`;
     } else if (s.type === 'chart') {
-      html += `<section class="sec b-full" id="sec${i}">
+      html += `<section class="sec b-full" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.title)}</h3>
           <div class="sec-tools">${s.kind === 'surface3d' ? `<button class="mini" data-act="contour" data-i="${i}">Contour view</button>` : ''}
           ${/3d$/.test(s.kind) ? `<button class="mini" data-act="reset3d" data-i="${i}">Reset view</button>` : ''}
@@ -1647,7 +1661,7 @@ function render(res, { scroll = true } = {}) {
       if (!warn && !/^data$/i.test(s.heading || '') && html.endsWith('</section>')) {
         html = html.slice(0, -'</section>'.length) + `<p class="tile-note">${text}</p></section>`;
       } else {
-        html += `<div class="note b-full${warn ? ' warn' : ''}">${text}</div>`;
+        html += `<div class="note b-full${warn ? ' warn' : ''}"${tabOf({ heading: s.heading })}>${text}</div>`;
       }
     }
   });
@@ -1655,12 +1669,41 @@ function render(res, { scroll = true } = {}) {
   html += `<p class="cite-chip"><a class="mini" href="/cite" target="_blank" rel="noopener">How to cite SK Stat</a></p>`;
   out.innerHTML = html;
   out.hidden = false;
+  if (tabs) setupCharTabs(out);
   layoutBento();
   enter(out);
   $$('.sec', out).forEach((sec, k) => sec.style.setProperty('--si', String(Math.min(k, 12))));
   animateCharts(out);
   drawCharts();
   if (scroll) out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+/** Tab strip over the per-character sections: All shows everything, a character shows only its own sections.
+ *  Hiding is by the hidden attribute only, so copy and export (which read the whole result) are unaffected. */
+function setupCharTabs(root) {
+  const tabs = $$('.char-tab', root);
+  const panel = $('#ctabpanel', root);
+  const show = (k, focus) => {
+    tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === k)); t.tabIndex = j === k ? 0 : -1; });
+    panel.setAttribute('aria-labelledby', 'ctab' + k);
+    [...panel.children].forEach(el => {
+      const own = el.dataset.tab;
+      el.hidden = k > 0 && (own === undefined || +own !== k - 1);
+    });
+    if (focus) tabs[k].focus();
+    layoutBento();
+    drawCharts();
+  };
+  tabs.forEach((t, k) => {
+    t.addEventListener('click', () => show(k, false));
+    t.addEventListener('keydown', e => {
+      const n = tabs.length;
+      const to = { ArrowRight: (k + 1) % n, ArrowLeft: (k + n - 1) % n, Home: 0, End: n - 1 }[e.key];
+      if (to === undefined) return;
+      e.preventDefault();
+      show(to, true);
+    });
+  });
 }
 
 /* ---------- bento results: each table is a tile sized to its content, small tiles share a row ---------- */
@@ -1687,6 +1730,7 @@ function layoutBento() {
     row = [];
   };
   [...grid.children].forEach(el => {
+    if (el.hidden) return;
     if (W < 620 || el.classList.contains('b-full') || !el.dataset.w) { flush(); el.style.gridColumn = '1 / -1'; return; }
     const span = Math.min(COLS, Math.max(2, Math.ceil((+el.dataset.w + 28 + GAP) / (col + GAP))));
     if (row.reduce((a, t) => a + t.span, 0) + span > COLS) flush();

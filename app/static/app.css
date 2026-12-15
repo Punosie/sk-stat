@@ -660,3 +660,12 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 .cite-chip { margin: 14px 0 4px; text-align: right; }
 .cite-chip a { text-decoration: none; }
 @media print { .cite-chip, .alert-actions { display: none; } }
+
+/* characters tabs over multi-character results */
+.char-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 14px 0 10px; border-bottom: 1px solid var(--line); }
+.char-tab { font: inherit; font-size: 13.5px; background: none; color: var(--muted); border: 1px solid transparent;
+  border-bottom: 0; border-radius: 8px 8px 0 0; padding: 6px 14px; cursor: pointer; margin-bottom: -1px; }
+.char-tab:hover { color: var(--primary); }
+.char-tab[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--line); font-weight: 600; }
+.char-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+@media print { .char-tabs { display: none; } #out .bento > [hidden] { display: block !important; } }

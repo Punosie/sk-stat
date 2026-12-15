@@ -298,6 +298,9 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
                                     for i in range(t)], means, n_i, mse, dfe, vals, (t5, t1, sed)))
     res.table("Summary of all characters", ["Character", "Grand mean", "F cal.", "p-value", "Sig.", "SE(m) ±", "SE(d)",
                                             "C.D. (5%)", "C.D. (1%)", "C.V. (%)", "t (5%)", "t (1%)", "Error df"], summary)
+    res.table("Summary across characters (Mean ± SE(m), C.D., C.V., F, p)",
+              ["Character", "Mean ± SE(m)", "C.D. (5%)", "C.V. (%)", "F cal.", "p-value", "Sig."],
+              [[row[0], f"{row[1]:.4f} ± {row[5]:.4f}", row[7], row[9], row[2], row[3], row[4]] for row in summary])
     res.table("Treatment means ± SE(m)", ["Treatment"] + chars, mean_se)
     res.note("SE(m) = √(EMS/r) and SE(d) = √(2·EMS/r) use the pooled error mean square; C.D. = t × SE(d) with the "
              "table t at the error df (shown as t (5%) and t (1%)). In the per-treatment tables SD is the standard "
@@ -327,4 +330,5 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
                         "points": [float(v) for v in vals[i]]} for i in range(len(trts))]})
     res.data("Y", Y.tolist())
     res.data("summary", summary)
+    res.tabs = list(chars) if k > 1 else None
     return res

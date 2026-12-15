@@ -18,6 +18,7 @@ class Result:
         self.title = title
         self.sections: list[dict[str, Any]] = []
         self.use: dict[str, Any] | None = None    # data the UI can hand on to another analysis
+        self.tabs: list[str] | None = None        # character names: the UI offers one tab per character
 
     def table(self, heading: str, columns: list[str], rows: Iterable[Iterable[Any]]):
         rows = [list(r) for r in rows]
@@ -66,6 +67,8 @@ class Result:
         }
         if self.use:
             out["use"] = self.use
+        if self.tabs:
+            out["tabs"] = self.tabs
         return out
 
 

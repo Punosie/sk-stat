@@ -390,7 +390,9 @@ TEMPLATE_RULES = [
     "Missing plot: leave the character cell blank or type *.",
     "Keep the heading row: the headings become the factor and character names in the results.",
     "Split plot designs: main-plot factor first, then sub-plot factor, then sub-sub-plot factor.",
-    "Several characters: add one column per character; every analysis reports each character in turn.",
+    "Several characters: add one column per character; the designs, stability and the pooled analysis report each "
+    "character in turn, and genetic parameters, correlations, path analysis and D² use all columns together. For "
+    "stability and the pooled analysis put an Environment (Location / Year) column after Genotype.",
     "Data in another layout (Prism grouped table, characters side by side)? "
     "Use 'Convert data to template' in SK Stat to turn it into this sheet.",
 ]
@@ -402,6 +404,9 @@ TEMPLATE_DESIGNS = [
     ["Split plot", "Main plot factor, Sub plot factor", "Block number", "Split Plot Design"],
     ["Strip plot", "Horizontal factor, Vertical factor", "Block number", "Strip Plot Design"],
     ["Split-split plot", "Main, Sub, Sub-sub plot factors", "Block number", "Split-Split Plot Design"],
+    ["Genetics (thesis set)", "Genotype", "Block number", "Genetic Parameters, Correlations, Path, D², Thesis set"],
+    ["Stability / pooled over environments", "Genotype, Environment (Location / Year)", "Block number",
+     "Stability (Eberhart & Russell), Pooled RBD"],
 ]
 
 

@@ -43,6 +43,8 @@ FIELD_INFO = {
             "percentages (germination %, disease %).",
     "intensity": "Selection intensity (k) used for the expected genetic advance: 2.06 at 5%, 1.76 at 10% and "
                  "2.67 at 1% selection.",
+    "dependent": "The character the path analysis explains (usually yield), written exactly as in the sheet's "
+                 "heading row. Leave blank to use the last character column.",
     "level": "Genotypic uses genotypic correlations (heritable part); phenotypic uses the observed correlations.",
     "parents": "Optional: the parents' values (lines first, then testers), one row per parent and one column per "
                "replication, to estimate heterosis and the parents vs crosses contrast.",

@@ -84,7 +84,9 @@ FAQ = [
     ("Can I analyse several characters (traits) at once?",
      "Yes. 'CRD / RBD — many characters (quick paste)' takes a whole Excel sheet with treatment and replication "
      "columns and one column per character, and gives the ANOVA, means, SE(m), SE(d), C.D. and C.V. for every "
-     "character in one go. The design analyses also run every character column of a one-row-per-plot sheet."),
+     "character in one go, with a summary table across characters. The design analyses also run every character column "
+     "of a one-row-per-plot sheet, and 'Thesis set (one sheet)' runs ANOVA, genetic parameters, correlations and path "
+     "analysis from one sheet."),
     ("Which mean comparison tests are available?",
      "LSD (critical difference), Duncan's multiple range test (DMRT) and Tukey's HSD with letter groupings for the "
      "designs, and Tukey, Dunnett, Šidák, Bonferroni, Holm-Šidák and Fisher's LSD for one- and two-way ANOVA."),
@@ -98,8 +100,9 @@ FAQ = [
     ("What data formats can I use?",
      "Paste straight from Excel, or upload CSV, TSV, TXT or Excel (.xlsx) files. A heading row and a label column are "
      "always allowed. The standard data sheet — one row per plot with factor columns, a Replication column and one "
-     "column per character — works with every design, and the converter turns GraphPad Prism grouped "
-     "tables into it."),
+     "column per character — works with the designs (CRD, RBD, factorial, split, strip, split-split) and with "
+     "genetic parameters, correlations, path analysis, D², stability and the pooled analysis over environments (add "
+     "an Environment column for the last two); the converter turns GraphPad Prism grouped tables into it."),
     ("Which plant breeding analyses does SK Stat do?",
      "GCV, PCV, heritability and genetic advance; genotypic and phenotypic correlations; path coefficient analysis; "
      "line × tester and diallel (Griffing methods 1–4) for combining ability; Eberhart and Russell stability; "
@@ -223,7 +226,7 @@ META = {
                  "Free normality tests (Shapiro-Wilk, D'Agostino-Pearson, Anderson-Darling) with descriptive statistics, "
                  "SD, SEM and 95% CI for each column."),
     "grubbs": ("Grubbs Outlier Test Calculator Online (Free)",
-               "Free two-sided Grubbs outlier test, repeated step by step: G statistic, critical value and approximate p "
+               "Free two-sided Grubbs outlier test, repeated step by step: G statistic, critical value and p "
                "value at each step. Paste your values from Excel."),
     "fisher": ("Fisher's Exact Test Calculator for 2 x 2 Tables (Free)",
                "Free Fisher's exact test for a 2 x 2 table: exact p values, odds ratio and relative risk with 95% "

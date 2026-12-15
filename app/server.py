@@ -24,7 +24,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fileio import TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx, parse_upload
 from modules import BY_ID, catalog, explain_error_action
-from opstat_engine import __version__
+from opstat_engine import __version__, writeup
 from opstat_engine.limits import check_text_size
 from pydantic import BaseModel
 from seo_guides import CONTENT_UPDATED, GUIDE
@@ -506,6 +506,18 @@ def analyze(module_id: str, req: AnalyzeRequest):
         msg = ("Something went wrong on our side while running this analysis. Please try again; if it keeps "
                f"happening, send feedback and quote reference {request_id}.")
         return JSONResponse({"detail": msg, "request_id": request_id}, status_code=500)
+
+
+@app.post("/api/writeup/{module_id}")
+def writeup_text(module_id: str, req: AnalyzeRequest):
+    """Draft thesis text (results, methods, references) for a design analysis, from the same inputs as the analysis."""
+    res = analyze(module_id, req)
+    if isinstance(res, JSONResponse):     # the analysis itself failed: same message as /api/analyze
+        return res
+    try:
+        return writeup.build(res)
+    except ValueError as e:
+        return JSONResponse({"detail": f"Input problem: {e}"}, status_code=400)
 
 
 @app.get("/favicon.ico", include_in_schema=False)

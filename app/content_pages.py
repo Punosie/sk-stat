@@ -93,6 +93,15 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.3.1", "16 December 2026", [
+        "Copy puts results tables into Word and Google Docs as real tables, not plain text.",
+        "Clearer error messages with Retry, a button to open the matching missing-plot analysis, and “Report this” "
+        "feedback that carries the error reference.",
+        "“How to cite” link under results; a citation line in Excel and PDF exports; the site address on exported graphs.",
+        "Recent analyses ordered by last use, “Forget my data” for shared computers, and Undo after Clear.",
+        "Accessibility: stronger borders and focus rings, shorter screen-reader announcements, larger touch targets on phones.",
+        "Faster pages served from Mumbai with CDN caching; correct sitemap dates; limits on very large inputs and uploads.",
+        "The comparison page and converter layout for another statistics package were removed."]),
     ("0.3.0", "15 December 2026", [
         "Split-split plot design: Tukey's HSD simple effects of the sub plot factor within each main plot × sub-sub plot "
         "combination, with SE(d) = √(2[(c − 1)Ec + Eb]/(rc)) and Satterthwaite degrees of freedom; an “All simple effects” "

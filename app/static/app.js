@@ -1995,8 +1995,8 @@ function bind() {
     if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); startUpload(e.dataTransfer.files[0], d.dataset.target); }
   }));
 
-  $('#err').addEventListener('click', e => {
-    const b = e.target.closest('[data-err]');
+  document.addEventListener('click', e => {       // #err lives inside the form card, which is rebuilt per analysis
+    const b = e.target.closest('#err [data-err]');
     if (!b) return;
     if (b.dataset.err === 'retry') run();
     else if (b.dataset.err === 'action') errorAction();

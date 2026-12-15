@@ -131,7 +131,7 @@ the same variables on Vercel.
 | Variable | Purpose |
 |---|---|
 | `RESEND_API_KEY` | Send-only [Resend](https://resend.com/api-keys) key (recommended; mark it *Sensitive* on Vercel) |
-| `FEEDBACK_TO` | Where feedback goes (default: shubhankar.kaushik2003@gmail.com) |
+| `FEEDBACK_TO` | Where feedback goes (required for email; no default) |
 | `FEEDBACK_FROM` | Sender (default: `SK Stat <onboarding@resend.dev>`) |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD` | SMTP fallback instead of Resend |
 | `SITE_URL` | Public address for canonical links, `sitemap.xml` and social previews (default: https://sk-stat.vercel.app) |
@@ -175,6 +175,10 @@ app/
 ```
 
 Deployed on [Vercel](https://vercel.com) from `main` (root directory `app`).
+
+## 📝 Changelog
+
+Release notes are on the site at [/changelog](https://sk-stat.vercel.app/changelog) and in [GitHub Releases](https://github.com/Punosie/sk-stat/releases).
 
 ## ⚖️ Legal
 

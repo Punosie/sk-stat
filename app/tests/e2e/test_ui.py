@@ -273,6 +273,7 @@ def test_excel_and_csv_export(app_page, tmp_path):
 def test_table_of_contents_for_long_results(app_page):
     open_module(app_page, "splitsplit")
     analyse(app_page)
+    expect(app_page.locator("#out")).to_contain_text("Management within each Nitrogen x Variety")
     toc = app_page.locator("#out .toc a")
     assert toc.count() > 4
     toc.nth(2).click()

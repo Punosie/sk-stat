@@ -80,12 +80,9 @@ FIELD_INFO = {
 
 # where a field means something particular in one analysis
 MODULE_FIELD_INFO = {
-    ("convert", "data"): "Paste or upload the data in any layout: one row per plot, an OPSTAT grid (treatments × "
-                         "replications), a Prism grouped table or characters side by side. Headings are allowed.",
+    ("convert", "data"): "Paste or upload the data in any layout: one row per plot, a Prism grouped table or characters side by side. Headings are allowed.",
     ("convert", "layout"): "How your data are arranged. 'Identify automatically' recognises one row per plot; for "
                            "the other layouts choose them here and fill in the boxes they need.",
-    ("convert", "levels"): "OPSTAT grid only: number of levels of each factor, separated by commas, first factor "
-                           "changing slowest, e.g. 3, 6. Leave blank for a single factor.",
     ("convert", "reps"): "Prism grouped table: replicates per cell (side-by-side columns per column-factor level). "
                          "Characters side by side: replications per character.",
     ("multichar", "t"): "Number of treatments (or treatment combinations). Leave blank to count them from a sheet "

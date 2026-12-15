@@ -73,11 +73,6 @@ class Plots:
                     rows.append(list(combo) + [rep] + ["" if np.isnan(v) else _fmt(v) for v in vals])
         return cols, rows
 
-    def opstat(self, i: int = 0) -> tuple[list[str], list[list[str]]]:
-        """Treatments (combinations, first factor slowest) x replications for value column i."""
-        cols = [" × ".join(self.factor_names)] + [f"R{k + 1}" if _is_num(r) else r for k, r in enumerate(self.rep_names)]
-        return cols, [[name] + [_cell(v) for v in row] for name, row in zip(self.combos, self.Y[i])]
-
     def prism(self, i: int = 0) -> tuple[list[str], list[list[str]]]:
         """Prism grouped table for two factors: rows = first factor, columns = second factor x replicates."""
         a, b = self.levels

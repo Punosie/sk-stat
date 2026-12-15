@@ -30,7 +30,7 @@
 | | |
 |---|---|
 | 📊 **46 analyses** | Designs, breeding & genetics, non-parametric, multivariate, Prism-style ANOVA and graphs |
-| 📋 **One data sheet** | One row per plot — factors, `Replication`, characters. Converts OPSTAT grids and Prism grouped tables |
+| 📋 **One data sheet** | One row per plot — factors, `Replication`, characters. Converts Prism grouped tables |
 | 🎓 **Thesis-ready output** | ANOVA, SE(m), SE(d), C.D. at 5% / 1%, C.V., letter groupings and p values |
 | ✅ **Checked** | Every module is cross-checked against R, statsmodels, SciPy and published examples |
 | 📤 **Export** | Excel, CSV, PDF, SVG / PNG graphs, or copy any table into Word |
@@ -61,7 +61,7 @@ python server.py            # → http://127.0.0.1:8000
 > [!TIP]
 > Keep your data in the **standard data sheet** — one row per plot: factor columns, a `Replication` column, then one
 > column per character. Every analysis reads it directly. Download the template from the app, or use
-> **Convert data to template** for an OPSTAT treatments × replications grid or a Prism grouped table.
+> **Convert data to template** for a Prism grouped table.
 
 ## 📚 Analyses
 

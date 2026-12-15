@@ -27,7 +27,7 @@ from seo_content import (
 log = logging.getLogger("uvicorn.error")
 
 GROUP_DESC = {
-    "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from OPSTAT grids, Prism "
+    "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from Prism "
                              "grouped tables and other layouts.",
     "Basic Statistics": "Describe your data and run the everyday tests: t-tests, chi-square, correlation, regression "
                         "and transformations.",
@@ -173,7 +173,7 @@ class Pages:
                f"App: {self.site}/ (each analysis opens at {self.site}/#<id>)\n",
                "## Key pages\n",
                f"- [All analyses]({self.site}/analyses): every analysis with what it needs and what it gives",
-               f"- [FAQ]({self.site}/faq): common questions (critical difference in RBD, OPSTAT alternative, ...)",
+               f"- [FAQ]({self.site}/faq): common questions (critical difference in RBD, split plot, ...)",
                f"- [Data template]({self.site}/#template): one row per plot — factor columns, Replication, characters",
                f"- [Disclaimer]({self.site}/disclaimer), [Privacy]({self.site}/privacy), [Terms]({self.site}/terms)\n"]
         if extra:

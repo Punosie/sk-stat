@@ -242,7 +242,7 @@ def test_basic_statistics_match_published_r_outputs():
     assert chi.raw("chi2") == pytest.approx(stats.chi2_contingency([[762, 327, 468], [484, 239, 477]])[0], rel=1e-10)  # R: 30.07
 
 
-# ------------------------------------------------------------------ OPSTAT-style multi-character
+# ------------------------------------------------------------------ multi-character
 def _oats_subset():
     ro = load("rothamsted.oats")
     trts = sorted(ro.trt.unique())[:6]

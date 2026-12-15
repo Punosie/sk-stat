@@ -1,5 +1,5 @@
 """Convert data in any of the usual layouts into the standard data sheet (one row per plot), and show it back
-in the OPSTAT and Prism layouts. Blocks separated by a blank row are taken as separate characters."""
+in the Prism grouped-table layout. Blocks separated by a blank row are taken as separate characters."""
 from __future__ import annotations
 
 import re
@@ -12,7 +12,6 @@ from .common import Result
 LAYOUTS = {
     "auto": "Identify automatically",
     "plots": "One row per plot",
-    "grid": "OPSTAT grid (treatments × replications)",
     "grouped": "Prism grouped table",
     "side": "Characters side by side",
 }
@@ -106,7 +105,7 @@ def _char_names(s: str, k: int, found=None) -> list[str]:
     return ["Value"] if k == 1 else [f"Character {i + 1}" for i in range(k)]
 
 
-def to_plots(text: str, layout: str = "auto", factors: str = "", levels: str = "", reps: str = "",
+def to_plots(text: str, layout: str = "auto", factors: str = "", reps: str = "",
              level_names: str = "", chars: str = "") -> tuple[longform.Plots, str]:
     """The plots and the layout they were read in."""
     if layout in ("auto", "plots"):
@@ -121,7 +120,12 @@ def to_plots(text: str, layout: str = "auto", factors: str = "", levels: str = "
             raise ValueError("No factor / treatment label columns found. In the one-row-per-plot layout the first "
                              "columns hold the labels (treatment or factor levels, then Replication) and the last "
                              "columns hold the characters.")
-        layout = "grid"
+        if layout == "auto":
+            raise ValueError("Could not recognise the layout. One row per plot needs label columns (treatment or factor "
+                             "levels, then Replication) before the values; for a Prism grouped table or characters side "
+                             "by side, choose that layout and fill in the box it needs.")
+    if layout not in ("grouped", "side"):
+        raise ValueError(f"Unknown layout '{layout}'.")
     blocks = [_numeric_block(b) for b in _blocks(text)]
     if layout == "side":
         if len(blocks) > 1:
@@ -159,24 +163,21 @@ def to_plots(text: str, layout: str = "auto", factors: str = "", levels: str = "
                 names[1] = col_heads
         Y = np.array([M.reshape(n_rows, lv[1], r).reshape(n_rows * lv[1], r) for M in Ms])
     else:
-        lv = _ints(levels, "Levels of each factor") or [n_rows]
-        if int(np.prod(lv)) != n_rows:
-            raise ValueError(f"The block has {n_rows} rows but the levels entered give {' × '.join(map(str, lv))} = "
-                             f"{int(np.prod(lv))} combinations.")
         r = n_cols
-        fn = _factor_names(factors, len(lv))
+        lv = [n_rows]
+        fn = _factor_names(factors, 1)
         names = _level_names(level_names, lv, fn, row_labels)
         Y = np.array(Ms)
     return longform.Plots(fn, names, [str(k + 1) for k in range(r)],
                           _char_names(chars, len(Ms), found), Y, False), layout
 
 
-def convert(text: str, layout: str = "auto", factors: str = "", levels: str = "", reps: str = "",
+def convert(text: str, layout: str = "auto", factors: str = "", reps: str = "",
             level_names: str = "", chars: str = "") -> Result:
-    p, used = to_plots(text, layout, factors, levels, reps, level_names, chars)
+    p, used = to_plots(text, layout, factors, reps, level_names, chars)
     if len(p.combos) < 2:
-        raise ValueError("Found only one treatment. Check the layout: in an OPSTAT grid each row is a treatment "
-                         "(or combination) and each column a replication.")
+        raise ValueError("Found only one treatment. Check the layout: each row of a block is a treatment "
+                         "and each column a replication.")
     n_obs = int((~np.isnan(p.Y)).sum())
     res = Result("Standard data sheet")
     res.note(f"Read as {p.describe()}." if used == "plots" else
@@ -191,7 +192,6 @@ def convert(text: str, layout: str = "auto", factors: str = "", levels: str = ""
     cols, rows = p.sheet()
     res.table("Standard data sheet (one row per plot)", cols, rows)
     for i, ch in enumerate(p.value_names):
-        res.table(f"{ch}: OPSTAT layout (treatments × replications)", *p.opstat(i))
         if len(p.levels) == 2:
             res.table(f"{ch}: Prism grouped table ({p.factor_names[0]} × {p.factor_names[1]})", *p.prism(i))
     res.note("Use the standard sheet in any analysis: copy it, download it as Excel (the Excel button), or pick an "

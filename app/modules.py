@@ -1062,11 +1062,10 @@ MODULES.insert(0, dict(
     id="convert", group="Data Sheet & Template", name="Convert data to template",
     action=["Convert", "Converting…", "convert"],         # run-button words: it converts, it does not analyse
     desc="Turn data in any usual layout into the standard data sheet — one row per plot: factor columns, "
-         "Replication, then one column per character — and see it in the OPSTAT (treatments × replications) and "
-         "Prism grouped-table layouts. Then open it in any analysis with one click, or download it as Excel.",
+         "Replication, then one column per character — and see it in the "
+         "Prism grouped-table layout. Then open it in any analysis with one click, or download it as Excel.",
     help="Paste or upload your sheet as it is. One row per plot is read directly (labels written only on the first "
-         "row of each group are fine). For an OPSTAT grid (rows = treatments or combinations, first factor changing "
-         "slowest; columns = replications) give the levels of each factor; for a Prism grouped table give the "
+         "row of each group are fine). For a Prism grouped table give the "
          "replicates per cell; for characters side by side give the replications. Blocks separated by a blank row are "
          "separate characters. Download the blank template from the Template button.",
     raw=True,
@@ -1074,12 +1073,11 @@ MODULES.insert(0, dict(
             dict(name="layout", label="Data layout", type="select",
                  options=[[k_, v_] for k_, v_ in convert.LAYOUTS.items()], default="auto"),
             dict(name="factors", label="Factor names", type="text", default=""),
-            dict(name="levels", label="Levels per factor", type="text", default=""),
             dict(name="reps", label="Replications", type="number",
                  default=""),
             dict(name="level_names", label="Level names", type="text", default=""),
             dict(name="chars", label="Character names", type="text", default="")],
-    run=lambda f: convert.convert(f["data"], f.get("layout", "auto"), f.get("factors", ""), f.get("levels", ""),
+    run=lambda f: convert.convert(f["data"], f.get("layout", "auto"), f.get("factors", ""),
                                   f.get("reps", ""), f.get("level_names", ""), f.get("chars", ""))))
 
 # ---- every analysis accepts a heading row and a label column in its data

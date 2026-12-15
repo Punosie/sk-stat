@@ -10,38 +10,6 @@ NOT_AFFILIATED = ("SK Stat is an independent project. It is not affiliated with,
                   "products change, so check their own sites for their current features.")
 
 COMPARE: list[dict] = [
-    dict(slug="opstat-alternative", title="OPSTAT Alternative: SK Stat, Free Online Statistics",
-         desc="SK Stat as a free OPSTAT alternative: which agricultural analyses it covers, what is different, how to bring OPSTAT data and when to stay with OPSTAT.",
-         h1="SK Stat as an OPSTAT alternative",
-         other="OPSTAT", who="OPSTAT or CCS Haryana Agricultural University",
-         intro="SK Stat is a free web app for the analyses agricultural students commonly run in OPSTAT: CRD and RBD, factorial, split, strip and "
-               "split-split plot designs, genetic parameters, path analysis, line x tester and diallel. It reads the OPSTAT treatments x "
-               "replications layout, needs no login and stores nothing. It is independent of OPSTAT.",
-         about_other="OPSTAT is a free online statistics package for agricultural data from CCS Haryana Agricultural University, Hisar, "
-                     "widely used by agricultural students in India. It is an established tool with an institutional origin; SK Stat is a "
-                     "newer, personal project.",
-         rows=[["Cost", "Free, no account", "Free (check its site for access terms)"],
-               ["Where it runs", "In your browser; nothing to install", "Web-based"],
-               ["Data input", "Paste from Excel; upload CSV, TSV, TXT or XLSX; OPSTAT treatments × replications grids; one-row-per-plot sheet", "Check its site for current input options"],
-               ["Experimental designs", "CRD, RBD, Latin square, factorial (2 and 3 factors), split, strip, split-split, pooled over environments, augmented, missing plots",
-                "Check its site for its current list"],
-               ["Output for theses", "ANOVA, SE(m), SE(d), C.D. at 5% and 1%, C.V., letter groups; copy into Word; export Excel, CSV, PDF, SVG, PNG", "Check its site"],
-               ["Plant breeding", "GCV, PCV, heritability, genetic advance, correlations, path analysis, line x tester, diallel, Eberhart-Russell stability, D², generation means", "Check its site"],
-               ["Also in SK Stat", "Non-parametric tests, one- and two-way ANOVA with Tukey/Dunnett, dose-response, Kaplan-Meier, probit, power and field layouts", "Not a point of comparison here"],
-               ["Backing", "Personal project of two developers; no institution or service level", "University-developed; long track record"]],
-         other_does=["An institutional origin and long history: some departments and examiners know its output format and may expect it.",
-                     "Any analysis in OPSTAT that SK Stat does not have. SK Stat covers the common ones listed above, but we have not mapped OPSTAT's whole menu; check that your analysis is available before relying on SK Stat.",
-                     "Support from the people who maintain it, and a long record of use by students."],
-         choose=["Choose SK Stat when you want a fast, login-free tool, need several analyses (designs, breeding, graphs and tests) in one place, or want to paste a one-row-per-plot sheet.",
-                 "Stay with OPSTAT when your supervisor or university requires it, or when you need an analysis that SK Stat does not offer.",
-                 "Cross-check: running the same data through both is a good way to build confidence; differences beyond rounding are worth reporting to us."],
-         move="Paste your OPSTAT treatments × replications grid (rows = treatments, columns = replications) into the matching SK Stat analysis. The "
-              "Convert data to template tool turns OPSTAT grids into the standard one-row-per-plot sheet and back.",
-         open="convert", analyses=["rbd", "crd", "factorial", "split", "genparam", "lxt"],
-         qa=[("Is SK Stat the same as OPSTAT?", "No. SK Stat is a separate, independent project. It covers many of the analyses students use in OPSTAT and accepts data in the OPSTAT layout, but it is not affiliated with OPSTAT or CCS Haryana Agricultural University."),
-             ("Will SK Stat give the same C.D. as OPSTAT?", "For standard designs SK Stat uses the textbook formulas (Gomez and Gomez, 1984), so the ANOVA and critical difference are expected to agree with any program that uses the same formulas, apart from rounding. We have not compared every OPSTAT analysis ourselves. If you find a difference, please tell us through Feedback."),
-             ("Can I cite SK Stat in my thesis?", "Yes; see the citation page for APA and BibTeX. Also cite the original references of the statistical methods, and check results independently before publishing.")]),
-
     dict(slug="graphpad-prism-alternative", title="Free GraphPad Prism Alternative for ANOVA and Curves",
          desc="SK Stat as a free GraphPad Prism alternative for ANOVA, post-hoc tests, dose-response and survival curves: what it covers, what Prism does that it does not.",
          h1="SK Stat as a free GraphPad Prism alternative",

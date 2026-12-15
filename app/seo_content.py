@@ -4,7 +4,7 @@ from __future__ import annotations
 
 # other names, abbreviations and typical searches for each analysis
 ALSO_CALLED = {
-    "multichar": ["CRD and RBD for many characters at once", "OPSTAT one-factor analysis", "ANOVA for multiple traits",
+    "multichar": ["CRD and RBD for many characters at once", "ANOVA for multiple traits",
                   "SE(m), SE(d), C.D. and C.V. for every character"],
     "crd": ["completely randomized design", "completely randomised design", "one-way ANOVA with unequal replication",
             "CRD ANOVA", "critical difference CRD"],
@@ -60,7 +60,7 @@ ALSO_CALLED = {
     "layout": ["field layout randomization", "randomization of treatments", "field map and field book",
                "RBD layout", "Latin square layout"],
     "power": ["number of replications needed", "power analysis", "sample size for field trials"],
-    "convert": ["convert OPSTAT data", "long format to wide", "data layout conversion", "Excel template for ANOVA"],
+    "convert": ["convert Prism data", "long format to wide", "data layout conversion", "Excel template for ANOVA"],
 }
 
 FAQ = [
@@ -72,11 +72,6 @@ FAQ = [
     ("Is SK Stat free?",
      "Yes. Every analysis is free to use, with no account, no limits and no advertising. It is a personal, "
      "non-commercial project; please check important results independently (see the Disclaimer)."),
-    ("Is SK Stat a free alternative to OPSTAT?",
-     "SK Stat covers the analyses agricultural students commonly run in OPSTAT — one-factor CRD and RBD for many "
-     "characters, factorial, split and strip plot designs, genetic parameters, path analysis, line × tester and "
-     "diallel — and accepts data in the OPSTAT treatments × replications layout. It is an independent project and is "
-     "not affiliated with OPSTAT or CCS Haryana Agricultural University."),
     ("How do I calculate the critical difference (C.D.) for an RBD?",
      "Open the RBD analysis, paste one row per treatment and one column per replication (headings are fine) and "
      "press Analyse. SK Stat gives the ANOVA, SE(m) = √(EMS/r), SE(d) = √(2·EMS/r) and C.D. = t × SE(d) at the 5% and "
@@ -103,7 +98,7 @@ FAQ = [
     ("What data formats can I use?",
      "Paste straight from Excel, or upload CSV, TSV, TXT or Excel (.xlsx) files. A heading row and a label column are "
      "always allowed. The standard data sheet — one row per plot with factor columns, a Replication column and one "
-     "column per character — works with every design, and the converter turns OPSTAT grids and GraphPad Prism grouped "
+     "column per character — works with every design, and the converter turns GraphPad Prism grouped "
      "tables into it."),
     ("Which plant breeding analyses does SK Stat do?",
      "GCV, PCV, heritability and genetic advance; genotypic and phenotypic correlations; path coefficient analysis; "
@@ -239,8 +234,8 @@ META = {
     "layout": ("Field Layout & Randomization Generator (RBD, Latin Square)",
                "Free random field layouts for CRD, RBD, Latin square, split plot and factorial trials, with a field map "
                "and a field book. Reproducible with a seed."),
-    "convert": ("Convert OPSTAT or Prism Data to One Row per Plot",
-                "Free converter from OPSTAT grids and GraphPad Prism grouped tables to the standard SK Stat sheet "
+    "convert": ("Convert Prism Data to One Row per Plot",
+                "Free converter from GraphPad Prism grouped tables to the standard SK Stat sheet "
                 "(one row per plot). Download as Excel."),
 }
 
@@ -248,13 +243,13 @@ META = {
 INDEX_META = ("All Analyses: Free Agricultural & Life-Science Statistics",
               "Every SK Stat analysis, free: experimental designs (CRD, RBD, split plot), plant breeding, "
               "non-parametric tests, probit, survival and trial planning.")
-FAQ_META = ("SK Stat FAQ: Free OPSTAT Alternative, C.D. in RBD, ANOVA",
+FAQ_META = ("SK Stat FAQ: C.D. in RBD, ANOVA, Split Plot",
             "Answers about SK Stat: free ANOVA, critical difference (C.D.) in RBD, split plot, many characters at once, "
             "breeding analyses and thesis export.")
 SECTION_META = {
     "Data Sheet & Template": ("Data Sheet & Template: One Row per Plot for ANOVA",
                               "The standard SK Stat data sheet, one row per plot, with an Excel template and a converter "
-                              "from OPSTAT grids and GraphPad Prism tables."),
+                              "from GraphPad Prism tables."),
     "Basic Statistics": ("Basic Statistics Online: t-Tests, Chi-Square, Regression",
                          "Free online t-tests, chi-square tests, correlation, regression, descriptive statistics and data "
                          "transformations. Paste from Excel, no login."),
@@ -282,7 +277,7 @@ SITE_NAME = "SK Stat"
 HOME_TITLE = "SK Stat: Free Agricultural Statistics Online | ANOVA, C.D."
 HOME_DESC = ("Free, no-login statistics for agri and life-science research: CRD, RBD, split plot ANOVA with SE(m), C.D., "
              "C.V., breeding and tests. Excel upload.")
-KEYWORDS = ("agricultural statistics, OPSTAT alternative, free statistics software, ANOVA online, RBD, CRD, split plot, "
+KEYWORDS = ("agricultural statistics, free statistics software, ANOVA online, RBD, CRD, split plot, "
             "critical difference, C.D., SE(m), C.V., heritability, GCV PCV, line x tester, path analysis, "
             "Mann-Whitney U test, arcsine transformation, Kaplan-Meier, probit LD50, statistics for thesis")
 

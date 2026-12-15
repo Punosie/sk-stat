@@ -10,7 +10,7 @@ IDS = [m["id"] for m in MODULES]
 DATA_DEPENDENT = {("diallel", "method=1"), ("diallel", "method=3"), ("diallel", "method=4"),
                   # forcing a layout that does not match the example's long-format sheet must give a clear 400
                   ("multichar", "layout=wide"), ("multichar", "layout=wide_rep"), ("multichar", "layout=stacked"),
-                  ("convert", "layout=grid"), ("convert", "layout=grouped"), ("convert", "layout=side"),
+                  ("convert", "layout=grouped"), ("convert", "layout=side"),
                   # a field layout needs at least two treatment names
                   ("layout", "names blank"), ("layout", "one name")}
 

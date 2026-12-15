@@ -231,7 +231,7 @@ def test_internal_links_resolve(client):
 def test_llms_files_list_the_new_pages(client):
     for url in ("/llms.txt", "/llms-full.txt"):
         txt = client.get(url).text
-        for needle in ("/about", "/validation", "/cite", "/guides/", "/compare/opstat-alternative", "/use-cases/", "/glossary"):
+        for needle in ("/about", "/validation", "/cite", "/guides/", "/compare/graphpad-prism-alternative", "/use-cases/", "/glossary"):
             assert needle in txt, (url, needle)
 
 
@@ -294,3 +294,15 @@ def test_cdn_cache_header_only_on_pages(client):
         assert "s-maxage=86400" in client.get(path).headers["cache-control"], path
     assert "s-maxage" not in client.get("/api/version").headers.get("cache-control", "")
     assert "s-maxage" not in client.get("/analyses/no-such-page").headers.get("cache-control", "")
+
+
+def test_retired_opstat_comparison_redirects_home(client):
+    r = client.get("/compare/opstat-alternative", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/"
+
+
+def test_no_opstat_in_sitemap_llms_or_home(client):
+    for url in ("/sitemap.xml", "/llms.txt", "/llms-full.txt"):
+        assert "opstat" not in client.get(url).text.lower(), url
+    home = client.get("/").text.replace("opstat-", "")          # the opstat-* localStorage keys are internal names
+    assert "OPSTAT" not in home.upper()

@@ -142,6 +142,12 @@ def guide_page(slug: str):
     return _content_page(f"/guides/{slug}")
 
 
+@app.get("/compare/opstat-alternative", include_in_schema=False)
+def retired_comparison():
+    """This comparison page was withdrawn; send old links to the home page permanently."""
+    return RedirectResponse("/", status_code=301)
+
+
 @app.get("/compare/{slug}", response_class=HTMLResponse, include_in_schema=False)
 def compare_page(slug: str):
     return _content_page(f"/compare/{slug}")

@@ -107,7 +107,7 @@ CHANGELOG = [
         "New pages: About, Contact, Validation, Cite, Changelog, Glossary, step-by-step Guides, comparison pages and use cases.",
         "Dependency updates (FastAPI, NumPy, openpyxl, httpx, Pillow and others) and CI action updates."]),
     ("0.2.x", "25 October 2026", [
-        "Standard data sheet (one row per plot) with an Excel template and a converter from OPSTAT grids and Prism grouped tables.",
+        "Standard data sheet (one row per plot) with an Excel template and a converter from Prism grouped tables.",
         "p values shown in place of significance stars, field-level help, redesigned results layout.",
         "Terms of Use, Privacy Policy, Disclaimer and a page listing the licences of third-party software used; 3D home page hero.",
         "Search-engine work: page metadata, social previews, structured data, sitemap, crawlable analysis pages, FAQ, llms.txt and IndexNow."]),
@@ -183,14 +183,14 @@ class Content:
 as a personal, non-commercial project. It offers {self.n} analyses: field designs with SE(m), C.D. and C.V., plant breeding statistics, common tests and graphs. There is no login, and your data is not stored.</p>
 <h2>What it is for</h2>
 <p>Students and researchers in agriculture and the life sciences repeat many of the same analyses: CRD and RBD, factorial and split plot designs, genetic parameters, a t-test or a dose-response curve.
-SK Stat puts them in one free browser tool that accepts what you already have (an Excel sheet or an OPSTAT-style grid) and returns thesis-style tables.</p>
+SK Stat puts them in one free browser tool that accepts what you already have (an Excel sheet or a treatments × replications grid) and returns thesis-style tables.</p>
 <h2>Principles</h2>
 <ul><li><b>Accuracy first.</b> Every analysis is cross-checked against R, statsmodels, SciPy and published examples; see <a href="/validation">how results are checked</a>. Worked-example numbers on this site are produced by the engine itself.</li>
 <li><b>Honest about limits.</b> SK Stat does not do repeated-measures or mixed models, logistic regression or Cox regression, and says so on its pages. It is not intended for professional use; results are provided as is, so verify them before publishing (see the <a href="/disclaimer">Disclaimer</a>).</li>
 <li><b>Private by design.</b> Data is processed in memory and not stored on the server; there are no cookies and no analytics (<a href="/privacy">Privacy</a>).</li>
 <li><b>Free.</b> No account, no limits, no advertising.</li></ul>
 <h2>Who</h2>
-<p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with OPSTAT, GraphPad, IBM or any other tool it mentions.</p>
+<p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with GraphPad, IBM or any other tool it mentions.</p>
 <h2>Get in touch</h2>
 <p>Questions, bug reports and feature requests are welcome: see <a href="/contact">Contact</a>.</p>
 <p><a class="btn" href="/">Open SK Stat →</a> <a href="/guides">Read the guides</a></p>"""
@@ -299,7 +299,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
         body = f"""<p class="seo-kicker">Guides</p><h1>Statistics guides for agricultural and life-science research</h1>
 <p class="seo-lead seo-answer">Step-by-step guides with formulas and worked examples whose numbers are computed by the SK Stat engine: critical difference, ANOVA by hand, transformations, heritability, Mann-Whitney, survival curves and more.</p>
 <div class="seo-grid">{cards}</div>
-<h2>See also</h2><ul><li><a href="/analyses">All {self.n} analyses</a></li><li><a href="/glossary">Glossary</a></li><li><a href="/compare/opstat-alternative">Compare with other tools</a></li><li><a href="/faq">FAQ</a></li></ul>"""
+<h2>See also</h2><ul><li><a href="/analyses">All {self.n} analyses</a></li><li><a href="/glossary">Glossary</a></li><li><a href="/compare/graphpad-prism-alternative">Compare with other tools</a></li><li><a href="/faq">FAQ</a></li></ul>"""
         return self.p._page("/guides", "Statistics Guides for Agri & Life-Science Research",
                             "Step-by-step statistics guides with formulas and worked examples: critical difference, ANOVA by hand, transformations, heritability, Mann-Whitney, survival.",
                             body, [("Home", "/"), ("Guides", None)], "")

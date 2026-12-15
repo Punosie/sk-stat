@@ -380,8 +380,7 @@ function showHome() {
     <section class="home-sec tpl-card">
       <div class="tpl-txt"><h2>One data sheet for every analysis</h2>
         <p>Enter data once, one row per plot: factor columns, <b>Replication</b>, then one column per character — the
-          indexed layout GraphPad Prism imports. Every design reads it directly. Have it as an OPSTAT treatments ×
-          replications grid or a Prism grouped table instead? Convert it in one step.</p></div>
+          indexed layout GraphPad Prism imports. Every design reads it directly. Have it as a Prism grouped table instead? Convert it in one step.</p></div>
       <div class="tpl-actions"><a class="btn" href="/api/template" download>${ICON.template}Download Excel template</a>
         <a class="btn ghost" href="#template">See the template</a>
         <a class="btn ghost" href="#convert">Convert my data</a></div>
@@ -469,8 +468,7 @@ async function showTemplate() {
       <h2>The standard data sheet</h2>
       <p class="desc">One sheet layout for every analysis: <b>one row per plot</b>, the factor columns first, then a
         <b>Replication</b> column, then one column per character. This is the layout GraphPad Prism imports as
-        "indexed" data; SK Stat turns it into the OPSTAT treatments × replications grid or a Prism grouped table
-        for you.</p>
+        "indexed" data; SK Stat turns a Prism grouped table into it for you.</p>
       <div class="tpl-actions">
         <a class="btn" href="/api/template" download>${ICON.template}Template with example (.xlsx)</a>
         <a class="btn ghost" href="/api/template?blank=1" download>Blank template (.xlsx)</a>

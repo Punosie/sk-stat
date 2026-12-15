@@ -390,7 +390,7 @@ TEMPLATE_RULES = [
     "Keep the heading row: the headings become the factor and character names in the results.",
     "Split plot designs: main-plot factor first, then sub-plot factor, then sub-sub-plot factor.",
     "Several characters: add one column per character; every analysis reports each character in turn.",
-    "Data in another layout (OPSTAT treatments × replications grid, Prism grouped table, characters side by side)? "
+    "Data in another layout (Prism grouped table, characters side by side)? "
     "Use 'Convert data to template' in SK Stat to turn it into this sheet.",
 ]
 TEMPLATE_DESIGNS = [

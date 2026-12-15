@@ -231,6 +231,43 @@ def test_normality_tests_match_scipy():
     assert row[7] == pytest.approx(ad.statistic, **TOL)
 
 
+def test_anderson_darling_matches_statsmodels_on_every_branch():
+    """A² and the D'Agostino & Stephens (1986) p (as in R nortest::ad.test) vs statsmodels.normal_ad, covering all four
+    A²* branches (< 0.2, 0.2-0.34, 0.34-0.6, >= 0.6)."""
+    from statsmodels.stats.diagnostic import normal_ad
+    rng = np.random.default_rng(7)
+    branches = set()
+    for k in range(120):
+        n = int(rng.integers(8, 60))
+        x = rng.exponential(size=n) if k % 3 == 0 else rng.normal(size=n) if k % 3 == 1 else rng.uniform(size=n) ** 3
+        a2, p = prism._anderson_darling(x)
+        ref_a2, ref_p = normal_ad(x)
+        assert a2 == pytest.approx(ref_a2, **TOL) and p == pytest.approx(ref_p, **TOL)
+        s = a2 * (1 + 0.75 / n + 2.25 / n ** 2)
+        branches.add(0 if s < 0.2 else 1 if s < 0.34 else 2 if s < 0.6 else 3)
+    assert branches == {0, 1, 2, 3}
+
+
+def test_grubbs_p_matches_nist_and_outliers_formula():
+    """NIST handbook 1.3.5.17 example: G = 2.4687 and critical value 2.0317 (alpha 0.05, one-sided) / 2.1266 (two-sided);
+    p as R outliers::grubbs.test(type = 10, two.sided = TRUE) = min(1, 2n * P(t_{n-2} > t))."""
+    x = [199.31, 199.53, 200.19, 200.82, 201.92, 201.95, 202.18, 245.57]
+    step = prism.grubbs(x).raw_rows("Steps")[0]
+    assert math.floor(step[5] * 1e4) / 1e4 == 2.4687            # NIST truncates G to 4 dp
+    n = len(x)
+    tc = stats.t.isf(0.05 / (2 * n), n - 2)
+    assert step[6] == pytest.approx((n - 1) / math.sqrt(n) * math.sqrt(tc ** 2 / (n - 2 + tc ** 2)), abs=5e-5)
+    assert round(step[6], 4) == 2.1266                                    # two-sided critical value, alpha = 0.05
+    t = math.sqrt(n * (n - 2) * step[5] ** 2 / ((n - 1) ** 2 - n * step[5] ** 2))
+    assert step[7] == pytest.approx(min(1.0, 2 * n * stats.t.sf(t, n - 2)), abs=5e-5)
+    assert step[7] < 0.05 and step[5] > step[6]
+    # the p-value crosses alpha exactly where G crosses the critical value
+    for nn in (5, 12, 30):
+        y = list(np.random.default_rng(nn).normal(size=nn - 1)) + [6.0]
+        s = prism.grubbs(y).raw_rows("Steps")[0]
+        assert (s[7] < 0.05) == (s[5] > s[6])
+
+
 # ------------------------------------------------------------------ PCA
 def test_pca_matches_numpy_eigh():
     n = 40

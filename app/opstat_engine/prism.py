@@ -107,7 +107,8 @@ def column_stats(columns: list[list[float]], names: list[str] | None = None, err
     res.table("Normality tests (α = 0.05)", ["Column", "Shapiro-Wilk W", "p", "Passed?", "D'Agostino-Pearson K²", "p",
                                              "Passed?", "Anderson-Darling A²", "p", "Passed?"], nrows)
     res.note("“Passed” means the data are consistent with a normal distribution (p > 0.05); it does not prove "
-             "normality. Percentiles use linear interpolation. 95% CI of the mean uses t on n − 1 df.")
+             "normality. Percentiles use linear interpolation. 95% CI of the mean uses t on n − 1 df. Anderson-Darling p: "
+             "D'Agostino & Stephens (1986) formula on A²* = A²(1 + 0.75/n + 2.25/n²), as in R nortest::ad.test.")
     _bars_chart(res, "Column means", names, gs, err)
     res.chart("box", "Box and whiskers (min to max)", {"groups": [
         {"name": nm, "min": float(g.min()), "q1": float(np.percentile(g, 25)), "median": float(np.median(g)),
@@ -142,11 +143,12 @@ def grubbs(x: list[float], alpha: float = 0.05) -> Result:
             break
         removed.append(float(a[idx]))
         work.pop(idx)
-    res.table("Steps", ["Step", "N", "Most extreme value", "Mean", "SD", "G", f"Critical G (α = {alpha})", "p (approx.)",
+    res.table("Steps", ["Step", "N", "Most extreme value", "Mean", "SD", "G", f"Critical G (α = {alpha})", "p-value (as in R outliers::grubbs.test; exact for p < 0.05)",
                         "Decision"], steps)
     res.table("Summary", ["Outliers found", "Outlier values", "Values kept"],
               [[len(removed), ", ".join(f"{v:g}" for v in removed) or "none", len(work)]])
-    res.note("G = max|xᵢ − x̄| / SD. Critical G = ((n − 1)/√n)·√(t²/(n − 2 + t²)) with t at α/(2n) on n − 2 df. "
+    res.note("G = max|xᵢ − x̄| / SD. Critical G = ((n − 1)/√n)·√(t²/(n − 2 + t²)) with t at α/(2n) on n − 2 df. The p-value is min(1, 2n·P(t₍n−2₎ > t)) with t = √(n(n − 2)G² / ((n − 1)² − nG²)), "
+             "as in R outliers::grubbs.test; it is exact for p < 0.05. "
              "The test assumes the data, apart from outliers, are sampled from a normal distribution; detected "
              "outliers are removed one at a time and the test repeated.")
     res.data("removed", removed)

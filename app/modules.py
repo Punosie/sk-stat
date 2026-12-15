@@ -930,7 +930,7 @@ MODULES = [
                  ERR_FIELD],
          run=lambda f: prism.column_stats(_ragged_cols(f["data"]), _names(f.get("names")), f.get("err", "sd"))),
     dict(id="grubbs", group="Advanced Analysis & Graphs", name="Outlier Test (Grubbs)",
-         desc="Iterative two-sided Grubbs' test: G statistic, critical value and approximate P for each step.",
+         desc="Iterative two-sided Grubbs' test: G statistic, critical value and P (as in R outliers::grubbs.test) for each step.",
          help="Paste the values of one sample in a single column (or row).",
          fields=[dict(name="data", label="Values", type="textarea", default="4.17\n5.58\n5.18\n6.11\n4.5\n4.61\n5.17\n4.53\n5.33\n9.85"),
                  dict(name="alpha", label="Significance level", type="select",

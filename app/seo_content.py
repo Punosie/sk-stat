@@ -223,7 +223,7 @@ META = {
                  "Free normality tests (Shapiro-Wilk, D'Agostino-Pearson, Anderson-Darling) with descriptive statistics, "
                  "SD, SEM and 95% CI for each column."),
     "grubbs": ("Grubbs Outlier Test Calculator Online (Free)",
-               "Free two-sided Grubbs outlier test, repeated step by step: G statistic, critical value and approximate p "
+               "Free two-sided Grubbs outlier test, repeated step by step: G statistic, critical value and p "
                "value at each step. Paste your values from Excel."),
     "fisher": ("Fisher's Exact Test Calculator for 2 x 2 Tables (Free)",
                "Free Fisher's exact test for a 2 x 2 table: exact p values, odds ratio and relative risk with 95% "

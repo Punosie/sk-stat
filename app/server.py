@@ -2,33 +2,33 @@
 from __future__ import annotations
 
 import html
-from html import escape as html_escape
 import json
 import logging
 import os
 import re
 import smtplib
 import ssl
-from email.message import EmailMessage
 import time
-import urllib.request
 import traceback
-from datetime import datetime, timezone
+import urllib.request
+import uuid
+from datetime import UTC, datetime
+from email.message import EmailMessage
+from html import escape as html_escape
 from pathlib import Path
 
 import numpy as np
-from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel
-
-from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx,
-                    parse_upload)
-from modules import BY_ID, catalog, explain_error
 from content_pages import Content
-from seo_guides import GUIDE
-from seo_pages import Pages
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
+from fastapi.staticfiles import StaticFiles
+from fileio import TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx, parse_upload
+from modules import BY_ID, catalog, explain_error_action
 from opstat_engine import __version__
+from opstat_engine.limits import check_text_size
+from pydantic import BaseModel
+from seo_guides import CONTENT_UPDATED, GUIDE
+from seo_pages import Pages
 
 ROOT = Path(__file__).parent
 
@@ -142,6 +142,12 @@ def guide_page(slug: str):
     return _content_page(f"/guides/{slug}")
 
 
+@app.get("/compare/opstat-alternative", include_in_schema=False)
+def retired_comparison():
+    """This comparison page was withdrawn; send old links to the home page permanently."""
+    return RedirectResponse("/", status_code=301)
+
+
 @app.get("/compare/{slug}", response_class=HTMLResponse, include_in_schema=False)
 def compare_page(slug: str):
     return _content_page(f"/compare/{slug}")
@@ -166,6 +172,22 @@ async def canonical_host(request: Request, call_next):
         # versioned files (?v=…) never change, so browsers may keep them; others are re-checked after an hour
         response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if "v=" in request.url.query \
             else "public, max-age=3600"
+    return response
+
+
+CDN_CACHE = "public, max-age=0, s-maxage=86400, stale-while-revalidate=604800"
+
+
+@app.middleware("http")
+async def cdn_cache(request: Request, call_next):
+    """Let Vercel's CDN keep pages, sitemap, robots and llms files; never API calls, errors or anything that sets its own."""
+    response = await call_next(request)
+    path = request.url.path
+    ctype = response.headers.get("content-type", "")
+    if (request.method == "GET" and response.status_code == 200 and "cache-control" not in response.headers
+            and not path.startswith(("/api/", "/static/", "/feedback"))
+            and ctype.startswith(("text/html", "text/plain", "application/xml"))):
+        response.headers["Cache-Control"] = CDN_CACHE
     return response
 
 
@@ -208,21 +230,19 @@ def analysis_page(mid: str):
     return HTMLResponse(page)
 
 
-def _mtime(sources: list[Path]) -> float:
-    """Newest modification time of the files (or of the files in a folder) a page is built from."""
-    times = []
-    for src in sources:
-        if src.is_dir():
-            times += [f.stat().st_mtime for f in src.rglob("*.py")]
-        elif src.exists():
-            times.append(src.stat().st_mtime)
-    return max(times) if times else time.time()
+SITE_UPDATED = "2026-12-16"           # W3C date of the latest release; bump it with every deploy that changes pages
+_CONTENT_PREFIXES = ("/guides", "/compare/", "/use-cases/", "/glossary")
+
+
+def _lastmod(path: str) -> str:
+    """Guides, comparisons and the glossary carry their own "last updated" date; every other page the release date."""
+    return CONTENT_UPDATED if path.startswith(_CONTENT_PREFIXES) else SITE_UPDATED
 
 
 @app.get("/sitemap.xml", include_in_schema=False)
 def sitemap():
     """The pages a search engine should index. Analyses live behind #fragments on the home page, so they are part
-    of '/' rather than separate entries. Each page's lastmod is the modification time of the files it is built from."""
+    of '/' rather than separate entries. lastmod comes from fixed dates (file times are not kept on Vercel)."""
     static = ROOT / "static"
     pages = [("/", [static / "index.html"], "weekly", "1.0")]
     for path in SEO.urls():
@@ -233,7 +253,7 @@ def sitemap():
     pages += [(f"/{slug}", [static / "legal" / f"{slug}.html"], "yearly", "0.3") for slug in LEGAL]
     urls = "".join(
         f"  <url><loc>{SITE_URL}{path}</loc>"
-        f"<lastmod>{datetime.fromtimestamp(_mtime(srcs), timezone.utc).date().isoformat()}</lastmod>"
+        f"<lastmod>{_lastmod(path)}</lastmod>"
         f"<changefreq>{freq}</changefreq><priority>{prio}</priority></url>\n"
         for path, srcs, freq, prio in pages)
     xml = f'<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n{urls}</urlset>\n'
@@ -264,11 +284,19 @@ FEEDBACK_FILE = ROOT / "data" / "feedback.jsonl"
 # Feedback is emailed when email is set up (see .env.example); otherwise it is saved to FEEDBACK_FILE.
 # Preferred: RESEND_API_KEY, a send-only key that cannot read any mailbox. Fallback: SMTP_* (e.g. a Gmail app password).
 RESEND_API_KEY = os.environ.get("RESEND_API_KEY", "")
-FEEDBACK_TO = os.environ.get("FEEDBACK_TO", "shubhankar.kaushik2003@gmail.com")
+FEEDBACK_TO = os.environ.get("FEEDBACK_TO", "")        # environment only; unset means feedback is saved, not emailed
 FEEDBACK_FROM = os.environ.get("FEEDBACK_FROM", "SK Stat <onboarding@resend.dev>")
 SMTP = {k: os.environ.get(k, "") for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")}
 FEEDBACK_KINDS = {"feature": "Feature request", "feedback": "Feedback", "bug": "Bug report"}
+# In-memory and per instance: each serverless instance counts separately and the counts vanish on a cold start.
+# The real limit is a Vercel Firewall rate-limit rule on /api/feedback; this only stops casual repeat sends.
 _feedback_times: dict[str, list[float]] = {}
+
+
+def client_ip(request: Request) -> str:
+    """The visitor's IP behind Vercel's proxy: first x-forwarded-for entry, else x-real-ip, else the socket peer."""
+    fwd = request.headers.get("x-forwarded-for", "").split(",")[0].strip()
+    return fwd or request.headers.get("x-real-ip", "").strip() or (request.client.host if request.client else "?")
 
 
 class ExportRequest(BaseModel):
@@ -313,13 +341,13 @@ def feedback(req: FeedbackRequest, request: Request):
     email = req.email.strip()
     if email and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(400, "That email address does not look right — leave it empty if you prefer.")
-    ip = request.client.host if request.client else "?"
+    ip = client_ip(request)
     now = time.time()
     recent = [t for t in _feedback_times.get(ip, []) if now - t < 3600]
     if len(recent) >= 10:
         raise HTTPException(429, "Thanks — you have sent a lot of messages in the last hour. Please try again later.")
     _feedback_times[ip] = recent + [now]
-    entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": kind, "message": message,
+    entry = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "kind": kind, "message": message,
              "name": req.name.strip(), "email": email, "module": req.module.strip(), "version": __version__,
              "consent": True, "policy": LEGAL_UPDATED}
     if email_configured():
@@ -340,7 +368,8 @@ def feedback(req: FeedbackRequest, request: Request):
 
 
 def email_configured() -> bool:
-    return bool(RESEND_API_KEY) or all(SMTP[k] for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
+    sender = bool(RESEND_API_KEY) or all(SMTP[k] for k in ("SMTP_HOST", "SMTP_USER", "SMTP_PASSWORD"))
+    return bool(FEEDBACK_TO) and sender
 
 
 def send_feedback_email(entry: dict) -> None:
@@ -456,14 +485,27 @@ def analyze(module_id: str, req: AnalyzeRequest):
     mod = BY_ID.get(module_id)
     if not mod:
         raise HTTPException(404, f"Unknown module {module_id}")
+    for value in req.fields.values():
+        try:
+            check_text_size(value)
+        except ValueError as e:
+            raise HTTPException(400, f"Input problem: {e}")
     try:
         return mod["run"](req.fields).to_dict()
     except (ValueError, IndexError, KeyError, ZeroDivisionError, np.linalg.LinAlgError) as e:
         # the "Input problem:" tag marks a data problem for API callers; the page shows only the explanation
-        raise HTTPException(400, f"Input problem: {explain_error(mod, req.fields, e)}")
-    except Exception as e:  # pragma: no cover
-        traceback.print_exc()
-        raise HTTPException(500, f"Analysis failed: {e}")
+        msg, action = explain_error_action(mod, req.fields, e)
+        body = {"detail": f"Input problem: {msg}"}
+        if action:
+            body["action"] = action
+        return JSONResponse(body, status_code=400)
+    except Exception:
+        # unexpected: log the details with a reference, show the visitor only the reference
+        request_id = uuid.uuid4().hex[:8]
+        log.error(f"analysis failed [{request_id}] module={module_id}\n{traceback.format_exc()}")
+        msg = ("Something went wrong on our side while running this analysis. Please try again; if it keeps "
+               f"happening, send feedback and quote reference {request_id}.")
+        return JSONResponse({"detail": msg, "request_id": request_id}, status_code=500)
 
 
 @app.get("/favicon.ico", include_in_schema=False)
@@ -507,6 +549,27 @@ for _slug in LEGAL:
 
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
+
+
+class HeadAsGet:
+    """Answer HEAD for every GET route: run it as GET (same status and headers) and send no body."""
+
+    def __init__(self, inner):
+        self.inner = inner
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http" or scope["method"] != "HEAD":
+            return await self.inner(scope, receive, send)
+
+        async def no_body(message):
+            if message["type"] == "http.response.body":
+                message = {"type": "http.response.body", "body": b"", "more_body": message.get("more_body", False)}
+            await send(message)
+
+        await self.inner({**scope, "method": "GET"}, receive, no_body)
+
+
+app.add_middleware(HeadAsGet)      # added last, so it is the outermost layer
 
 if __name__ == "__main__":
     import uvicorn

@@ -12,13 +12,22 @@ from pathlib import Path
 from content_glossary import GLOSSARY
 from content_guides import GUIDES
 from modules import catalog
-from seo_content import (ALSO_CALLED, CONTENT_UPDATED, CONTENT_UPDATED_TEXT, FAQ, FAQ_META, GUIDE, INDEX_META, META,
-                         SECTION_META, SITE_NAME)
+from seo_content import (
+    ALSO_CALLED,
+    CONTENT_UPDATED_TEXT,
+    FAQ,
+    FAQ_META,
+    GUIDE,
+    INDEX_META,
+    META,
+    SECTION_META,
+    SITE_NAME,
+)
 
 log = logging.getLogger("uvicorn.error")
 
 GROUP_DESC = {
-    "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from OPSTAT grids, Prism "
+    "Data Sheet & Template": "The standard data sheet — one row per plot — and a converter from Prism "
                              "grouped tables and other layouts.",
     "Basic Statistics": "Describe your data and run the everyday tests: t-tests, chi-square, correlation, regression "
                         "and transformations.",
@@ -156,7 +165,7 @@ class Pages:
 
     def llms(self, full: bool = False, extra: list[str] | None = None) -> str:
         """Markdown guide for AI assistants (the llms.txt convention): what the site is and where everything is."""
-        out = [f"# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
+        out = ["# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
                "experimental designs (CRD, RBD, Latin square, factorial, split plot, strip plot), ANOVA with SE(m), "
                "SE(d), critical difference (C.D.) and C.V., plant breeding and genetics, non-parametric tests, "
                "multivariate methods and publication graphs. No login, nothing stored. A personal, non-commercial "
@@ -164,7 +173,7 @@ class Pages:
                f"App: {self.site}/ (each analysis opens at {self.site}/#<id>)\n",
                "## Key pages\n",
                f"- [All analyses]({self.site}/analyses): every analysis with what it needs and what it gives",
-               f"- [FAQ]({self.site}/faq): common questions (critical difference in RBD, OPSTAT alternative, ...)",
+               f"- [FAQ]({self.site}/faq): common questions (critical difference in RBD, split plot, ...)",
                f"- [Data template]({self.site}/#template): one row per plot — factor columns, Replication, characters",
                f"- [Disclaimer]({self.site}/disclaimer), [Privacy]({self.site}/privacy), [Terms]({self.site}/terms)\n"]
         if extra:

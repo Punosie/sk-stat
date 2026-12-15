@@ -2,11 +2,8 @@
 calculations that the example asserts agree with the engine; none are typed by hand."""
 from __future__ import annotations
 
-from html import escape
-
 import numpy as np
 from scipy import stats
-
 from seo_examples import Example, fmt, html_table
 from seo_guides import _p
 
@@ -469,7 +466,7 @@ GUIDES: list[dict] = [
          notes=["In factorial experiments r in the formulas is the number of observations behind each mean being compared (for a main-effect mean, r × the number of levels of the other factors).",
                 "In split-plot designs each comparison has its own SE(d) and C.D.; see the split plot guide."],
          qa=[("Is C.D. the same as LSD?",
-              "Yes. The critical difference is the least significant difference, t × SE(d). Many Indian texts and OPSTAT-style tables call it C.D."),
+              "Yes. The critical difference is the least significant difference, t × SE(d). Many Indian texts call it C.D."),
              ("Which C.D. do I use for a factorial experiment?",
               "The one for the comparison you are making: the main-effect C.D. for means of one factor, and the interaction C.D. for means of combinations. SK Stat lists each with its SE(m), SE(d) and error df.")]),
 

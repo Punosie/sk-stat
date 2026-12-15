@@ -1,13 +1,26 @@
 """Module registry: describes every analysis (for the UI) and maps form input to engine calls."""
 from __future__ import annotations
 
+import functools
 import re
 
 import numpy as np
-
 from field_info import info_for, options_for
-from opstat_engine import (basic, breeding, convert, designs, genetics, longform, multichar, multivariate,
-                           nonparametric, planning, prism, probit, rsm)
+from opstat_engine import (
+    basic,
+    breeding,
+    convert,
+    designs,
+    genetics,
+    longform,
+    multichar,
+    multivariate,
+    nonparametric,
+    planning,
+    prism,
+    probit,
+    rsm,
+)
 from opstat_engine.common import Result, parse_blocks, parse_matrix, strip_headings, to_number
 
 METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
@@ -1049,11 +1062,10 @@ MODULES.insert(0, dict(
     id="convert", group="Data Sheet & Template", name="Convert data to template",
     action=["Convert", "Converting…", "convert"],         # run-button words: it converts, it does not analyse
     desc="Turn data in any usual layout into the standard data sheet — one row per plot: factor columns, "
-         "Replication, then one column per character — and see it in the OPSTAT (treatments × replications) and "
-         "Prism grouped-table layouts. Then open it in any analysis with one click, or download it as Excel.",
+         "Replication, then one column per character — and see it in the "
+         "Prism grouped-table layout. Then open it in any analysis with one click, or download it as Excel.",
     help="Paste or upload your sheet as it is. One row per plot is read directly (labels written only on the first "
-         "row of each group are fine). For an OPSTAT grid (rows = treatments or combinations, first factor changing "
-         "slowest; columns = replications) give the levels of each factor; for a Prism grouped table give the "
+         "row of each group are fine). For a Prism grouped table give the "
          "replicates per cell; for characters side by side give the replications. Blocks separated by a blank row are "
          "separate characters. Download the blank template from the Template button.",
     raw=True,
@@ -1061,12 +1073,11 @@ MODULES.insert(0, dict(
             dict(name="layout", label="Data layout", type="select",
                  options=[[k_, v_] for k_, v_ in convert.LAYOUTS.items()], default="auto"),
             dict(name="factors", label="Factor names", type="text", default=""),
-            dict(name="levels", label="Levels per factor", type="text", default=""),
             dict(name="reps", label="Replications", type="number",
                  default=""),
             dict(name="level_names", label="Level names", type="text", default=""),
             dict(name="chars", label="Character names", type="text", default="")],
-    run=lambda f: convert.convert(f["data"], f.get("layout", "auto"), f.get("factors", ""), f.get("levels", ""),
+    run=lambda f: convert.convert(f["data"], f.get("layout", "auto"), f.get("factors", ""),
                                   f.get("reps", ""), f.get("level_names", ""), f.get("chars", ""))))
 
 # ---- every analysis accepts a heading row and a label column in its data
@@ -1136,8 +1147,27 @@ _PY_SHAPE = ("cannot reshape", "could not broadcast", "shapes", "index", "too ma
              "out of bounds", "division by zero", "singular matrix")
 
 
+# analysis -> the missing-plot analysis that takes the same table layout (offered after an empty-cell error)
+MISSING_PLOT_TARGET = {"rbd": "missrbd", "lsd": "misslsd"}
+_EMPTY_CELL = re.compile(r"Cell [A-Z]+\d+ is empty\.")
+
+
 def explain_error(m, fields: dict, e: Exception) -> str:
     """The message shown to the user for a failed analysis."""
+    return explain_error_action(m, fields, e)[0]
+
+
+def explain_error_action(m, fields: dict, e: Exception) -> tuple[str, dict | None]:
+    """The message for a failed analysis plus an optional follow-up action, e.g. open the missing-plot analysis."""
+    msg = _explain(m, fields, e)
+    action = None
+    target = MISSING_PLOT_TARGET.get(m.get("id"))
+    if target and target in BY_ID and _EMPTY_CELL.match(msg):
+        action = {"label": f"Open {BY_ID[target]['name']}", "module": target}
+    return msg, action
+
+
+def _explain(m, fields: dict, e: Exception) -> str:
     msg = str(e).strip()
     hit = _PY_NUMBER.search(msg)
     if hit:
@@ -1163,7 +1193,9 @@ def explain_error(m, fields: dict, e: Exception) -> str:
     return msg
 
 
+@functools.cache
 def catalog():
+    """Built once per process. Callers must treat the result as read-only."""
     out = []
     for m in MODULES:
         entry = {k: v for k, v in m.items() if k != "run"}

@@ -1,5 +1,5 @@
 """The standard data sheet (one row per plot): reading it — including labels typed only once per group — and
-converting the OPSTAT, Prism grouped-table and side-by-side layouts into it. Every analysis of the sheet must
+converting the Prism grouped-table and side-by-side layouts into it. Every analysis of the sheet must
 match the same analysis of the grid it replaces."""
 import base64
 import io
@@ -9,7 +9,6 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
-
 from fileio import data_sheet_xlsx, parse_upload
 from helpers import tsv
 from modules import BY_ID
@@ -110,12 +109,31 @@ def sheet_of(res):
     return longform.parse(res.use["data"])
 
 
-def test_convert_opstat_grid():
-    res = convert.convert(tsv(GRID.tolist()), "grid", "Enemy, Conc", "3, 3", "", "TCS, TB, T.JAP; C1, C2, C3", "PAI")
+def test_convert_no_longer_offers_a_grid_layout():
+    assert "grid" not in convert.LAYOUTS
+    assert not any("opstat" in v.lower() for v in convert.LAYOUTS.values())
+    with pytest.raises(ValueError, match="Could not recognise the layout"):
+        convert.convert(tsv(GRID.tolist()))
+    with pytest.raises(ValueError, match="Unknown layout"):
+        convert.convert(tsv(GRID.tolist()), "bogus")
+
+
+def test_convert_legacy_layout_values_act_as_auto():
+    plots = "Trt\tRep\tY\nA\t1\t2\nA\t2\t3\nB\t1\t4\nB\t2\t5"
+    ref = convert.convert(plots, "auto")
+    for legacy in ("", "grid"):
+        assert convert.convert(plots, legacy).use == ref.use
+        with pytest.raises(ValueError, match="Could not recognise the layout"):
+            convert.convert(tsv(GRID.tolist()), legacy)
+
+
+def test_convert_output_has_no_opstat_layout_table():
+    res = convert.convert(tsv(GRID.reshape(3, 9).tolist()), "grouped", "Enemy, Conc", "3", "TCS, TB, T.JAP; C1, C2, C3", "PAI")
     p = sheet_of(res)
     assert p.levels == [ENEMIES, CONCS] and p.value_names == ["PAI"]
     assert np.array_equal(p.grid(), GRID)
     assert res.use["modules"][:2] == ["multichar", "factorial"]
+    assert not any("opstat" in str(s.get("heading", "")).lower() for s in res.sections)
 
 
 def test_convert_prism_grouped_table_with_headings():
@@ -131,15 +149,15 @@ def test_convert_characters_side_by_side_and_blocks():
                + [[f"T{i + 1}"] + GRID[i].tolist() + (2 * GRID[i]).tolist() for i in range(9)])
     p = sheet_of(convert.convert(side, "side", reps="3"))
     assert p.value_names == ["Y", "H"] and np.array_equal(p.Y[1], 2 * GRID)
-    blocks = tsv(GRID.tolist()) + "\n\n" + tsv((2 * GRID).tolist())
-    q = sheet_of(convert.convert(blocks, "grid", levels="3, 3", chars="Y, H"))
+    blocks = tsv(GRID.reshape(3, 9).tolist()) + "\n\n" + tsv((2 * GRID).reshape(3, 9).tolist())
+    q = sheet_of(convert.convert(blocks, "grouped", reps="3", chars="Y, H"))
     assert np.array_equal(q.Y, p.Y)
 
 
 def test_convert_keeps_missing_plots():
-    G = GRID.tolist()
-    G[2][1] = "*"
-    p = sheet_of(convert.convert(tsv(G), "grid"))
+    G = GRID.reshape(3, 9).tolist()
+    G[0][7] = "*"                                                    # treatment 3 (row 0, column level 3), replication 2
+    p = sheet_of(convert.convert(tsv(G), "grouped", reps="3"))
     assert np.isnan(p.Y[0, 2, 1]) and int(np.isnan(p.Y).sum()) == 1
 
 

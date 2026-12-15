@@ -1,6 +1,7 @@
 -r requirements.txt
-pytest>=8
-pandas>=2
-statsmodels>=0.14
-httpx>=0.28.1
-pytest-playwright>=0.10.0
+pytest==9.2.0
+pandas==3.1.2
+statsmodels==0.15.0
+httpx==0.29.0
+pytest-playwright==0.10.0
+ruff==0.17.7

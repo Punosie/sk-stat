@@ -9,6 +9,7 @@ const store = {
   get(k, d = null) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
   del(k) { try { localStorage.removeItem(k); } catch (e) { /* ignore */ } },
+  wipe(prefix) { try { Object.keys(localStorage).filter(k => k.startsWith(prefix)).forEach(k => localStorage.removeItem(k)); } catch (e) { /* ignore */ } },
 };
 
 const ICON = {
@@ -55,12 +56,69 @@ function savedTheme() {
 
 /* ------------------------------------------------------------------ toast */
 let toastTimer;
-function toast(msg) {
+/** Short status for screen readers only; the results area itself is not a live region. */
+function announce(msg) {
+  const s = $('#srStatus');
+  if (!s) return;
+  s.textContent = '';
+  setTimeout(() => { s.textContent = msg; }, 50);
+}
+
+function toast(msg, action = null) {
   const t = $('#toast');
   t.textContent = msg;
+  if (action) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'toast-btn';
+    b.textContent = action.label;
+    b.addEventListener('click', () => { t.hidden = true; clearTimeout(toastTimer); action.run(); });
+    t.append(' ', b);
+  }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 8000) : 2200);
+}
+
+/* ------------------------------------------------------------------ recents and local data */
+const RECENT_KEY = 'opstat-recent';                 // { analysisId: last-used epoch ms }
+function touchRecent(id) {
+  const r = store.get(RECENT_KEY, {}) || {};
+  r[id] = Date.now();
+  store.set(RECENT_KEY, r);
+}
+function recentStamp(id) { const r = store.get(RECENT_KEY, {}) || {}; return Number(r[id]) || 0; }
+
+let forgetTimer;
+function forgetMyData(btn) {
+  if (btn.dataset.armed !== '1') {
+    btn.dataset.armed = '1';
+    btn.textContent = 'Click again to forget';
+    clearTimeout(forgetTimer);
+    forgetTimer = setTimeout(() => { btn.dataset.armed = ''; btn.textContent = 'Forget my data'; }, 4000);
+    return;
+  }
+  clearTimeout(forgetTimer);
+  btn.dataset.armed = '';
+  btn.textContent = 'Forget my data';
+  store.wipe('opstat-draft:');
+  store.del(RECENT_KEY);
+  try { sessionStorage.clear(); } catch (e) { /* ignore */ }
+  clearTimeout(draftTimer);                                   // no pending save may re-create a draft
+  if (state.current) {
+    resetForm(state.current);
+    $('#draftSlot').innerHTML = '';
+    $('#err').innerHTML = '';
+    const out = $('#out');
+    out.innerHTML = '';
+    out.hidden = true;
+    state.lastResult = null;
+    state.lastError = null;
+  } else if (!$('#home').hidden) showHome();
+  clearTimeout(draftTimer);
+  store.wipe('opstat-draft:');                                // again, after the reset
+  store.del(RECENT_KEY);
+  toast('Saved drafts and recent analyses forgotten');
 }
 
 /* ------------------------------------------------------------------ navigation */
@@ -174,7 +232,7 @@ const FB_PROMPT = {
   bug: ['What went wrong?', 'What you did, what you expected, and what happened instead…'],
 };
 
-function openFeedback(kind = 'feedback') {
+function openFeedback(kind = 'feedback', prefill = '') {
   const dlg = $('#feedbackDlg');
   if ($('#helpDlg').open) $('#helpDlg').close();
   $('#fbBody').hidden = false;
@@ -187,6 +245,7 @@ function openFeedback(kind = 'feedback') {
   updateFeedbackPrompt();
   $('#fbModule').textContent = state.current ? state.current.name : 'home page';
   dlg.showModal();
+  if (prefill) $('#fbMessage').value = prefill;
   $('#fbMessage').focus();
 }
 
@@ -232,7 +291,7 @@ async function sendFeedback(e) {
       <h3>Thank you!</h3><p>Your message reached Shubhankar &amp; Shashank. Ideas like yours shape what SK Stat does next.</p>
       <button type="button" class="btn" data-close>Done</button></div>`);
   } catch (ex) {
-    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not reach the server. Is it still running?</div></div>`;
+    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>${NET_ERROR}</div></div>`;
   } finally {
     btn.disabled = false;
     btn.innerHTML = 'Send';
@@ -308,7 +367,8 @@ function showHome() {
   openNav(false);
   const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
   const groups = [...new Set(state.modules.map(m => m.group))];
-  const recent = state.modules.filter(m => store.get(draftKey(m.id)));
+  const recent = state.modules.filter(m => store.get(draftKey(m.id)))
+    .sort((a, b) => recentStamp(b.id) - recentStamp(a.id));
   const home = $('#home');
   home.innerHTML = `
     <div class="hero">
@@ -332,8 +392,7 @@ function showHome() {
     <section class="home-sec tpl-card">
       <div class="tpl-txt"><h2>One data sheet for every analysis</h2>
         <p>Enter data once, one row per plot: factor columns, <b>Replication</b>, then one column per character — the
-          indexed layout GraphPad Prism imports. Every design reads it directly. Have it as an OPSTAT treatments ×
-          replications grid or a Prism grouped table instead? Convert it in one step.</p></div>
+          indexed layout GraphPad Prism imports. Every design reads it directly. Have it as a Prism grouped table instead? Convert it in one step.</p></div>
       <div class="tpl-actions"><a class="btn" href="/api/template" download>${ICON.template}Download Excel template</a>
         <a class="btn ghost" href="#template">See the template</a>
         <a class="btn ghost" href="#convert">Convert my data</a></div>
@@ -409,7 +468,7 @@ async function showTemplate() {
   if (!state.templateInfo) {
     home.innerHTML = '<p class="muted">Loading the template…</p>';
     try { state.templateInfo = await (await fetch('/api/template/info')).json(); }
-    catch (e) { home.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the template. Is the server running?</div></div>`; return; }
+    catch (e) { home.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the template. Check your connection and reload the page.</div></div>`; return; }
   }
   if (state.page !== 'template') return;              // the user moved on while it loaded
   const t = state.templateInfo;
@@ -421,8 +480,7 @@ async function showTemplate() {
       <h2>The standard data sheet</h2>
       <p class="desc">One sheet layout for every analysis: <b>one row per plot</b>, the factor columns first, then a
         <b>Replication</b> column, then one column per character. This is the layout GraphPad Prism imports as
-        "indexed" data; SK Stat turns it into the OPSTAT treatments × replications grid or a Prism grouped table
-        for you.</p>
+        "indexed" data; SK Stat turns a Prism grouped table into it for you.</p>
       <div class="tpl-actions">
         <a class="btn" href="/api/template" download>${ICON.template}Template with example (.xlsx)</a>
         <a class="btn ghost" href="/api/template?blank=1" download>Blank template (.xlsx)</a>
@@ -570,6 +628,7 @@ function select(id, { push = true } = {}) {
   document.title = `${m.name} — SK Stat`;
   const big = m.fields.filter(f => f.type === 'textarea');
   const small = m.fields.filter(f => f.type !== 'textarea');
+  touchRecent(m.id);
   const draft = store.get(draftKey(m.id));
   $('#formCard').innerHTML = `
     <p class="crumb">${esc(m.group)}</p>
@@ -584,7 +643,7 @@ function select(id, { push = true } = {}) {
         <button type="submit" class="btn" id="runBtn">${ICON.play}<span>${esc(verb(m)[0])}</span></button>
         <button type="button" class="btn ghost" data-act="example-all">${ICON.example}Load example</button>
         <button type="button" class="btn ghost" data-act="clear-all">${ICON.clear}Clear all</button>
-        <span class="hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+        <span class="hint kbd-hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
       </div>
       <div id="err"></div>
     </form>
@@ -612,8 +671,19 @@ function clearAll(m) {
   $('#err').innerHTML = '';
   saveDraft();
 }
+/** Put every box back to its default without saving a draft. */
+function resetForm(m) {
+  setValues(defaults(m));
+  $$('textarea', $('#formCard')).forEach(updateStatus);
+}
 function setValues(vals) {
-  state.current.fields.forEach(f => { const el = $('#f_' + f.name); if (el && vals[f.name] !== undefined) el.value = vals[f.name]; });
+  state.current.fields.forEach(f => {
+    const el = $('#f_' + f.name);
+    if (!el || vals[f.name] === undefined) return;
+    // a stored choice that no longer exists (older version) leaves the drop-down on its default
+    if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === String(vals[f.name]))) return;
+    el.value = vals[f.name];
+  });
   $$('select.native-select').forEach(syncPick);
 }
 
@@ -753,6 +823,7 @@ async function run() {
   const err = $('#err');
   err.innerHTML = '';
   state.running = true;
+  touchRecent(state.current.id);
   btn.disabled = true;
   btn.innerHTML = `<span class="spinner" aria-hidden="true"></span><span>${esc(verb(state.current)[1])}</span>`;
   try {
@@ -760,17 +831,22 @@ async function run() {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: getValues() }),
     });
     let j;
-    try { j = await r.json(); } catch (e) { j = { detail: `Server returned ${r.status}` }; }
+    try { j = await r.json(); } catch (e) { j = {}; }
     if (!r.ok) {
-      const msg = String(j.detail || 'Something went wrong').replace(/^Input problem:\s*/, '');
-      err.innerHTML = errorBox(msg);
+      const msg = httpErrorMessage(r.status, j).replace(/^Input problem:\s*/, '');
+      state.lastError = { msg, status: r.status, requestId: j.request_id || '', action: j.action || null, moduleId: state.current.id };
+      err.innerHTML = errorBox(msg, state.lastError);
       $('.alert', err).focus();
+      announce(`Analysis failed: ${msg.replace(/\.+$/, '')}.`);
       return;
     }
     state.lastResult = j;
     render(j);
+    announce(`Results ready: ${j.title || state.current.id}.`);
   } catch (e) {
-    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>Could not reach the server. Is it still running?</div></div>`;
+    state.lastError = { msg: NET_ERROR, status: 0, requestId: '', action: null, moduleId: state.current.id };
+    err.innerHTML = errorBox(NET_ERROR, state.lastError);
+    announce('Analysis failed: could not reach SK Stat.');
   } finally {
     state.running = false;
     btn.disabled = false;
@@ -779,12 +855,50 @@ async function run() {
 }
 
 /** A failed analysis: what went wrong, and where to get help with the layout when that is the problem. */
-function errorBox(msg) {
+function errorBox(msg, info = {}) {
   const layout = /layout|rows|columns|row \d|cell [a-z]+\d|not a number|heading|label|levels|replicat|blocks?\b/i.test(msg);
   const hint = layout ? `<p class="alert-hint">Not sure how to arrange the data? See the
       <a href="#template">data template</a> or use <a href="#convert">Convert data to template</a>.</p>` : '';
+  const buttons = errorButtons(info);
   return `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div><b class="alert-title">Couldn't ${verb(state.current)[2]} this data</b>
-    <p>${esc(msg)}</p>${hint}</div></div>`;
+    <p>${esc(msg)}</p>${hint}<div class="alert-actions">${buttons}</div></div></div>`;
+}
+
+const NET_ERROR = "Couldn't reach SK Stat. Check your connection and try again.";
+/** Plain-words message for a failed request; never the raw status line. */
+function httpErrorMessage(status, j) {
+  if (status === 413) return 'This data or file is too large to send (limit about 3 MB for uploads). Split it into smaller sheets.';
+  if (status === 502 || status === 503 || status === 504) return 'The server took too long. Please try again in a moment.';
+  return String((j && j.detail) || 'Something went wrong. Please try again.');
+}
+
+/** Buttons under an error: re-run, the follow-up analysis the server suggested, and report. */
+function errorButtons(info) {
+  let b = '<button type="button" class="mini" data-err="retry">Retry</button>';
+  if (info.action && info.action.module) b += `<button type="button" class="mini" data-err="action">${esc(info.action.label || 'Open')}</button>`;
+  if (!info.status || info.status >= 500) b += '<button type="button" class="mini" data-err="report">Report this</button>';
+  return b;
+}
+
+const MISSING_CARRY = { rbd: 'missrbd', lsd: 'misslsd' };   // analysis -> missing-plot analysis with the same layout
+function errorAction() {
+  const e = state.lastError;
+  if (!e || !e.action) return;
+  const from = state.current, vals = getValues();
+  select(e.action.module);
+  // carry the boxes the two analyses share (same name, same layout) into the missing-plot analysis
+  if (from && MISSING_CARRY[from.id] === e.action.module) {
+    const carry = {};
+    state.current.fields.forEach(f => { if (f.type !== 'select' && vals[f.name] !== undefined) carry[f.name] = vals[f.name]; });
+    setValues(carry);
+    $$('textarea', $('#formCard')).forEach(updateStatus);
+    saveDraft();
+  }
+}
+
+function reportError() {
+  const e = state.lastError || {};
+  openFeedback('bug', `Analysis: ${e.moduleId || (state.current && state.current.id) || ''}\nError: ${e.msg || ''}\n${e.requestId ? `Reference: ${e.requestId}\n` : ''}\nWhat I was doing: `);
 }
 
 /** Words for the run button: [label, while running, verb]; most modules analyse, the converter converts. */
@@ -1325,7 +1439,7 @@ function framedSVG(i) {
   <text x="${pad}" y="52" font-size="12.5" fill="#56665a">${esc(state.lastResult.title)}</text>
   <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#2e6b3f" stroke-width="1.5"/>
   ${inner}
-  <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)}</text>
+  <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)} · ${esc(location.host)}</text>
 </svg>` };
 }
 
@@ -1435,6 +1549,7 @@ function render(res) {
     }
   });
   html += '</div>';
+  html += `<p class="cite-chip"><a class="mini" href="/cite" target="_blank" rel="noopener">How to cite SK Stat</a></p>`;
   out.innerHTML = html;
   out.hidden = false;
   layoutBento();
@@ -1478,9 +1593,28 @@ function layoutBento() {
 }
 
 const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
-async function copyText(text, what) {
-  try { await navigator.clipboard.writeText(text); toast(`${what} copied — paste into Excel or Word`); }
-  catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
+/** A clean HTML table (inline borders) that Word and Google Docs keep as a real table when pasted. */
+function tableHTML(s, caption = true) {
+  const td = 'style="border:1px solid #000;padding:2px 6px;"';
+  const head = s.columns.map(c => `<th ${td}>${esc(c)}</th>`).join('');
+  const body = s.rows.map(r => `<tr>${r.map(v => `<td ${td}>${esc(v)}</td>`).join('')}</tr>`).join('');
+  return `${caption && s.heading ? `<p><b>${esc(s.heading)}</b></p>` : ''}<table border="1" cellspacing="0" cellpadding="3" style="border-collapse:collapse;"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`;
+}
+async function copyText(text, what, html = '') {
+  try {
+    if (html && window.ClipboardItem && navigator.clipboard.write) {
+      try {
+        await navigator.clipboard.write([new ClipboardItem({
+          'text/html': new Blob([`<html><body>${html}</body></html>`], { type: 'text/html' }),
+          'text/plain': new Blob([text], { type: 'text/plain' }),
+        })]);
+        toast(`${what} copied — paste into Excel or Word`);
+        return;
+      } catch (e) { /* fall back to plain text below */ }
+    }
+    await navigator.clipboard.writeText(text);
+    toast(`${what} copied — paste into Excel or Word`);
+  } catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
 }
 function download(blob, name) {
   const a = document.createElement('a');
@@ -1576,7 +1710,7 @@ function printHeader(res) {
     <h1>${esc(res.title)}</h1>
     <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
     <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
-    <p class="ph-notice">${resultNotice(false)}</p>
+    <p class="ph-notice">${resultNotice(false)} Analysed with SK Stat v${esc(APP_VERSION)} (${esc(location.origin)}). How to cite: ${esc(location.origin)}/cite</p>
   </div>`;
 }
 
@@ -1597,10 +1731,10 @@ async function startUpload(file, target, sheet = null) {
   try { b64 = await readAsBase64(file); } catch (e) { toast('Could not read the file'); return; }
   const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ filename: file.name, content_b64: b64, sheet }) });
-  const j = await r.json().catch(() => ({ detail: 'Upload failed' }));
+  const j = await r.json().catch(() => ({}));
   if (!r.ok) {
     const err = $('#err');
-    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(String(j.detail).replace(/^File problem:\s*/, ''))}</div></div>`;
+    err.innerHTML = `<div class="alert" role="alert" tabindex="-1">${ICON.alert}<div>${esc(httpErrorMessage(r.status, j).replace(/^File problem:\s*/, ''))}</div></div>`;
     return;
   }
   const hasNames = state.current.fields.some(f => f.name === 'names');
@@ -1769,6 +1903,7 @@ function bind() {
     if (e.target.closest('[data-home=browse]')) $('#allAnalyses').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
+  $('#forgetBtn').addEventListener('click', e => forgetMyData(e.currentTarget));
   const card = $('#formCard');
   card.addEventListener('submit', e => { e.preventDefault(); run(); });
   card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); saveDraft(); });
@@ -1783,12 +1918,22 @@ function bind() {
     if (act === 'upload') { const fi = $('#fileInput'); fi.dataset.target = b.dataset.target; fi.value = ''; fi.click(); }
     else if (act === 'example-all') {
       // the example is a whole set: data together with its counts, levels, names and options
+      const prev = getValues(), hadDraft = !!store.get(draftKey(m.id));
       store.del(draftKey(m.id)); setValues(defaults(m)); $('#draftSlot').innerHTML = '';
       $$('textarea', card).forEach(updateStatus); $('#err').innerHTML = '';
-      toast('Example loaded into every field');
+      toast('Example loaded into every field.', { label: 'Undo', run: () => {
+        if (state.current !== m) return;
+        setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft();
+        if (hadDraft) showDraftPill();
+        toast('Restored');
+      } });
     } else if (act === 'clear-all') {
+      const prev = getValues();
       clearAll(m);
-      toast('All fields cleared');
+      toast('Cleared.', { label: 'Undo', run: () => {
+        if (state.current !== m) return;
+        setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft(); toast('Restored');
+      } });
     } else if (act === 'pick') {
       if (b.getAttribute('aria-expanded') === 'true') closePicks(); else openPick(b);
     } else if (act === 'info') {
@@ -1850,13 +1995,22 @@ function bind() {
     if (ev === 'drop' && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); startUpload(e.dataTransfer.files[0], d.dataset.target); }
   }));
 
+  document.addEventListener('click', e => {       // #err lives inside the form card, which is rebuilt per analysis
+    const b = e.target.closest('#err [data-err]');
+    if (!b) return;
+    if (b.dataset.err === 'retry') run();
+    else if (b.dataset.err === 'action') errorAction();
+    else if (b.dataset.err === 'report') reportError();
+  });
+
   $('#out').addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
     const res = state.lastResult;
     const act = b.dataset.act;
-    if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table');
-    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results');
+    if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
+    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
+      `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
     else if (act === 'use') useSheet(b.dataset.id, res.use);
     else if (act === 'sheet-copy') copyText(res.use.data, 'Data sheet');
     else if (act === 'sheet-xlsx') downloadSheet(res.use.data);
@@ -1942,7 +2096,7 @@ async function init() {
   try {
     state.modules = await (await fetch('/api/modules')).json();
   } catch (e) {
-    $('#formCard').innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the analyses. Is the server running?</div></div>`;
+    $('#formCard').innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the analyses. Check your connection and reload the page.</div></div>`;
     return;
   }
   route();

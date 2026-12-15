@@ -342,7 +342,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
         ss_a = _sse(np.hstack([one, XB]), y) - sse
         ss_b = _sse(np.hstack([one, XA]), y) - sse
     res = Result("Two-way ANOVA" + ("" if interaction else " (no replicates — additive model, no interaction)"))
-    rows, pct = [], []
+    rows = []
     entries = ([("Interaction", ss_ab, (a - 1) * (b - 1))] if interaction else []) + \
               [(A, ss_a, a - 1), (B, ss_b, b - 1)]
     stats_out = {}
@@ -487,7 +487,7 @@ def _km(times, events):
     order = np.argsort(times, kind="stable")
     t, e = times[order], events[order]
     uniq = np.unique(t[e == 1])
-    n_at, S, var_sum = len(t), 1.0, 0.0
+    S, var_sum = 1.0, 0.0
     rows, curve, cens = [], [[0.0, 1.0]], []
     for u in np.unique(t):
         d = int(((t == u) & (e == 1)).sum())

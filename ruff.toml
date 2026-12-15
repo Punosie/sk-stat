@@ -1,0 +1,15 @@
+line-length = 130
+target-version = "py312"
+extend-exclude = [".venv", "graphify-out"]
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = [
+  "E501",  # long lines: tables of data and help text
+  "E741",  # single-letter names (l, I, O) are normal in statistical code
+  "E731",  # lambda assignment
+  "E402",  # imports after sys.path tweaks in tests/scripts
+  "B905",  # zip() without strict=
+  "B007",  # unused loop control variable
+  "B904",  # raise ... from inside except
+]

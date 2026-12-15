@@ -4,7 +4,6 @@ import json
 import re
 
 import pytest
-
 from modules import catalog
 from seo_content import META, SECTION_META
 
@@ -72,7 +71,6 @@ def test_every_seo_page_carries_the_disclaimer_line(client):
 # ------------------------------------------------------------------ long-form analysis pages (phase 2)
 import numpy as np
 from scipy import stats
-
 from seo_content import GUIDE
 from seo_examples import Example
 
@@ -233,7 +231,7 @@ def test_internal_links_resolve(client):
 def test_llms_files_list_the_new_pages(client):
     for url in ("/llms.txt", "/llms-full.txt"):
         txt = client.get(url).text
-        for needle in ("/about", "/validation", "/cite", "/guides/", "/compare/opstat-alternative", "/use-cases/", "/glossary"):
+        for needle in ("/about", "/validation", "/cite", "/guides/", "/compare/graphpad-prism-alternative", "/use-cases/", "/glossary"):
             assert needle in txt, (url, needle)
 
 
@@ -253,6 +251,7 @@ def test_comparison_pages_state_independence_and_limits(client):
 
 def test_validation_table_rows_name_existing_test_files():
     from pathlib import Path
+
     from content_pages import VALIDATION
     tests = Path(__file__).parent
     for *_, ref in VALIDATION:
@@ -272,3 +271,38 @@ def test_no_page_links_the_owners_github(client):
         r = client.get(path)
         assert r.status_code == 200, path
         assert "github.com/punosie" not in r.text.lower(), path
+
+
+def test_head_matches_get_with_empty_body(client):
+    for path in ("/", "/analyses/anova-one-way", "/sitemap.xml", "/robots.txt", "/about"):
+        got = client.get(path)
+        head = client.head(path)
+        assert head.status_code == got.status_code, path
+        assert head.content == b"", path
+        assert head.headers["content-type"] == got.headers["content-type"], path
+
+
+def test_sitemap_has_real_lastmod_dates(client):
+    xml = client.get("/sitemap.xml").text
+    dates = re.findall(r"<lastmod>(\d{4}-\d{2}-\d{2})</lastmod>", xml)
+    assert dates and len(dates) == xml.count("<url>")
+    assert not any(d.startswith("2018-") for d in dates)
+
+
+def test_cdn_cache_header_only_on_pages(client):
+    for path in ("/", "/analyses", "/sitemap.xml", "/robots.txt", "/llms.txt"):
+        assert "s-maxage=86400" in client.get(path).headers["cache-control"], path
+    assert "s-maxage" not in client.get("/api/version").headers.get("cache-control", "")
+    assert "s-maxage" not in client.get("/analyses/no-such-page").headers.get("cache-control", "")
+
+
+def test_retired_opstat_comparison_redirects_home(client):
+    r = client.get("/compare/opstat-alternative", follow_redirects=False)
+    assert r.status_code == 301 and r.headers["location"] == "/"
+
+
+def test_no_opstat_in_sitemap_llms_or_home(client):
+    for url in ("/sitemap.xml", "/llms.txt", "/llms-full.txt"):
+        assert "opstat" not in client.get(url).text.lower(), url
+    home = client.get("/").text.replace("opstat-", "")          # the opstat-* localStorage keys are internal names
+    assert "OPSTAT" not in home.upper()

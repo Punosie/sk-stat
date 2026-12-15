@@ -6,9 +6,8 @@ import math
 import numpy as np
 import pytest
 import statsmodels.api as sm
-from scipy import stats
-
 from opstat_engine import basic, multivariate, nonparametric, prism
+from scipy import stats
 
 TOL = dict(abs=5e-5)
 RNG = np.random.default_rng(20260101)

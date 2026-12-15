@@ -13,10 +13,9 @@ import numpy as np
 import pytest
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
+from helpers import cell, groups, letters_consistent, load, table, tsv
 from scipy import stats
 from statsmodels.stats.multicomp import pairwise_tukeyhsd
-
-from helpers import cell, groups, letters_consistent, load, table, tsv
 
 approx = lambda v, rel=1e-8: pytest.approx(v, rel=rel, abs=1e-9)   # compared on UNROUNDED engine values (see analyze below)
 
@@ -360,6 +359,7 @@ def test_split_split_tukey_se_matches_reml_mixed_model():
     """Balanced data with Ea > Eb > Ec: REML variance components equal the ANOVA estimators, so the
     SE(d) of B within A x C = sqrt(2(s2_RAB + s2_e)/r) must agree with the engine."""
     import warnings
+
     from opstat_engine import designs
     d = _simulate_split_split(seed=11)
     a = anova("y ~ C(rep) + C(fa) + C(rep):C(fa) + C(fb) + C(fa):C(fb) + C(rep):C(fa):C(fb) + C(fc) + C(fa):C(fc)"

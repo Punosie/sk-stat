@@ -2,10 +2,9 @@
 import re
 
 import pytest
-from playwright.sync_api import expect
-
 from e2e_helpers import assert_no_overflow
 from modules import MODULES
+from playwright.sync_api import expect
 
 pytestmark = pytest.mark.e2e
 IDS = [m["id"] for m in MODULES]
@@ -423,7 +422,7 @@ def test_theme_change_recolours_graphs(app_page):
     assert fill() != light
 
 
-def test_opstat_multichar_identifies_raw_sheet(app_page, tmp_path):
+def test_multichar_identifies_raw_sheet(app_page, tmp_path):
     f = tmp_path / "field.csv"
     f.write_text("Treatment,Rep,Plant height,Yield\n"
                  + "\n".join(f"T{t},{r},{50 + 3 * t + r * 0.7 + ((t * 7 + r * 3) % 5) * 0.4:.1f},{20 + t * 1.5 - r * 0.2 + ((t + 2 * r) % 3) * 0.15:.2f}"

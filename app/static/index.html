@@ -8,7 +8,7 @@
 <title>SK Stat: Free Agricultural Statistics Online | ANOVA, C.D.</title>
 <meta name="author" content="Shubhankar Kaushik &amp; Shashank Kaushik">
 <meta name="description" content="Free, no-login statistics for agri and life-science research: CRD, RBD, split plot ANOVA with SE(m), C.D., C.V., breeding and tests. Excel upload.">
-<meta name="keywords" content="agricultural statistics, OPSTAT alternative, free statistics software, ANOVA online, RBD, CRD, split plot, critical difference, C.D., SE(m), C.V., heritability, GCV PCV, line x tester, path analysis, Mann-Whitney U test, arcsine transformation, Kaplan-Meier, probit LD50, statistics for thesis">
+<meta name="keywords" content="agricultural statistics, free statistics software, ANOVA online, RBD, CRD, split plot, critical difference, C.D., SE(m), C.V., heritability, GCV PCV, line x tester, path analysis, Mann-Whitney U test, arcsine transformation, Kaplan-Meier, probit LD50, statistics for thesis">
 <meta name="robots" content="index, follow, max-image-preview:large">
 <link rel="canonical" href="{{site}}/">
 {{gsv}}
@@ -59,7 +59,7 @@
     "Probit analysis (LD50, LC50) with fiducial limits, dose-response EC50 and Kaplan-Meier survival with log-rank test",
     "Arcsine, square root and log transformations",
     "Number of replications and power, field layout randomization and 3D response surfaces",
-    "Excel and CSV upload, converter from OPSTAT and GraphPad Prism layouts, export to Excel, CSV, PDF, SVG and PNG"
+    "Excel and CSV upload, converter from GraphPad Prism layouts, export to Excel, CSV, PDF, SVG and PNG"
   ]
 }
 </script>
@@ -177,7 +177,8 @@
     </noscript>
     <section id="home" class="home" hidden aria-label="Home"></section>
     <section class="card form-card" id="formCard" aria-live="polite"><p class="muted">Loading analyses…</p></section>
-    <section class="card results" id="out" hidden aria-live="polite" aria-label="Results"></section>
+    <section class="card results" id="out" hidden aria-label="Results"></section>
+    <p id="srStatus" class="sr-only" role="status" aria-live="polite"></p>
   </main>
   <footer class="site-foot">
     <span class="sf-brand"><img src="/static/logo.svg?v={{v}}" width="18" height="18" alt="">SK Stat</span>
@@ -186,6 +187,8 @@
       <a href="/analyses">All analyses</a><a href="/guides">Guides</a><a href="/faq">FAQ</a><a href="/about">About</a><a href="/validation">Validation</a><a href="/cite">Cite</a><a href="/terms">Terms</a><a href="/privacy">Privacy</a><a href="/disclaimer">Disclaimer</a><a href="/licenses">Licenses</a>
       <a href="/contact">Contact</a>
     </nav>
+    <p class="sf-local">Drafts are kept in this browser only. On a shared or lab computer, use
+      <button type="button" class="link-btn" id="forgetBtn">Forget my data</button> when you finish.</p>
   </footer>
 </div>
 
@@ -213,13 +216,13 @@
       <button class="icon-btn" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </header>
     <ol class="steps">
-      <li><b>Pick an analysis</b> from the menu (search with <kbd>/</kbd>).</li>
+      <li><b>Pick an analysis</b> from the menu <span class="kbd-hint">(search with <kbd>/</kbd>)</span>.</li>
       <li><b>Enter your data</b>: paste cells straight from Excel, or use <b>Upload file</b> (CSV, TSV, TXT or Excel .xlsx). You can also drop a file onto the data box.</li>
       <li><b>Use the standard data sheet</b> if you like: one row per plot — factor columns, Replication, then the characters.
         See the <a href="#template">data template</a> (bottom of the menu), or turn any layout into it with
         <a href="#convert">Convert data to template</a>. Every analysis reads it, and a heading row and label column are always allowed.</li>
       <li><b>Set the options</b> (levels, names, mean-comparison test).</li>
-      <li><b>Analyse</b> — or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd>.</li>
+      <li><b>Analyse</b> <span class="kbd-hint">— or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>.</li>
       <li><b>Export</b> the results to Excel, CSV or PDF, or copy any table into Word.</li>
     </ol>
     <p class="small muted">Your data and inputs stay in this browser, so you can come back to them; they are never stored on the

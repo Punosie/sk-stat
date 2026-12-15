@@ -9,11 +9,10 @@ import pandas as pd
 import pytest
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
-from scipy import stats
-from statsmodels.stats.power import FTestAnovaPower
-
 from helpers import load
 from opstat_engine import multivariate, planning, rsm
+from scipy import stats
+from statsmodels.stats.power import FTestAnovaPower
 
 
 # ------------------------------------------------------------------ response surface (Heady et al. corn N x P)

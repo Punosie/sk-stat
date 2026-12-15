@@ -10,7 +10,10 @@ import numpy as np
 from . import genetics, longform, multichar
 from .common import Result
 
-ENV_WORDS = ("env", "environment", "location", "loc", "year", "season", "site", "place", "trial")
+ENV_WORDS = {"env", "environment", "environments", "location", "locations", "loc", "site", "sites", "year", "years",
+             "season", "seasons", "trial", "trials", "place", "places"}
+GENO_WORDS = {"genotype", "genotypes", "variety", "varieties", "entry", "entries", "line", "lines", "hybrid",
+              "hybrids", "treatment", "treatments", "cultivar", "cultivars", "strain", "accession"}
 DISCLAIMER = ("Verify these results against your own calculation or a reference package before you publish them.")
 
 
@@ -39,28 +42,40 @@ def character_blocks(p: longform.Plots, what: str = "This analysis") -> list[lis
     return [p.Y[i].tolist() for i in range(len(p.value_names))]
 
 
-def _env_axis(p: longform.Plots) -> int:
-    for a, nm in enumerate(p.factor_names):
-        if re.sub(r"[^a-z]", "", nm.lower()).startswith(ENV_WORDS):
-            return a
-    return 1
+def _words(name: str) -> set[str]:
+    return set(re.findall(r"[a-z]+", name.lower()))
+
+
+def _env_axis(p: longform.Plots) -> tuple[int, str | None]:
+    """(index of the environment factor, a note when it had to be guessed). Whole words of the heading only, so a
+    column such as "Local check" is not mistaken for a location."""
+    names = p.factor_names
+    env = [a for a, nm in enumerate(names) if _words(nm) & ENV_WORDS]
+    geno = [a for a, nm in enumerate(names) if _words(nm) & GENO_WORDS]
+    if len(env) == 1 and env != geno:
+        return env[0], None
+    if len(geno) == 1 and (not env or geno != env):
+        return 1 - geno[0], None
+    return 1, (f"No column heading names the environment (Environment, Location, Year, Season, Site, Trial) or the "
+               f"genotype (Genotype, Variety, Entry, Line, Hybrid, Treatment), so '{names[1]}' was taken as the "
+               f"environment and '{names[0]}' as the genotype. Rename the headings if that is the wrong way round.")
 
 
 def environment_blocks(p: longform.Plots, what: str = "This analysis"):
     """Per character: a list of genotypes x replications blocks, one per environment; plus the genotype and
-    environment labels."""
+    environment labels, and a note when the environment column was a guess."""
     if len(p.factor_names) != 2:
         raise ValueError(f"{what} needs two factor columns (Genotype, then Environment / Location) and a Replication "
                          f"column, but the sheet has {len(p.factor_names)} ({', '.join(p.factor_names)}).")
     _complete(p, what)
-    ea = _env_axis(p)
+    ea, note = _env_axis(p)
     ga = 1 - ea
     shape = (len(p.levels[0]), len(p.levels[1]), len(p.rep_names))
     out = []
     for i in range(len(p.value_names)):
         Y = p.Y[i].reshape(shape)
         out.append([np.take(Y, e, axis=ea).tolist() for e in range(shape[ea])])
-    return out, p.levels[ga], p.levels[ea]
+    return out, p.levels[ga], p.levels[ea], note
 
 
 def pick_names(p: longform.Plots, typed: list[str] | None, default: str | None = None) -> list[str]:

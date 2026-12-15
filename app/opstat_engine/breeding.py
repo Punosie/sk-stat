@@ -17,7 +17,8 @@ from .designs import ANOVA_COLS, rbd_core
 
 # ---------------------------------------------------------------- Eberhart & Russell
 def eberhart_russell(envs: list[list[list[float]]], names: list[str] | None = None,
-                     reps: int | None = None, error_ms: float | None = None) -> Result:
+                     reps: int | None = None, error_ms: float | None = None,
+                     env_names: list[str] | None = None) -> Result:
     """envs: either one t x r block per environment (replicated data), or a single genotypes x
     environments matrix of means (then `reps` and the pooled `error_ms` (plot basis) are optional)."""
     mats = [np.asarray(m, float) for m in envs]
@@ -110,7 +111,8 @@ def eberhart_russell(envs: list[list[list[float]]], names: list[str] | None = No
     res.table("Stability parameters", ["Genotype", "Mean", "bi", "SE(bi)", "t (bi = 1)", "p (bi = 1)", "Sig. (bi ≠ 1)"]
               + s2_head + ["R² (%)"], out)
     res.table("Environmental index", ["Environment", "Mean", "Index Iⱼ"],
-              [[f"E{j + 1}", Y[:, j].mean(), I[j]] for j in range(e)])
+              [[env_names[j] if env_names and len(env_names) == e else f"E{j + 1}", Y[:, j].mean(), I[j]]
+               for j in range(e)])
     gm = Y.mean()
     se_mean = math.sqrt(ms_pd / e)
     cd = float(stats.t.ppf(0.975, df_pd)) * math.sqrt(2) * se_mean

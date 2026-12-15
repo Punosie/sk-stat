@@ -638,10 +638,39 @@ function showExamples() {
 function openExample(id) {
   history.replaceState(null, '', '#' + id);
   const m = state.current;
+  const kept = backupDraft(m);
   store.del(draftKey(m.id));
   resetForm(m);
   $('#draftSlot').innerHTML = '';
   run();
+  if (kept) offerRestore(m);
+}
+/** Before a link or an example overwrites the user's inputs, keep them under a backup key and offer to bring them back. */
+const backupKey = id => `opstat-draft-backup:${id}`;
+function backupDraft(m) {
+  const cur = store.get(draftKey(m.id));
+  const d = defaults(m);
+  if (!cur || typeof cur !== 'object' || Object.keys(cur).every(k => cur[k] === d[k])) return false;
+  store.set(backupKey(m.id), cur);
+  return true;
+}
+function offerRestore(m) {
+  toast('Your previous inputs for this analysis were replaced.', {
+    label: 'Restore my previous inputs', ms: 12000,
+    run: () => {
+      const prev = store.get(backupKey(m.id));
+      if (!prev || !state.current || state.current.id !== m.id) return;
+      setValues({ ...defaults(m), ...prev });
+      $$('textarea', $('#formCard')).forEach(updateStatus);
+      store.set(draftKey(m.id), prev);
+      store.del(backupKey(m.id));
+      $('#out').hidden = true;
+      state.lastResult = null;
+      state.lastFields = null;
+      $('#draftSlot').innerHTML = '';
+      showDraftPill();
+    },
+  });
 }
 
 /* ------------------------------------------------------------------ row-order preview (factorial, split, strip, split-split) */
@@ -899,6 +928,8 @@ function select(id, { push = true, restore = true } = {}) {
   $$('textarea', $('#formCard')).forEach(updateStatus);
   $('#out').hidden = true;
   state.lastResult = null;
+  state.lastFields = null;
+  state.writeup = null;
   if (restore) restoreLast(m);
   buildNav($('#search').value);
   openNav(false);
@@ -932,6 +963,7 @@ function restoreLast(m) {
     const saved = JSON.parse(raw);
     if (JSON.stringify(saved.v) !== JSON.stringify(getValues()) || !saved.r || !Array.isArray(saved.r.sections)) return;
     state.lastResult = saved.r;
+    state.lastFields = saved.v;
     render(saved.r, { scroll: false });
   } catch (e) { /* unreadable: show the empty form */ }
 }
@@ -949,8 +981,21 @@ function b64urlDecode(t) {
   const bin = atob(t.replace(/-/g, '+').replace(/_/g, '/'));
   return Uint8Array.from(bin, c => c.charCodeAt(0));
 }
-async function pipeBytes(bytes, transform) {
-  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(transform)).arrayBuffer());
+async function pipeBytes(bytes, transform, maxOut = 0) {
+  const reader = new Blob([bytes]).stream().pipeThrough(transform).getReader();
+  const chunks = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (maxOut && total > maxOut) { try { await reader.cancel(); } catch (e) { /* ignore */ } throw new Error('too large'); }
+    chunks.push(value);
+  }
+  const out = new Uint8Array(total);
+  let at = 0;
+  chunks.forEach(c => { out.set(c, at); at += c.length; });
+  return out;
 }
 /** 'z' = deflate-raw + base64url, 'j' = plain JSON + base64url (browsers without CompressionStream). */
 async function encodeShare(obj) {
@@ -960,10 +1005,12 @@ async function encodeShare(obj) {
   }
   return 'j' + b64urlEncode(raw);
 }
+const SHARE_OUT_MAX = 1024 * 1024;       // decoded payload cap: a crafted link must not inflate into memory
 async function decodeShare(payload) {
+  if (typeof payload !== 'string' || payload.length > SHARE_MAX + 4000) throw new Error('too large');
   const kind = payload[0], body = b64urlDecode(payload.slice(1));
   let raw;
-  if (kind === 'z') raw = await pipeBytes(body, new DecompressionStream('deflate-raw'));
+  if (kind === 'z') raw = await pipeBytes(body, new DecompressionStream('deflate-raw'), SHARE_OUT_MAX);
   else if (kind === 'j') raw = body;
   else throw new Error('unknown format');
   const obj = JSON.parse(new TextDecoder().decode(raw));
@@ -992,10 +1039,12 @@ async function shareLink() {
 async function openShared(id, payload) {
   history.replaceState(null, '', '#' + id);                   // a refresh must not re-run a stale share
   const m = state.current;
+  let kept = false;
   try {
     const vals = await decodeShare(payload);
     const clean = {};
     m.fields.forEach(f => { if (typeof vals[f.name] === 'string' || typeof vals[f.name] === 'number') clean[f.name] = String(vals[f.name]); });
+    kept = backupDraft(m);
     setValues({ ...defaults(m), ...clean });
     $$('textarea', $('#formCard')).forEach(updateStatus);
     saveDraft();
@@ -1004,6 +1053,7 @@ async function openShared(id, payload) {
     return;
   }
   run();
+  if (kept) offerRestore(m);
 }
 
 function defaults(m) { return Object.fromEntries(m.fields.map(f => [f.name, f.default ?? ''])); }
@@ -1250,7 +1300,7 @@ function errorAction() {
 /** One-click fixes under a failed assumption check: a transformation, or the non-parametric test for the layout. */
 const FIX_NONPAR = { crd: 'kruskal', rbd: 'friedman' };   // same boxes and layout, so the data carries over
 function fixButtons(sec) {
-  if (sec.heading !== 'Assumption checks') return '';
+  if (!String(sec.heading).endsWith('Assumption checks')) return '';
   const vi = sec.columns.indexOf('Verdict');
   if (vi < 0 || !sec.rows.some(r => r[vi] === 'Check')) return '';
   return `<div class="alert-actions assume-fix"><span class="muted small">A check failed. You could:</span>

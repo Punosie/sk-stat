@@ -693,7 +693,8 @@ def _split_split_simple(res, method, simple, m, dims, r, Es, dfs, names):
 
 
 # ---------------------------------------------------------------- pooled RBD
-def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, method: str = "lsd") -> Result:
+def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, method: str = "lsd",
+               env_names: list[str] | None = None) -> Result:
     """Combined analysis of the same RBD repeated over environments (years / locations).
     envs: list of t x r matrices (same t and r)."""
     mats = [np.asarray(m, float) for m in envs]
@@ -704,10 +705,11 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
                          "replications. Separate environments with one empty row and check that each block has the same "
                          "size.")
     names = labels("T", t, names)
+    enames = list(env_names) if env_names and len(env_names) == e else [f"E{i + 1}" for i in range(e)]
     cores = [rbd_core(m) for m in mats]
     res = Result(f"Pooled analysis of RBD over {e} environments")
     res.table("Individual environment summary", ["Environment", "Mean", "Treatment MSS", "Error MSS", "F", "p", "Sig.", "C.V. %"],
-              [[f"E{i + 1}", m.mean(), c["mst"], c["mse"], c["mst"] / c["mse"],
+              [[enames[i], m.mean(), c["mst"], c["mse"], c["mst"] / c["mse"],
                 stats.f.sf(c["mst"] / c["mse"], t - 1, c["dfe"]),
                 sig_mark(stats.f.sf(c["mst"] / c["mse"], t - 1, c["dfe"])), math.sqrt(c["mse"]) / m.mean() * 100]
                for i, (m, c) in enumerate(zip(mats, cores))])
@@ -746,7 +748,7 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
     ]))
     res.note("Treatments are tested against T x E (environments random); Environments against Reps within Env.")
     means = allY.mean(axis=(0, 2))
-    res.table("Treatment means", ["Treatment"] + [f"E{i + 1}" for i in range(e)] + ["Pooled mean"],
+    res.table("Treatment means", ["Treatment"] + enames + ["Pooled mean"],
               [[names[k]] + list(allY[:, k, :].mean(axis=1)) + [means[k]] for k in range(t)])
     res.table("SE and C.D.", SE_COLS, [
         _se_cd_row("Treatments (pooled, vs T x E)", math.sqrt(2 * mte / (r * e)), (t - 1) * (e - 1)),

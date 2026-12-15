@@ -93,6 +93,20 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.4.0", "16 December 2026", [
+        "Share a result as a link: the data travels inside the link and re-runs when opened; nothing is stored on our server.",
+        "One data sheet for the thesis: genetic parameters, correlations, path analysis, D², stability and pooled analysis "
+        "read the one-row-per-plot sheet, and a new “Thesis set” runs ANOVA, genetic parameters, correlations and path "
+        "analysis from a single paste.",
+        "Summary across characters (mean ± SE, C.D., C.V., F and p) with a tab per character.",
+        "Write-up: a draft results paragraph, methods sentence and references built from your tables.",
+        "Assumption checks (Shapiro–Wilk, Levene, Bartlett, Tukey non-additivity) with buttons to try a transformation "
+        "or a non-parametric test.",
+        "“Which test?” guide, an example gallery, “Open this example” on every analysis page, and a row-order preview "
+        "for factorial and split designs.",
+        "Back and Forward move between analyses, and the last result survives a page refresh.",
+        "Anderson–Darling p values checked against statsmodels (the same formula as R nortest), Grubbs p values against "
+        "the NIST example and the published critical-value formula; both are now labelled with their method."]),
     ("0.3.1", "16 December 2026", [
         "Copy puts results tables into Word and Google Docs as real tables, not plain text.",
         "Clearer error messages with Retry, a button to open the matching missing-plot analysis, and “Report this” "

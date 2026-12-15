@@ -72,3 +72,36 @@ def test_result_survives_reload_and_forget_clears_it(app_page):
     app_page.locator("#forgetBtn").click()
     app_page.locator("#forgetBtn").click()
     assert not app_page.evaluate("Object.keys(sessionStorage).some(k => k.startsWith('opstat-last:'))")
+
+
+_BOMB_JS = """async () => {
+  const raw = new TextEncoder().encode('{"data":"' + 'a'.repeat(5 * 1024 * 1024) + '"}');
+  const bytes = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+  return 'z' + btoa(bin).replace(/\\+/g, '-').replace(/\\//g, '_').replace(/=+$/, '');
+}"""
+
+
+def test_oversized_and_bomb_share_payloads_show_the_friendly_toast(app_page):
+    payload = app_page.evaluate(_BOMB_JS)
+    assert len(payload) < 20000                          # small on the wire, 5 MB once inflated
+    app_page.evaluate("p => { location.hash = '#rbd?s=' + p; }", payload)
+    expect(app_page.locator("#toast")).to_contain_text("share link", timeout=10000)
+    expect(app_page.locator("#out")).to_be_hidden()
+    app_page.evaluate("() => { location.hash = '#crd'; }")
+    app_page.evaluate("p => { location.hash = '#rbd?s=z' + p; }", "A" * 25000)    # longer than any real link
+    expect(app_page.locator("#toast")).to_contain_text("share link", timeout=10000)
+
+
+def test_example_link_keeps_the_previous_inputs_and_offers_to_restore_them(app_page):
+    open_module(app_page, "rbd")
+    mine = "1\t2\t3\n4\t5\t6\n7\t8\t10"
+    app_page.locator("#f_data").fill(mine)
+    app_page.wait_for_function("() => localStorage.getItem('opstat-draft:rbd') !== null")
+    app_page.evaluate("() => { location.hash = '#rbd?example=1'; }")
+    expect(app_page.locator("#out h2")).not_to_be_empty()
+    assert app_page.locator("#f_data").input_value() != mine
+    expect(app_page.locator("#toast")).to_contain_text("Restore my previous inputs")
+    assert app_page.evaluate("localStorage.getItem('opstat-draft-backup:rbd')") is not None
+    app_page.locator("#toast .toast-btn").click()
+    assert app_page.locator("#f_data").input_value() == mine

@@ -134,13 +134,15 @@ def _char_names(f, p, example=None):
 
 def _per_env(f, p, what, on_blocks):
     """Sheet with Genotype and Environment columns: the analysis of each character from its environment blocks."""
-    blocks, genos, _envs = thesis.environment_blocks(p, what)
+    blocks, genos, envs, env_note = thesis.environment_blocks(p, what)
     typed = _names(f.get("names"))
     names = typed if typed and len(typed) == len(genos) else genos
-    parts = [on_blocks(b, names) for b in blocks]
-    if len(parts) == 1:
-        return parts[0]
-    return thesis.combine(parts, p.value_names, f"{parts[0].title} — {len(parts)} characters")
+    parts = [on_blocks(b, names, envs) for b in blocks]
+    res = parts[0] if len(parts) == 1 else thesis.combine(parts, p.value_names,
+                                                          f"{parts[0].title} — {len(parts)} characters")
+    if env_note:
+        res.sections.insert(0, {"type": "note", "heading": "Environment column", "text": env_note})
+    return res
 
 
 def _path_run(f, corr, names):
@@ -725,7 +727,7 @@ MODULES = [
          fields=[dict(name="data", label="Environment blocks", type="textarea", default=SAMPLE_ENV),
                  dict(name="names", label="Treatment names", type="text", default=""), METHOD_FIELD],
          run=_sheet(lambda f, p: _per_env(f, p, "Pooled analysis",
-                                          lambda b, n: designs.pooled_rbd(b, n, f.get("method", "lsd"))),
+                                          lambda b, n, e: designs.pooled_rbd(b, n, f.get("method", "lsd"), e)),
                     lambda f: designs.pooled_rbd(parse_blocks(f["data"]), _names(f.get("names")),
                                                  f.get("method", "lsd")))),
     # ------------------------------------------------ designs (additional)
@@ -822,7 +824,7 @@ MODULES = [
                       default="4"),
                  dict(name="mse", label="Pooled error MS, plot basis (means table only)", type="number",
                       default="24659.48")],
-         run=_sheet(lambda f, p: _per_env(f, p, "Stability analysis", lambda b, n: breeding.eberhart_russell(b, n)),
+         run=_sheet(lambda f, p: _per_env(f, p, "Stability analysis", lambda b, n, e: breeding.eberhart_russell(b, n, env_names=e)),
                     lambda f: breeding.eberhart_russell(parse_blocks(f["data"]), _names(f.get("names")),
                                                         _opt_num(f.get("reps"), int), _opt_num(f.get("mse"))))),
     dict(id="d2", group="Plant Breeding & Genetics", name="Mahalanobis D² & Tocher Clustering",
@@ -879,7 +881,8 @@ MODULES = [
          help="Paste one row per treatment and one column per block (replication). A heading row is fine.",
          fields=[dict(name="data", label="Treatments x Blocks", type="textarea", default=SAMPLE_OATS_N),
                  dict(name="names", label="Treatment names", type="text", default="N 0, N 0.2, N 0.4, N 0.6")],
-         run=lambda f: nonparametric.friedman(parse_matrix(f["data"]), _names(f.get("names")))),
+         run=_long("Friedman test", 1, lambda f, p: nonparametric.friedman(p.grid("Friedman test"), p.combos),
+                   lambda f: nonparametric.friedman(parse_matrix(f["data"]), _names(f.get("names"))))),
     # ------------------------------------------------ multivariate & other
     dict(id="pcorr", group="Multivariate & Other", name="Partial Correlation Matrix",
          desc="Correlation of each pair of variables with all other variables held constant, with t-tests.",
@@ -965,7 +968,7 @@ MODULES = [
                  ERR_FIELD],
          run=lambda f: prism.column_stats(_ragged_cols(f["data"]), _names(f.get("names")), f.get("err", "sd"))),
     dict(id="grubbs", group="Advanced Analysis & Graphs", name="Outlier Test (Grubbs)",
-         desc="Iterative two-sided Grubbs' test: G statistic, critical value and P (as in R outliers::grubbs.test) for each step.",
+         desc="Iterative two-sided Grubbs' test: G statistic, critical value and p for each step (p is the Bonferroni bound 2n·P(t > T), capped at 1; it matches R outliers::grubbs.test when p ≤ 0.5 and is exact below 0.05).",
          help="Paste the values of one sample in a single column (or row).",
          fields=[dict(name="data", label="Values", type="textarea", default="4.17\n5.58\n5.18\n6.11\n4.5\n4.61\n5.17\n4.53\n5.33\n9.85"),
                  dict(name="alpha", label="Significance level", type="select",
@@ -1088,7 +1091,7 @@ for m_ in MODULES:
             "and genotypes are then taken from the sheet.")
 
 # modules that also read a sheet with one row per plot (factor / replication label columns, headings included)
-LONG_IDS = ("crd", "rbd", "factorial", "split", "strip", "splitsplit", "missrbd", "oneway", "kruskal", "twoway")
+LONG_IDS = ("crd", "rbd", "factorial", "split", "strip", "splitsplit", "missrbd", "oneway", "kruskal", "twoway", "friedman")
 for m_ in MODULES:
     if m_["id"] in LONG_IDS:
         m_["long"] = True

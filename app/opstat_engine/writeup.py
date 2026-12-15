@@ -25,7 +25,10 @@ _PART = re.compile(r"^(\d+)\. [^—]+ — (.*)$")
 _CHAR = re.compile(r"^(.+?): (ANOVA|treatment mean|mean comparison|LSD|DMRT|Tukey|SE and|Means of|Treatment means|General|pairwise)",
                    re.I)
 _FACTOR_PREFIX = re.compile(r"^(Main plot factor|Sub plot factor|Sub-sub plot factor|Horizontal factor|Vertical factor) ")
-_SKIP_ROWS = ("replication", "rows", "columns", "row", "column", "block", "error", "total", "treatment combinations")
+# whole row labels that are not effects (a factor called "Row spacing" or "Block size" must stay an effect)
+_SKIP_ROWS = re.compile(r"^(replications?|reps?|rows?|columns?|blocks?|error(\s*\(\w+\))?|total|treatment combinations?)$",
+                        re.I)
+_ERROR_ROW = re.compile(r"^error(\s*\(\w+\))?$", re.I)
 _NOT_MEANS = ("within", "at same", "two-way", "test statistic", "pairwise", "±")
 
 
@@ -91,13 +94,17 @@ def _effects(anova: dict) -> list[dict]:
     out = []
     for i, r in enumerate(rows):
         label = _s(r[0]).strip()
-        if label.lower().startswith(_SKIP_ROWS) or len(r) < 6:
+        if _SKIP_ROWS.match(label) or len(r) < 6:
             continue
         pv = _p_value(r[5])
         f = r[4]
         if pv is None or _num(f) is None:
             continue
-        df2 = next((rr[1] for rr in rows[i + 1:] if _s(rr[0]).strip().lower().startswith("error")), None)
+        raw = anova.get("_raw")                         # unrounded p of a Result; absent in the JSON form
+        rp = _num(raw[i][5]) if raw and i < len(raw) and len(raw[i]) > 5 else None
+        if rp is not None:
+            pv = (rp, pv[1])                            # wording follows the raw p, the text quotes the displayed one
+        df2 = next((rr[1] for rr in rows[i + 1:] if _ERROR_ROW.match(_s(rr[0]).strip())), None)
         label = _FACTOR_PREFIX.sub("", label)
         label = re.sub(r"\s*\(corrected for bias\)", "", label)
         out.append({"label": label, "df1": r[1], "df2": df2, "F": f, "p": pv[0], "ptext": pv[1]})
@@ -132,6 +139,21 @@ def _means_for(tables: list[tuple[str, dict]], label: str) -> list[tuple[str, fl
         if m is not None:
             rows.append((_s(r[0]), m, _s(r[mi]), (str(r[gi]).strip() or None) if gi is not None else None))
     return rows or None
+
+
+def _grid_means(tables, label) -> list[tuple[str, float, str, str | None]] | None:
+    """Combination means of an interaction held as a two-way grid ("Means A x B": rows = A, one column per B level,
+    then the row mean) in the split, strip and split-split designs."""
+    for head, t in tables:
+        if head.strip() != f"Means {label}" or len(t["columns"]) < 3 or "\\" not in t["columns"][0]:
+            continue
+        rows = []
+        for r in t["rows"]:
+            for c, v in zip(t["columns"][1:-1], r[1:-1]):
+                if _num(v) is not None:
+                    rows.append((f"{_s(r[0])} × {c}", float(v), _s(v), None))
+        return rows or None
+    return None
 
 
 def _cd_for(tables, label, summary_row, summary_cols) -> tuple[str, float] | None:
@@ -232,7 +254,9 @@ def _design(title: str, effects: list[dict], anova_rows) -> tuple[str, bool]:
     elif "strip" in tl:
         d = "strip plot (split block) design"
     elif "factorial" in tl:
-        d = "factorial experiment in a randomized block design"
+        crd = "in crd" in tl or ("in rbd" not in tl and not reps)
+        d = ("factorial experiment in a completely randomized design (CRD)" if crd
+             else "factorial experiment in a randomized block design (RBD)")
     elif "rbd" in tl or "randomized block" in tl:
         d = "randomized block design (RBD)"
     elif "crd" in tl or "completely" in tl:
@@ -246,7 +270,7 @@ def _design(title: str, effects: list[dict], anova_rows) -> tuple[str, bool]:
     return d, reps
 
 
-def _layout(anova_rows, effects, reps) -> str:
+def _layout(anova_rows, effects, reps, unequal: bool = False) -> str:
     rows = {_s(r[0]).strip(): r for r in anova_rows}
     low = {k.lower(): v for k, v in rows.items()}
     r_df = next((v[1] for k, v in low.items() if k.startswith("replication")), None)
@@ -263,15 +287,20 @@ def _layout(anova_rows, effects, reps) -> str:
         s = f"{tr['df1'] + 1} treatments"
     else:
         s = "the treatments studied"
+    tot = low.get("total")
+    if nrep is None and not unequal and "rows" not in low and tot is not None and isinstance(tot[1], int):
+        # no Replications row (CRD): replications = plots / treatments
+        t = comb[1] + 1 if comb is not None and isinstance(comb[1], int) else (
+            tr["df1"] + 1 if tr is not None and isinstance(tr["df1"], int) else None)
+        if t and (tot[1] + 1) % t == 0:
+            nrep = f"{(tot[1] + 1) // t} replications"
     if nrep:
         return f"{s} and {nrep}"
     rw = low.get("rows")
     if rw is not None and isinstance(rw[1], int):
         return f"{s}, arranged in a {rw[1] + 1} × {rw[1] + 1} square"
-    tot = low.get("total")
-    if tr is not None and tot is not None and isinstance(tot[1], int) and isinstance(tr["df1"], int):
-        n, t = tot[1] + 1, tr["df1"] + 1
-        return f"{s} and {n // t} replications" if n % t == 0 else f"{s} and unequal replication ({n} plots)"
+    if tot is not None and isinstance(tot[1], int):
+        return f"{s} and unequal replication ({tot[1] + 1} plots)"
     return s
 
 
@@ -290,6 +319,10 @@ def build(res: Any) -> dict:
 
     blocks, first_effects, first_rows = [], None, None
     any_cd = False
+    pairwise_cd = any("C.D. (5%)" in t["columns"] and t["columns"][0] == "Pair" for tb in groups.values() for h, t in tb)
+    unequal = any("Replications" in t["columns"] and t["columns"][0] in ("Treatment", "Treatments")
+                  and len({r[t["columns"].index("Replications")] for r in t["rows"]}) > 1
+                  for tb in groups.values() for h, t in tb)
     for char, tables in scopes:
         anova = next(t for h, t in tables if t["columns"][:1] == ["Source of variation"] and h.endswith("ANOVA"))
         effects = _effects(anova)
@@ -301,9 +334,13 @@ def build(res: Any) -> dict:
         paras = []
         sentences: list[str] = []
         for e in effects:
-            cd = _cd_for(tables, e["label"], srow, scols)
+            means = _means_for(tables, e["label"])
+            if means is None and " x " in e["label"]:
+                means, cd = _grid_means(tables, e["label"]), None       # a grid has no single C.D. for its cells
+            else:
+                cd = _cd_for(tables, e["label"], srow, scols)
             any_cd = any_cd or cd is not None
-            sentences += _effect_sentences(e, phrase, _means_for(tables, e["label"]), cd, method)
+            sentences += _effect_sentences(e, phrase, means, cd, method)
         cvs = _cvs(tables, srow, scols)
         if cvs:
             if len(cvs) == 1:
@@ -316,16 +353,18 @@ def build(res: Any) -> dict:
         blocks.append({"heading": char or "Results", "paragraphs": paras})
 
     design, reps = _design(title, first_effects, first_rows)
-    layout = _layout(first_rows, first_effects, reps)
+    layout = _layout(first_rows, first_effects, reps, unequal)
     design, _, missing = design.partition("|")
     if method == "dmrt":
         test = "means were compared using Duncan's multiple range test (DMRT)"
     elif method == "tukey":
         test = "means were compared using Tukey's honestly significant difference (HSD) test"
-    elif method == "lsd" or any_cd:
-        test = "means were compared using the critical difference (C.D.) from the least significant difference (LSD) test"
+    elif method == "lsd" or any_cd or pairwise_cd:
+        what = ("the critical difference (C.D.)" if any_cd or not pairwise_cd else "pairwise critical differences (C.D.)")
+        test = f"means were compared using {what} from the least significant difference (LSD) test"
     else:
         test = None
+    any_cd = any_cd or pairwise_cd
     cite_panse = " (Panse and Sukhatme, 1985)" if method in (None, "lsd") and any_cd else ""
     compare = (f"{test[0].upper()}{test[1:]} at the 5% level of significance{cite_panse}." if test else
                "Effects were tested at the 5% level of significance; no multiple comparison test was applied to the means.")

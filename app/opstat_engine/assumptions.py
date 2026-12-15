@@ -15,7 +15,9 @@ from .common import Result
 
 ASSUMPTION_HEADING = "Assumption checks"
 ASSUMPTION_COLS = ["Test", "Statistic", "p", "Verdict"]
-ASSUMPTION_NOTE = "These checks guide, they don't decide; with few replications tests have low power."
+ASSUMPTION_NOTE = ("Levene and Bartlett are computed on the raw observations grouped by treatment, not on the residuals "
+                   "(Shapiro-Wilk uses the residuals). These checks guide, they don't decide; with few replications "
+                   "tests have low power.")
 
 
 def _verdict(p: float) -> str:

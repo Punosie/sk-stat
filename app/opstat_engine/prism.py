@@ -136,19 +136,20 @@ def grubbs(x: list[float], alpha: float = 0.05) -> Result:
         tc = stats.t.ppf(1 - alpha / (2 * n), n - 2)
         Gcrit = (n - 1) / math.sqrt(n) * math.sqrt(tc ** 2 / (n - 2 + tc ** 2))
         denom = (n - 1) ** 2 - n * G ** 2
-        p = 1.0 if denom <= 0 else min(1.0, 2 * n * stats.t.sf(math.sqrt(n * (n - 2) * G ** 2 / denom), n - 2))
+        p = 0.0 if denom <= 0 else min(1.0, 2 * n * stats.t.sf(math.sqrt(n * (n - 2) * G ** 2 / denom), n - 2))
         out = G > Gcrit
         steps.append([len(steps) + 1, n, float(a[idx]), a.mean(), sd, G, Gcrit, p, "Outlier" if out else "Not an outlier"])
         if not out:
             break
         removed.append(float(a[idx]))
         work.pop(idx)
-    res.table("Steps", ["Step", "N", "Most extreme value", "Mean", "SD", "G", f"Critical G (α = {alpha})", "p-value (as in R outliers::grubbs.test; exact for p < 0.05)",
+    res.table("Steps", ["Step", "N", "Most extreme value", "Mean", "SD", "G", f"Critical G (α = {alpha})", "p-value (Bonferroni bound 2n·P(t > T), capped at 1)",
                         "Decision"], steps)
     res.table("Summary", ["Outliers found", "Outlier values", "Values kept"],
               [[len(removed), ", ".join(f"{v:g}" for v in removed) or "none", len(work)]])
     res.note("G = max|xᵢ − x̄| / SD. Critical G = ((n − 1)/√n)·√(t²/(n − 2 + t²)) with t at α/(2n) on n − 2 df. The p-value is min(1, 2n·P(t₍n−2₎ > t)) with t = √(n(n − 2)G² / ((n − 1)² − nG²)), "
-             "as in R outliers::grubbs.test; it is exact for p < 0.05. "
+             "This is a Bonferroni bound: it equals R outliers::grubbs.test(two.sided = TRUE) when p ≤ 0.5 and is exact for p < 0.05. "
+             "When G reaches its largest possible value, (n − 1)/√n, t is infinite and p = 0. "
              "The test assumes the data, apart from outliers, are sampled from a normal distribution; detected "
              "outliers are removed one at a time and the test repeated.")
     res.data("removed", removed)

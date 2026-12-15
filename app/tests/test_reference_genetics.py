@@ -120,9 +120,9 @@ def test_line_x_tester_effects_ses_and_components():
     # proportional contributions
     pc = [r_[1] for r_ in res.raw_rows("Proportional")]
     assert pc == pytest.approx([100 * c["Ls"] / c["cross"], 100 * c["Ts"] / c["cross"], 100 * c["LTs"] / c["cross"]], abs=1e-9)
-    # genetic components (Kempthorne 1957): E(ML) = s2e + r s2lt + r t s2l, E(MT) = s2e + r s2lt + r l s2t,
-    # E(MLT) = s2e + r s2lt  =>  Cov H.S. (average) = [(l-1)(ML-MLT) + (t-1)(MT-MLT)] / [r (2 l t - l - t)]
-    cov_hs = ((l - 1) * (c["ML"] - c["MLT"]) + (t - 1) * (c["MT"] - c["MLT"])) / (r * (2 * l * t - l - t))
+    # genetic components: Cov H.S. (average) exactly as R agricolae::lineXtester (cran/agricolae R/lineXtester.R, cov3)
+    # and Singh & Chaudhary (1985): [((l-1)ML + (t-1)MT)/(l+t-2) - MLT] / [r(2lt - l - t)]
+    cov_hs = (((l - 1) * c["ML"] + (t - 1) * c["MT"]) / (l + t - 2) - c["MLT"]) / (r * (2 * l * t - l - t))
     s2sca = (c["MLT"] - c["Me"]) / r
     comp = {r_[0]: r_[1] for r_ in res.raw_rows("Genetic components")}
     assert comp["σ²GCA (Cov HS, average)"] == pytest.approx(cov_hs, abs=1e-9)
@@ -132,18 +132,6 @@ def test_line_x_tester_effects_ses_and_components():
         vA = 4 / (1 + F) * cov_hs
         vD = (2 / (1 + F)) ** 2 * s2sca
         assert comp[f"σ²A (F = {F})"] == pytest.approx(vA, abs=1e-9) and comp[f"σ²D (F = {F})"] == pytest.approx(vD, abs=1e-9)
-
-
-def test_line_x_tester_gca_variance_recovers_known_components():
-    """Plugging the expected mean squares of known variance components into the engine formula returns them."""
-    l, t, r = 5, 4, 3
-    s2l, s2t, s2lt, s2e = 2.0, 3.0, 1.5, 4.0
-    ML, MT, MLT = s2e + r * s2lt + r * t * s2l, s2e + r * s2lt + r * l * s2t, s2e + r * s2lt
-    cov = ((l - 1) * (ML - MLT) + (t - 1) * (MT - MLT)) / (r * (2 * l * t - l - t))
-    # with s2l = s2t the average equals the common value
-    ML2, MT2 = s2e + r * s2lt + r * t * 2.5, s2e + r * s2lt + r * l * 2.5
-    assert ((l - 1) * (ML2 - MLT) + (t - 1) * (MT2 - MLT)) / (r * (2 * l * t - l - t)) == pytest.approx(2.5, abs=1e-12)
-    assert cov == pytest.approx(((l - 1) * r * t * s2l + (t - 1) * r * l * s2t) / (r * (2 * l * t - l - t)), abs=1e-12)
 
 
 # ------------------------------------------------------------------ diallel: constrained least-squares reference

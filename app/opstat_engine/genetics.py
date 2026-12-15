@@ -276,9 +276,10 @@ def line_tester(crosses: list[list[float]], l: int, t: int, parents: list[list[f
                ["GCA testers", se_gt, math.sqrt(2 * mse / (r * l))],
                ["SCA", se_s, math.sqrt(2 * mse / r)]])
     ML, MT = L_ss / dfL, T_ss / dfT
-    # Kempthorne (1957): E(ML) = σ²e + rσ²lt + rtσ²l, E(MT) = σ²e + rσ²lt + rlσ²t, E(MLT) = σ²e + rσ²lt, so
-    # Cov H.S. (average) = [(l − 1)(ML − MLT) + (t − 1)(MT − MLT)] / [r(2lt − l − t)]
-    cov_hs = ((l - 1) * (ML - MLT) + (t - 1) * (MT - MLT)) / (r * (2 * l * t - l - t))
+    # Cov H.S. (average) as published by Singh & Chaudhary (1985) and computed by R agricolae::lineXtester:
+    # [((l − 1)ML + (t − 1)MT)/(l + t − 2) − MLT] / [r(2lt − l − t)]. Kept on purpose so results match the textbook,
+    # agricolae and the software theses are checked against.
+    cov_hs = (((l - 1) * ML + (t - 1) * MT) / (l + t - 2) - MLT) / (r * (2 * l * t - l - t))
     var_sca = (MLT - mse) / r
     rows = [["σ²GCA (Cov HS, average)", cov_hs], ["σ²SCA", var_sca],
             ["σ²GCA / σ²SCA", cov_hs / var_sca if var_sca else float("nan")]]

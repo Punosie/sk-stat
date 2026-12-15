@@ -165,13 +165,13 @@ def _number_format(v, column: str) -> str:
         return "0"
     a = abs(v)
     if col in P_COLUMNS or col.startswith("p-value") or col.startswith("adjusted p"):
-        return "0.00E+00" if 0 < a < 1e-4 else "0.0000"
-    if a != 0 and (a < 1e-4 or a >= 1e9):
-        return "0.00E+00"
-    if float(v).is_integer() and a < 1e9:
+        return "0.0000E+00" if 0 < a < 1e-4 else "0.0000"
+    if a != 0 and a < 1e-4:
+        return "0.0000E+00"                    # 4 decimals of mantissa: >= 4 significant digits
+    if float(v).is_integer():
         return "#,##0" if a >= 1e4 else "0"
     if a >= 1e4:
-        return "#,##0.00"
+        return "#,##0.0000"
     if a < 1:                                  # keep at least 4 significant digits, as on screen
         return "0." + "0" * min(8, max(4, 3 - math.floor(math.log10(a))))
     return "0.0000"

@@ -446,7 +446,7 @@ async function showTemplate() {
 /* ---------- hero: a slowly turning 3D response surface (yield over two factors) with readouts ---------- */
 function heroArt() {
   return `<div class="hero-3d"><canvas id="heroCanvas"></canvas>
-    <span class="hero-chip c1"><b>p</b> &lt; 0.001</span>
+    <span class="hero-chip c1"><b>p</b> &lt; 0.0001</span>
     <span class="hero-chip c2"><b>R²</b> 0.97</span>
     <span class="hero-chip c3"><b>C.D.</b> (5%) 1.48</span></div>`;
 }
@@ -869,7 +869,7 @@ function chartSVG(items, W) {
 /* ------------------------------------------------------------------ graphs (chart sections) */
 const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 const palette = () => ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'].map(css);
-const tipNum = v => esc(Number.isFinite(+v) ? String(+(+v).toPrecision(5)) : v);   // numbers in hover text
+const tipNum = v => esc(Number.isFinite(+v) ? String(Math.abs(+v) < 1e-4 && +v !== 0 ? +(+v).toPrecision(5) : +(+v).toFixed(4)) : v);   // numbers in hover text
 const fmtTick = v => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toPrecision(4)).toString();
 
 function niceTicks(lo, hi, n = 5) {

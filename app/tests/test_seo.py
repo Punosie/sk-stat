@@ -314,3 +314,23 @@ def test_analysis_page_links_to_example_and_wizard(client, mid):
     assert f'href="/#{mid}?example=1"' in page
     assert "Open this example in SK Stat" in page
     assert 'href="/#which-test"' in page and "Not sure which test?" in page
+
+
+def test_seo_pages_have_theme_toggle_feedback_and_closing_cta(client):
+    page = client.get("/analyses/rbd").text
+    assert 'id="seoThemeBtn"' in page and 'aria-label="Theme: system"' in page
+    assert 'class="fb-btn" href="/contact"' in page
+    assert 'class="btn" href="/#rbd">Run ' in page and "Ready to run it on your own data?" in page
+    assert 'class="seo-cta-mascot"' in page
+    assert page.index('class="seo-cta"') < page.index('class="seo-disclaimer"') < page.index("</article>")
+    faq = client.get("/faq").text
+    assert 'id="seoThemeBtn"' in faq and 'class="fb-btn" href="/contact"' in faq
+    assert 'class="btn" href="/">Open SK Stat</a>' in faq
+
+
+def test_seo_js_is_served_and_loaded_without_inline_script(client):
+    r = client.get("/static/seo/seo.js")
+    assert r.status_code == 200 and "javascript" in r.headers["content-type"]
+    assert "opstat-theme" in r.text
+    page = client.get("/faq").text
+    assert '<script src="/static/seo/seo.js?v=' in page and " defer></script>" in page

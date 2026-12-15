@@ -110,8 +110,32 @@ class Pages:
                 "url": self.site + "/", "inLanguage": "en", "publisher": {"@id": self.site + "/#organization"}}
         return [org, site]
 
+    def _cta(self, mid: str | None = None) -> str:
+        """Closing sticker card with the mascot: opens the analysis when there is one, otherwise the app."""
+        if mid and mid in self.by_id:
+            href, label = f"/#{escape(mid)}", f"Run {escape(self.by_id[mid]['name'])} now"
+        else:
+            href, label = "/", "Open SK Stat"
+        mascot = ('<svg class="seo-cta-mascot" viewBox="0 0 64 64" aria-hidden="true" focusable="false">'
+                  '<defs><g id="ctaM" stroke-linejoin="round"><path d="M32 23C45 23 51 32 50 41C49 51 42 56 32 56C22 56 15 51 14 41C13 32 19 23 32 23Z"/>'
+                  '<path d="M32 24C24 25 15 21 14 12C23 10 31 15 32 24ZM32 24C32 15 39 8 49 9C50 19 42 25 32 24Z"/></g></defs>'
+                  '<use href="#ctaM" x="2" y="2.5" fill="#0a2e17" stroke="#0a2e17" stroke-width="7"/>'
+                  '<use href="#ctaM" fill="#fdfbe8" stroke="#fdfbe8" stroke-width="7"/>'
+                  '<path d="M32 23C45 23 51 32 50 41C49 51 42 56 32 56C22 56 15 51 14 41C13 32 19 23 32 23Z" fill="#b6f24a" stroke="#14532d" stroke-width="2.6" stroke-linejoin="round"/>'
+                  '<g fill="#5bd16a" stroke="#14532d" stroke-width="2.6" stroke-linejoin="round"><path d="M32 24C24 25 15 21 14 12C23 10 31 15 32 24Z"/>'
+                  '<path d="M32 24C32 15 39 8 49 9C50 19 42 25 32 24Z"/></g>'
+                  '<g fill="#14532d"><circle cx="25" cy="40" r="3.2"/><circle cx="39" cy="40" r="3.2"/></g>'
+                  '<g fill="#fdfbe8"><circle cx="26" cy="38.8" r="1.1"/><circle cx="40" cy="38.8" r="1.1"/></g>'
+                  '<path d="M28.5 46.5Q32 50.5 35.5 46.5" fill="none" stroke="#14532d" stroke-width="2.4" stroke-linecap="round"/>'
+                  '<g fill="#ff5fa2" opacity=".85"><ellipse cx="20.5" cy="46" rx="3" ry="2.1"/><ellipse cx="43.5" cy="46" rx="3" ry="2.1"/></g>'
+                  '<path d="M53 20l1.3 3.2 3.2 1.3-3.2 1.3L53 29l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#b6f24a" stroke="#14532d" stroke-width="1"/>'
+                  '</svg>')
+        return (f'<aside class="seo-cta" aria-label="Try SK Stat">{mascot}'
+                '<p>Ready to run it on your own data? Free, no login, nothing stored.</p>'
+                f'<a class="btn" href="{href}">{label}</a></aside>')
+
     def _page(self, path: str, title: str, description: str, body: str, crumbs: list[tuple[str, str]], current: str,
-              extra_ld: list[dict] | None = None) -> str:
+              extra_ld: list[dict] | None = None, cta_mid: str | None = None) -> str:
         nav = "".join(f'<a href="/analyses/section/{group_slug(g)}"{" aria-current=\"page\"" if g == current else ""}>'
                       f'{escape(g)}</a>' for g in self.groups)
         crumb_html = " <span aria-hidden=\"true\">›</span> ".join(
@@ -122,7 +146,7 @@ class Pages:
         scripts = "\n".join(ld_script(x) for x in [ld, *self.site_ld(), *(extra_ld or [])])
         values = {"{{title}}": escape(full_title(title)), "{{description}}": escape(_short(description)),
                   "{{canonical}}": self.site + path, "{{site}}": self.site, "{{v}}": self.version, "{{nav}}": nav,
-                  "{{crumbs}}": crumb_html, "{{jsonld}}": scripts}
+                  "{{crumbs}}": crumb_html, "{{jsonld}}": scripts, "{{cta}}": self._cta(cta_mid)}
         page = self.shell
         for k, v in values.items():
             page = page.replace(k, v)
@@ -293,4 +317,4 @@ class Pages:
         return self._page(f"/analyses/{mid}", title, desc,
                           "\n".join(body),
                           [("Home", "/"), ("Analyses", "/analyses"), (g, f"/analyses/section/{group_slug(g)}"),
-                           (m["name"], None)], g, extra_ld=[faq_ld(qa)] if qa else None)
+                           (m["name"], None)], g, extra_ld=[faq_ld(qa)] if qa else None, cta_mid=mid)

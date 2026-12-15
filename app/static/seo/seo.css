@@ -53,3 +53,22 @@
 .seo-doc h1::after { content: ""; display: block; width: 56px; height: 4px; margin-top: 8px; border-radius: 2px; background: var(--sprout); }
 .seo-table td:not(:first-child) { font-family: var(--mono); font-size: 13px; }
 .seo-card { border-left-color: var(--brand); }
+
+/* v0.5 C4: header actions (feedback, theme) and the closing call to action with the mascot */
+.seo-top-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: flex-end; }
+.seo-top-actions .fb-btn { text-decoration: none; }
+#seoThemeBtn .ic-system, #seoThemeBtn .ic-light, #seoThemeBtn .ic-dark { display: none; }
+#seoThemeBtn[data-mode="system"] .ic-system, #seoThemeBtn[data-mode="light"] .ic-light, #seoThemeBtn[data-mode="dark"] .ic-dark { display: block; }
+.seo-cta { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 14px 20px; margin: 30px 0 0;
+  padding: 16px clamp(16px, 2.6vw, 26px); background: var(--surface); border: 2px solid var(--sticker-line, var(--brand-deep));
+  border-radius: var(--radius); box-shadow: var(--sticker-shadow, 3px 3px 0 var(--brand-deep)); }
+.seo-cta-mascot { width: 84px; height: 84px; display: block; }
+.seo-cta p { margin: 0; font-size: var(--fs-md); font-weight: 650; color: var(--ink); max-width: 46ch; }
+.seo-doc .seo-cta .btn { text-decoration: none; color: var(--primary-ink); white-space: nowrap; }
+@media (max-width: 620px) {
+  .seo-cta { grid-template-columns: minmax(0, 1fr); justify-items: start; }
+  .seo-cta-mascot { width: 64px; height: 64px; }
+}
+@media (hover: none) and (pointer: coarse) {
+  #seoThemeBtn, .seo-top-actions .fb-btn, .seo-doc .seo-cta .btn { min-width: 40px; min-height: 40px; }
+}

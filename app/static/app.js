@@ -104,6 +104,7 @@ function forgetMyData(btn) {
   store.wipe('opstat-draft:');
   store.del(RECENT_KEY);
   try { sessionStorage.clear(); } catch (e) { /* ignore */ }
+  wipeLast();
   clearTimeout(draftTimer);                                   // no pending save may re-create a draft
   if (state.current) {
     resetForm(state.current);
@@ -616,7 +617,7 @@ function homeSearch(q) {
   box.hidden = false;
 }
 
-function select(id, { push = true } = {}) {
+function select(id, { push = true, restore = true } = {}) {
   const m = state.modules.find(x => x.id === id) || state.modules[0];
   state.current = m;
   state.page = null;
@@ -624,7 +625,7 @@ function select(id, { push = true } = {}) {
   $('#home').hidden = true;
   $('#formCard').hidden = false;
   enter($('#formCard'));
-  if (push && location.hash.slice(1) !== m.id) history.replaceState(null, '', '#' + m.id);
+  if (push && hashId() !== m.id) history.pushState(null, '', '#' + m.id);   // Back returns to the previous page
   document.title = `${m.name} — SK Stat`;
   const big = m.fields.filter(f => f.type === 'textarea');
   const small = m.fields.filter(f => f.type !== 'textarea');
@@ -653,10 +654,110 @@ function select(id, { push = true } = {}) {
   $$('textarea', $('#formCard')).forEach(updateStatus);
   $('#out').hidden = true;
   state.lastResult = null;
+  if (restore) restoreLast(m);
   buildNav($('#search').value);
   openNav(false);
   const active = $('.nav-item.active');
   if (active) active.scrollIntoView({ block: 'nearest' });
+}
+
+/* ------------------------------------------------------------------ hash routing, last result, share links */
+/** '#rbd?s=...' -> 'rbd'. The part after '?' carries a shared analysis. */
+function hashId() { return location.hash.slice(1).split('?')[0]; }
+function hashShare() {
+  const q = location.hash.slice(1).split('?')[1];
+  return q ? new URLSearchParams(q).get('s') : null;
+}
+
+const LAST_PREFIX = 'opstat-last:';
+const LAST_MAX = 1.5 * 1024 * 1024;
+/** The last result of each analysis lives in sessionStorage (this tab only) and is shown again on return. */
+function saveLast(m, res) {
+  try {
+    const text = JSON.stringify({ v: getValues(), r: res });
+    if (text.length > LAST_MAX) { sessionStorage.removeItem(LAST_PREFIX + m.id); return; }
+    sessionStorage.setItem(LAST_PREFIX + m.id, text);
+  } catch (e) { /* storage full or blocked */ }
+}
+function restoreLast(m) {
+  try {
+    const raw = sessionStorage.getItem(LAST_PREFIX + m.id);
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    if (JSON.stringify(saved.v) !== JSON.stringify(getValues()) || !saved.r || !Array.isArray(saved.r.sections)) return;
+    state.lastResult = saved.r;
+    render(saved.r, { scroll: false });
+  } catch (e) { /* unreadable: show the empty form */ }
+}
+function wipeLast() {
+  try { Object.keys(sessionStorage).filter(k => k.startsWith(LAST_PREFIX)).forEach(k => sessionStorage.removeItem(k)); } catch (e) { /* ignore */ }
+}
+
+const SHARE_MAX = 16000;
+function b64urlEncode(bytes) {
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64urlDecode(t) {
+  const bin = atob(t.replace(/-/g, '+').replace(/_/g, '/'));
+  return Uint8Array.from(bin, c => c.charCodeAt(0));
+}
+async function pipeBytes(bytes, transform) {
+  return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(transform)).arrayBuffer());
+}
+/** 'z' = deflate-raw + base64url, 'j' = plain JSON + base64url (browsers without CompressionStream). */
+async function encodeShare(obj) {
+  const raw = new TextEncoder().encode(JSON.stringify(obj));
+  if (typeof CompressionStream === 'function') {
+    try { return 'z' + b64urlEncode(await pipeBytes(raw, new CompressionStream('deflate-raw'))); } catch (e) { /* plain below */ }
+  }
+  return 'j' + b64urlEncode(raw);
+}
+async function decodeShare(payload) {
+  const kind = payload[0], body = b64urlDecode(payload.slice(1));
+  let raw;
+  if (kind === 'z') raw = await pipeBytes(body, new DecompressionStream('deflate-raw'));
+  else if (kind === 'j') raw = body;
+  else throw new Error('unknown format');
+  const obj = JSON.parse(new TextDecoder().decode(raw));
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) throw new Error('bad payload');
+  return obj;
+}
+
+async function shareLink() {
+  const m = state.current;
+  if (!m) return;
+  const d = defaults(m), vals = getValues(), changed = {};
+  m.fields.forEach(f => { if (vals[f.name] !== String(d[f.name])) changed[f.name] = vals[f.name]; });
+  const url = `${location.origin}${location.pathname}#${m.id}?s=${await encodeShare(changed)}`;
+  if (url.length > SHARE_MAX) { toast('This data is too large to share as a link. Export the results instead.'); return; }
+  if (navigator.share && matchMedia('(pointer: coarse)').matches) {
+    try { await navigator.share({ title: `${m.name} — SK Stat`, url }); return; }
+    catch (e) { if (e && e.name === 'AbortError') return; /* otherwise copy instead */ }
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    toast('Link copied — anyone with it can re-run this analysis; the data travels inside the link');
+  } catch (e) { toast('Could not copy the link — your browser blocked clipboard access'); }
+}
+
+/** Fill the open analysis from a share link, run it, and clear the payload from the address bar. */
+async function openShared(id, payload) {
+  history.replaceState(null, '', '#' + id);                   // a refresh must not re-run a stale share
+  const m = state.current;
+  try {
+    const vals = await decodeShare(payload);
+    const clean = {};
+    m.fields.forEach(f => { if (typeof vals[f.name] === 'string' || typeof vals[f.name] === 'number') clean[f.name] = String(vals[f.name]); });
+    setValues({ ...defaults(m), ...clean });
+    $$('textarea', $('#formCard')).forEach(updateStatus);
+    saveDraft();
+  } catch (e) {
+    toast('That share link is damaged or incomplete, so it could not be opened.');
+    return;
+  }
+  run();
 }
 
 function defaults(m) { return Object.fromEntries(m.fields.map(f => [f.name, f.default ?? ''])); }
@@ -842,6 +943,7 @@ async function run() {
     }
     state.lastResult = j;
     render(j);
+    saveLast(state.current, j);
     announce(`Results ready: ${j.title || state.current.id}.`);
   } catch (e) {
     state.lastError = { msg: NET_ERROR, status: 0, requestId: '', action: null, moduleId: state.current.id };
@@ -1484,12 +1586,13 @@ function inputSummary() {
   });
 }
 
-function render(res) {
+function render(res, { scroll = true } = {}) {
   const out = $('#out');
   const tables = res.sections.filter(s => s.type === 'table');
   let html = printHeader(res) + `<div class="res-head"><div><p class="crumb">Results</p><h2>${esc(res.title)}</h2></div>
     <div class="res-actions">
       <button class="mini" data-act="copy-all">Copy all</button>
+      <button class="mini" data-act="share" title="Copy a link that re-runs this analysis; your data travels inside the link">Share</button>
       <button class="mini" data-act="xlsx">Excel</button>
       <button class="mini" data-act="csv">CSV</button>
       <button class="mini" data-act="print">Print / PDF</button>
@@ -1557,7 +1660,7 @@ function render(res) {
   $$('.sec', out).forEach((sec, k) => sec.style.setProperty('--si', String(Math.min(k, 12))));
   animateCharts(out);
   drawCharts();
-  out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  if (scroll) out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
 /* ---------- bento results: each table is a tile sized to its content, small tiles share a row ---------- */
@@ -1892,8 +1995,8 @@ function bind() {
     if (g) toggleGroup(g.parentElement.dataset.group);
   });
   window.addEventListener('hashchange', () => {
-    const id = location.hash.slice(1);
-    if (!state.current || id !== state.current.id) route();
+    const id = hashId();
+    if (hashShare() || (id ? !state.current || id !== state.current.id : !document.body.classList.contains('home'))) route();
   });
   $('#home').addEventListener('input', e => { if (e.target.id === 'homeSearch') homeSearch(e.target.value); });
   $('#home').addEventListener('keydown', e => {
@@ -2011,6 +2114,7 @@ function bind() {
     if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
     else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
       `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
+    else if (act === 'share') shareLink();
     else if (act === 'use') useSheet(b.dataset.id, res.use);
     else if (act === 'sheet-copy') copyText(res.use.data, 'Data sheet');
     else if (act === 'sheet-xlsx') downloadSheet(res.use.data);
@@ -2104,10 +2208,14 @@ async function init() {
 
 /** '#rbd' opens that analysis; no hash (or '#home') shows the landing page. */
 function route() {
-  const id = location.hash.slice(1);
+  const id = hashId();
+  const shared = hashShare();
   if (id === 'template') showTemplate();
   else if (id.startsWith('section/')) showSection(id.slice(8));
-  else if (id && id !== 'home' && state.modules.some(m => m.id === id)) select(id, { push: false });
+  else if (id && id !== 'home' && state.modules.some(m => m.id === id)) {
+    select(id, { push: false, restore: !shared });
+    if (shared) openShared(id, shared);
+  }
   else showHome();
 }
 init();

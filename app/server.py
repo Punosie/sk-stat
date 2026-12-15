@@ -211,6 +211,7 @@ class FeedbackRequest(BaseModel):
     name: str = ""
     email: str = ""
     module: str = ""
+    consent: bool = False            # the "I agree" checkbox in the feedback form
     website: str = ""                # honeypot: people never see or fill it, simple bots do
 
 
@@ -256,6 +257,8 @@ def feedback(req: FeedbackRequest, request: Request):
     """Store a feature request / feedback / bug report as one JSON line."""
     if req.website:                                   # bot filled the hidden field: accept silently, store nothing
         return {"ok": True}
+    if not req.consent:
+        raise HTTPException(400, "Please tick the consent box to send feedback.")
     kind = req.kind if req.kind in FEEDBACK_KINDS else "feedback"
     message = req.message.strip()
     if len(message) < 5:
@@ -272,7 +275,8 @@ def feedback(req: FeedbackRequest, request: Request):
         raise HTTPException(429, "Thanks — you have sent a lot of messages in the last hour. Please try again later.")
     _feedback_times[ip] = recent + [now]
     entry = {"time": datetime.now(timezone.utc).isoformat(timespec="seconds"), "kind": kind, "message": message,
-             "name": req.name.strip(), "email": email, "module": req.module.strip(), "version": __version__}
+             "name": req.name.strip(), "email": email, "module": req.module.strip(), "version": __version__,
+             "consent": True, "policy": LEGAL_UPDATED}
     if email_configured():
         try:
             send_feedback_email(entry)
@@ -300,7 +304,8 @@ def send_feedback_email(entry: dict) -> None:
     subject = f"[SK Stat] {FEEDBACK_KINDS[entry['kind']]} from {who}"
     body = (f"{entry['message']}\n\n---\n"
             f"Type: {FEEDBACK_KINDS[entry['kind']]}\nName: {entry['name'] or '-'}\nEmail: {entry['email'] or '-'}\n"
-            f"Analysis: {entry['module'] or '-'}\nVersion: {entry['version']}\nReceived (UTC): {entry['time']}\n")
+            f"Analysis: {entry['module'] or '-'}\nVersion: {entry['version']}\n"
+            f"Consent: yes (privacy policy of {entry['policy']})\nReceived (UTC): {entry['time']}\n")
     if RESEND_API_KEY:
         payload = {"from": FEEDBACK_FROM, "to": [FEEDBACK_TO], "subject": subject, "text": body}
         if entry["email"]:
@@ -433,7 +438,7 @@ def index():
 
 # ---- legal pages: one shell, one body file per page in static/legal/
 LEGAL = {"terms": "Terms of Use", "privacy": "Privacy Policy", "disclaimer": "Disclaimer", "licenses": "Open-source licenses"}
-LEGAL_UPDATED = "25 October 2026"
+LEGAL_UPDATED = "15 December 2026"
 CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
 
 

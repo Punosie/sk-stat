@@ -181,6 +181,7 @@ function openFeedback(kind = 'feedback') {
   $('#fbFoot').hidden = false;
   $('.fb-done', dlg)?.remove();
   $('#fbErr').innerHTML = '';
+  $('#fbConsent').checked = false;
   const radio = $(`#feedbackForm input[name=kind][value="${kind}"]`) || $('#feedbackForm input[name=kind][value=feedback]');
   radio.checked = true;
   updateFeedbackPrompt();
@@ -205,13 +206,18 @@ async function sendFeedback(e) {
     $('#fbMessage').focus();
     return;
   }
+  if (!$('#fbConsent').checked) {
+    err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Please tick the consent box to send feedback.</div></div>`;
+    $('#fbConsent').focus();
+    return;
+  }
   const btn = $('#fbSend');
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner" aria-hidden="true"></span><span>Sending…</span>';
   try {
     const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       kind: $('#feedbackForm input[name=kind]:checked').value, message: msg, name: $('#fbName').value, email: $('#fbEmail').value,
-      module: $('#fbContext').checked && state.current ? state.current.name : '', website: $('#fbWebsite').value }) });
+      module: $('#fbContext').checked && state.current ? state.current.name : '', consent: $('#fbConsent').checked, website: $('#fbWebsite').value }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>${esc(j.detail || 'Could not send — please try again.')}</div></div>`;

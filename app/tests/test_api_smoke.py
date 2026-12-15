@@ -75,3 +75,25 @@ def test_bad_input_is_a_clean_400(client, mid, data):
 
 def test_unknown_module_is_404(client):
     assert client.post("/api/analyze/nope", json={"fields": {}}).status_code == 404
+
+
+def test_feedback_requires_consent(client):
+    body = {"kind": "feedback", "message": "A perfectly fine message."}
+    r = client.post("/api/feedback", json=body)
+    assert r.status_code == 400 and "consent" in r.json()["detail"]
+    r = client.post("/api/feedback", json={**body, "consent": False})
+    assert r.status_code == 400
+    # the honeypot still wins: bots get a silent OK and nothing is stored
+    assert client.post("/api/feedback", json={**body, "website": "x"}).status_code == 200
+
+
+def test_feedback_with_consent_records_it(client, monkeypatch, tmp_path):
+    import server
+    monkeypatch.setattr(server, "RESEND_API_KEY", "")
+    monkeypatch.setitem(server.SMTP, "SMTP_HOST", "")
+    monkeypatch.setattr(server, "FEEDBACK_FILE", tmp_path / "fb.jsonl")
+    monkeypatch.setattr(server, "_feedback_times", {})
+    r = client.post("/api/feedback", json={"kind": "feedback", "message": "A perfectly fine message.", "consent": True})
+    assert r.status_code == 200
+    saved = (tmp_path / "fb.jsonl").read_text(encoding="utf-8")
+    assert '"consent": true' in saved and server.LEGAL_UPDATED in saved

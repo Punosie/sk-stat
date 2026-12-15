@@ -500,6 +500,8 @@ body.home .site-foot { grid-column: 1 / -1; }
 #fbMessage { min-height: 130px; font-family: var(--font); white-space: pre-wrap; }
 .fb-count { text-align: right; font-size: 12px; color: var(--muted); margin: 3px 0 10px; }
 .fb-dlg .row { margin-bottom: 10px; }
+.fb-consent { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; font-weight: 500; line-height: 1.45; margin: 10px 0 4px; }
+.fb-consent input { margin-top: 3px; flex: none; }
 .fb-ctx { font-weight: 500; display: flex; gap: 8px; align-items: center; font-size: 13.5px; }
 /* spam trap: invisible and 1 px, outranking the general input rule (which would make it full width) */
 #feedbackDlg input.hp { position: absolute; width: 1px; height: 1px; min-height: 0; overflow: hidden; clip-path: inset(50%);

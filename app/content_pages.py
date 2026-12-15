@@ -1,0 +1,361 @@
+"""Site pages beyond the analyses: /about, /contact, /validation, /cite, /changelog, /glossary, /guides, /compare and
+/use-cases. They reuse the SEO page shell (Pages._page) and are listed in the sitemap and llms.txt."""
+from __future__ import annotations
+
+import html as _html
+import re
+from html import escape
+from pathlib import Path
+
+from content_compare import COMPARE, NOT_AFFILIATED, USE_CASES
+from content_glossary import GLOSSARY
+from content_guides import GUIDES, UPDATED as GUIDES_UPDATED
+from seo_guides import CONTENT_UPDATED, CONTENT_UPDATED_TEXT
+from seo_pages import Pages, faq_ld, ld_script
+
+EMAIL = "shubhankar.kaushik2003@gmail.com"
+GITHUB = "https://github.com/Punosie/sk-stat"
+AUTHORS = ["Shubhankar Kaushik", "Shashank Kaushik"]
+
+
+def plain(fragment: str) -> str:
+    return " ".join(_html.unescape(re.sub(r"<[^>]+>", " ", fragment)).split())
+
+
+def _list(items: list[str], tag: str = "ul") -> str:
+    return f"<{tag}>" + "".join(f"<li>{x}</li>" for x in items) + f"</{tag}>"
+
+
+def clean_qa(qa) -> list[tuple[str, str]]:
+    """Questions and answers as plain text (subscript tags dropped), the same for the page and the FAQPage data.
+    `qa` may be a function when its answers quote numbers computed by the engine."""
+    strip = lambda t: re.sub(r"</?sub>", "", t)
+    return [(strip(q), strip(a)) for q, a in (qa() if callable(qa) else qa)]
+
+
+def _qa_html(qa) -> str:
+    return "".join(f'<section class="seo-qa"><h3>{escape(q)}</h3><p>{escape(a)}</p></section>' for q, a in clean_qa(qa))
+
+
+# (area, what is checked, reference or benchmark, data, test in app/tests)
+VALIDATION = [
+    ("Basic statistics", "Descriptive statistics, simple and multiple regression, correlation matrix", "statsmodels OLS, SciPy", "mcleod.barley (agridat)", "test_realdata.py: test_regression_correlation_descriptive"),
+    ("Basic statistics", "One-sample, two-sample (pooled and Welch) and paired t-tests", "SciPy", "PlantGrowth, sleep (R datasets)", "test_realdata.py: test_t_tests"),
+    ("Basic statistics", "Chi-square test of a contingency table", "SciPy chi2_contingency", "HairEyeColor (R datasets)", "test_realdata.py: test_chi_square_contingency"),
+    ("Designs", "CRD ANOVA and Tukey HSD; unequal replication (Tukey-Kramer)", "statsmodels anova_lm and Tukey HSD", "PlantGrowth", "test_realdata.py: test_crd_anova_and_tukey, test_crd_unequal_tukey_kramer_matches_statsmodels"),
+    ("Designs", "Latin square ANOVA; missing value in a Latin square", "statsmodels OLS", "OrchardSprays (R datasets)", "test_realdata.py: test_latin_square_orchard_sprays; test_new_modules.py: test_missing_latin_square_matches_least_squares"),
+    ("Designs", "Factorial ANOVA and interaction letter groups", "statsmodels OLS; pairwise LSD", "npk (R datasets), Oats (nlme)", "test_realdata.py: test_factorial_npk_crd, test_factorial_interaction_letters_match_pairwise_lsd"),
+    ("Designs", "Split plot ANOVA", "Published sums of squares (Yates, 1935) to ±0.01", "Oats (nlme)", "test_realdata.py: test_split_plot_yates_oats_published"),
+    ("Designs", "Strip plot and split-split plot ANOVA, SE(d) and weighted-t C.D.", "Gomez and Gomez (1984) rice trials; formulas of the weighted t", "gomez.stripplot, gomez.splitsplit (agridat)", "test_realdata.py: test_strip_plot_gomez, test_split_split_plot_gomez"),
+    ("Designs", "RBD with 50 entries (letter groups and speed)", "Pairwise C.D.", "besag.elbatan (agridat)", "test_realdata.py: test_rbd_50_entries_letters_and_speed"),
+    ("Designs", "Pooled RBD over environments", "Per-environment ANOVA", "omer.sorghum (agridat)", "test_realdata.py: test_pooled_rbd_omer_sorghum"),
+    ("Designs", "RBD with missing plots (Yates' formula); augmented block design", "Least squares (statsmodels OLS); Yates (1933)", "rothamsted.oats, kling.augmented (agridat)", "test_new_modules.py: test_missing_rbd_matches_least_squares, test_augmented_design_kling_matches_ols"),
+    ("Genetics", "Genetic parameters and genotypic/phenotypic correlations", "ANOVA and covariance components", "rothamsted.oats (agridat)", "test_realdata.py: test_genetic_parameters_and_correlations_rothamsted"),
+    ("Genetics", "Line x tester with parents", "Independent least squares; agricolae example", "agricolae LxT", "test_realdata.py: test_line_x_tester_agricolae_with_parents"),
+    ("Genetics", "Diallel (Griffing methods 1 to 4)", "Successive least-squares projections; Singh and Chaudhary (1985) standard errors", "grover.diallel (agridat)", "test_realdata.py: test_diallel_griffing_matches_least_squares"),
+    ("Genetics", "Eberhart-Russell stability, Mahalanobis D², generation means", "OLS of means on environmental index; SciPy; Mather, Hayman and Cavalli formulas", "omer.sorghum, rothamsted.oats", "test_new_modules.py: test_eberhart_russell_omer_sorghum, test_mahalanobis_d2_matches_scipy_with_error_covariance, test_generation_mean_scaling_tests_and_models"),
+    ("Non-parametric", "Mann-Whitney U (R: W = 25.5, p = 0.06933) and Wilcoxon signed-rank (R: V = 0, p = 0.009091)", "R wilcox.test; SciPy exact", "sleep (R datasets)", "test_new_modules.py: test_mann_whitney_sleep_matches_r, test_wilcoxon_signed_rank_sleep_matches_r"),
+    ("Non-parametric", "Kruskal-Wallis (R: chi-squared = 29.267, df = 4, p = 6.901e-06)", "R kruskal.test", "airquality (R datasets)", "test_new_modules.py: test_kruskal_wallis_airquality_matches_r"),
+    ("Non-parametric", "Friedman (R: chi-squared = 11.143, df = 2, p = 0.003805)", "R ?friedman.test example (Hollander and Wolfe)", "Rounding-times data", "test_new_modules.py: test_friedman_rounding_times_matches_r"),
+    ("Advanced", "One-way ANOVA with Tukey, Welch, Bartlett, Levene, other p adjustments and Dunnett", "R TukeyHSD and published outputs; statsmodels", "PlantGrowth", "test_advanced.py: test_one_way_anova_plantgrowth_matches_r and related"),
+    ("Advanced", "Two-way ANOVA (balanced and unbalanced Type III)", "R summary(aov(len ~ supp * factor(dose))); statsmodels", "ToothGrowth (R datasets)", "test_advanced.py: test_two_way_anova_toothgrowth_matches_r"),
+    ("Advanced", "Fisher's exact test with odds-ratio limits", "R fisher.test (tea-tasting example)", "Published example", "test_advanced.py: test_fisher_exact_tea_tasting_matches_r"),
+    ("Advanced", "Four-parameter logistic fit (R: b = 2.98222, c = 0.48141, d = 7.79296, e = 3.05795)", "R drc::drm with LL.4()", "ryegrass (drc)", "test_advanced.py: test_four_parameter_logistic_matches_drc"),
+    ("Advanced", "Kaplan-Meier, log-rank test (R: chi-square 3.4, p = 0.0653; medians 31 and 23)", "R survival package (survfit, survdiff)", "aml (survival)", "test_advanced.py: test_kaplan_meier_and_logrank_aml_match_r"),
+    ("Multivariate", "Probit analysis with fiducial limits; PCA; partial correlation", "statsmodels GLM (binomial probit) and Fieller's limits; eigen decomposition; inverse correlation matrix", "deguelin, H.virescens, mcleod.barley", "test_new_modules.py: test_probit_matches_glm, test_pca_matches_eigen_decomposition, test_partial_correlation_equals_inverse_correlation_formula"),
+    ("Planning", "Exact power of the F test; response surface; randomized layouts", "statsmodels FTestAnovaPower; independent simulation; statsmodels OLS", "heady.corn and generated data", "test_planning.py"),
+    ("Data handling", "One-row-per-plot sheet and converter give the same results as the grid layouts", "The same analysis on the grid", "Generated data", "test_longform.py"),
+]
+
+CITE_REFS = [
+    ("Mann-Whitney U test", "Mann, H. B., & Whitney, D. R. (1947). On a test of whether one of two random variables is stochastically larger than the other. <i>Annals of Mathematical Statistics, 18</i>(1), 50–60."),
+    ("Kruskal-Wallis test", "Kruskal, W. H., & Wallis, W. A. (1952). Use of ranks in one-criterion variance analysis. <i>Journal of the American Statistical Association, 47</i>(260), 583–621."),
+    ("Kaplan-Meier estimate", "Kaplan, E. L., & Meier, P. (1958). Nonparametric estimation from incomplete observations. <i>Journal of the American Statistical Association, 53</i>(282), 457–481."),
+    ("Probit analysis", "Finney, D. J. (1971). <i>Probit analysis</i> (3rd ed.). Cambridge University Press."),
+    ("Tukey's HSD", "Tukey, J. W. (1949). Comparing individual means in the analysis of variance. <i>Biometrics, 5</i>(2), 99–114."),
+    ("Duncan's multiple range test", "Duncan, D. B. (1955). Multiple range and multiple F tests. <i>Biometrics, 11</i>(1), 1–42."),
+    ("Design analyses (CRD, RBD, split plot…)", "Gomez, K. A., & Gomez, A. A. (1984). <i>Statistical procedures for agricultural research</i> (2nd ed.). John Wiley & Sons."),
+    ("Augmented design", "Federer, W. T. (1956). Augmented (or hoonuiaku) designs. <i>Hawaiian Planters' Record, 55</i>, 191–208."),
+    ("Genetic parameters", "Johnson, H. W., Robinson, H. F., & Comstock, R. E. (1955). Estimates of genetic and environmental variability in soybeans. <i>Agronomy Journal, 47</i>(7), 314–318."),
+    ("Path analysis", "Dewey, D. R., & Lu, K. H. (1959). A correlation and path-coefficient analysis of components of crested wheatgrass seed production. <i>Agronomy Journal, 51</i>(9), 515–518."),
+    ("Line x tester", "Kempthorne, O. (1957). <i>An introduction to genetic statistics</i>. John Wiley & Sons."),
+    ("Diallel (Griffing)", "Griffing, B. (1956). Concept of general and specific combining ability in relation to diallel crossing systems. <i>Australian Journal of Biological Sciences, 9</i>(4), 463–493."),
+    ("Stability analysis", "Eberhart, S. A., & Russell, W. A. (1966). Stability parameters for comparing varieties. <i>Crop Science, 6</i>(1), 36–40."),
+    ("Mahalanobis D²", "Mahalanobis, P. C. (1936). On the generalised distance in statistics. <i>Proceedings of the National Institute of Sciences of India, 2</i>(1), 49–55."),
+]
+
+# (version, date, items); the first entry is the newest
+CHANGELOG = [
+    ("0.3.0", "December 2026", ["Split-split plot design: simple-effect comparisons with Tukey's HSD."]),
+    ("Site, December 2026", "15 December 2026", [
+        "Answer-first pages for the main analyses with formulas, worked examples computed by the engine, interpretation and FAQs.",
+        "New pages: About, Contact, Validation, Cite, Changelog, Glossary, step-by-step Guides, comparison pages and use cases.",
+        "Dependency updates (FastAPI, NumPy, openpyxl, httpx, Pillow and others) and CI action updates."]),
+    ("0.2.x", "25 October 2026", [
+        "Standard data sheet (one row per plot) with an Excel template and a converter from OPSTAT grids and Prism grouped tables.",
+        "p values shown in place of significance stars, field-level help, redesigned results layout.",
+        "Terms of Use, Privacy Policy, Disclaimer and open-source licences pages; 3D home page hero.",
+        "Search-engine work: page metadata, social previews, structured data, sitemap, crawlable analysis pages, FAQ, llms.txt and IndexNow.",
+        "Project files on GitHub: README with screenshots, contribution guide and issue templates."]),
+    ("0.2.x", "24 October 2026", [
+        "First public version: statistics for agricultural research with designs, genetics, non-parametric tests, multivariate methods and graphs.",
+        "Feedback form sending e-mail; deployment on Vercel."]),
+]
+
+
+class Content:
+    def __init__(self, pages: Pages, root: Path):
+        self.p = pages
+        self.root = root
+        self.src = Path(__file__).parent
+        self.guides = {g["slug"]: g for g in GUIDES}
+        self.compare = {c["slug"]: c for c in COMPARE}
+        self.cases = {c["slug"]: c for c in USE_CASES}
+        self.n = pages.n_analyses
+        self.static = {"/about": self.about, "/contact": self.contact, "/validation": self.validation, "/cite": self.cite,
+                       "/changelog": self.changelog, "/glossary": self.glossary, "/guides": self.guides_index}
+
+    # ---- sitemap
+    def entries(self) -> list[tuple[str, list[Path], str, str]]:
+        me, g, c, gl = (self.src / "content_pages.py", self.src / "content_guides.py", self.src / "content_compare.py",
+                        self.src / "content_glossary.py")
+        out = [("/about", [me], "monthly", "0.6"), ("/contact", [me], "yearly", "0.4"), ("/validation", [me, self.src / "tests"], "monthly", "0.6"),
+               ("/cite", [me], "monthly", "0.5"), ("/changelog", [me], "weekly", "0.4"), ("/glossary", [gl], "monthly", "0.6"),
+               ("/guides", [g], "monthly", "0.7")]
+        out += [(f"/guides/{s}", [g, self.src / "seo_examples.py"], "monthly", "0.7") for s in self.guides]
+        out += [(f"/compare/{s}", [c], "monthly", "0.7") for s in self.compare]
+        out += [(f"/use-cases/{s}", [c], "monthly", "0.6") for s in self.cases]
+        return out
+
+    def render(self, path: str) -> str | None:
+        if path in self.static:
+            return self.static[path]()
+        kind, _, slug = path.strip("/").partition("/")
+        if kind == "guides" and slug in self.guides:
+            return self.guide(self.guides[slug])
+        if kind == "compare" and slug in self.compare:
+            return self.comparison(self.compare[slug])
+        if kind == "use-cases" and slug in self.cases:
+            return self.use_case(self.cases[slug])
+        return None
+
+    def llms_lines(self, full: bool = False) -> list[str]:
+        """Markdown lines for llms.txt: the site pages that are not analyses."""
+        s = self.p.site
+        out = ["## Guides, trust and comparison pages\n",
+               f"- [About]({s}/about): who makes SK Stat and why; personal, non-commercial project",
+               f"- [Validation]({s}/validation): how results are checked against R, SciPy, statsmodels and published data; not a guarantee",
+               f"- [Cite]({s}/cite): APA and BibTeX for SK Stat, and the method references to cite with it",
+               f"- [Contact]({s}/contact), [Changelog]({s}/changelog), [Glossary]({s}/glossary): SE(m), C.D., C.V., LSD, DMRT, GCV, GCA and more",
+               f"- [Guides]({s}/guides): step-by-step guides with worked examples"]
+        out += [f"  - [{g['h1']}]({s}/guides/{g['slug']})" + (f": {g['intro']}" if full else "") for g in GUIDES]
+        out += [f"- [{c['h1']}]({s}/compare/{c['slug']})" + (f": {c['intro']}" if full else "") for c in COMPARE]
+        out += [f"- [{c['h1']}]({s}/use-cases/{c['slug']})" + (f": {c['intro']}" if full else "") for c in USE_CASES]
+        return out + [""]
+
+    def _open(self, mid: str, label: str | None = None) -> str:
+        m = self.p.by_id[mid]
+        return (f'<p><a class="btn" href="/#{escape(mid)}">{escape(label or "Open " + m["name"] + " in SK Stat")} →</a> '
+                '<span class="seo-free">Free · no login · nothing stored</span></p>')
+
+    def _links(self, ids: list[str], heading: str = "Related analyses") -> str:
+        items = [f'<a href="/analyses/{i}">{escape(self.p.by_id[i]["name"])}</a>' for i in ids if i in self.p.by_id]
+        return f"<h2>{heading}</h2>" + _list(items) if items else ""
+
+    # ---- about, contact, cite, validation, changelog
+    def about(self) -> str:
+        body = f"""<p class="seo-kicker">About</p><h1>About SK Stat</h1>
+<p class="seo-lead seo-answer">SK Stat is a free statistics web app for agricultural and life-science research, made by {AUTHORS[0]} and {AUTHORS[1]}
+as a personal, non-commercial project. It offers {self.n} analyses: field designs with SE(m), C.D. and C.V., plant breeding statistics, common tests and graphs. There is no login, and your data is not stored.</p>
+<h2>What it is for</h2>
+<p>Students and researchers in agriculture and the life sciences repeat many of the same analyses: CRD and RBD, factorial and split plot designs, genetic parameters, a t-test or a dose-response curve.
+SK Stat puts them in one free browser tool that accepts what you already have (an Excel sheet or an OPSTAT-style grid) and returns thesis-style tables.</p>
+<h2>Principles</h2>
+<ul><li><b>Accuracy first.</b> Every analysis is cross-checked against R, statsmodels, SciPy and published examples; see <a href="/validation">how results are checked</a>. Worked-example numbers on this site are produced by the engine itself.</li>
+<li><b>Honest about limits.</b> SK Stat does not do repeated-measures or mixed models, logistic regression or Cox regression, and says so on its pages. It is not intended for professional use; results are provided as is, so verify them before publishing (see the <a href="/disclaimer">Disclaimer</a>).</li>
+<li><b>Private by design.</b> Data is processed in memory and not stored on the server; there are no cookies and no analytics (<a href="/privacy">Privacy</a>).</li>
+<li><b>Free.</b> No account, no limits, no advertising.</li></ul>
+<h2>Who</h2>
+<p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with OPSTAT, GraphPad, IBM or any other tool it mentions.</p>
+<h2>Get in touch</h2>
+<p>Questions, bug reports and feature requests are welcome: see <a href="/contact">Contact</a>. The project is on <a href="{GITHUB}">GitHub</a>.</p>
+<p><a class="btn" href="/">Open SK Stat →</a> <a href="/guides">Read the guides</a></p>"""
+        return self.p._page("/about", "About SK Stat: Free Statistics for Agri Research",
+                            "SK Stat is a free, no-login statistics app for agricultural and life-science research, made as a personal non-commercial project by Shubhankar and Shashank Kaushik.",
+                            body, [("Home", "/"), ("About", None)], "")
+
+    def contact(self) -> str:
+        body = f"""<p class="seo-kicker">Contact</p><h1>Contact SK Stat</h1>
+<p class="seo-lead seo-answer">The quickest way to reach us is the Feedback button inside the app. You can also write to
+<a href="mailto:{EMAIL}">{EMAIL}</a> or open an issue on GitHub. We read every message, but SK Stat is a personal project, so replies can take a few days.</p>
+<h2>Ways to reach us</h2>
+<ul><li><b>Feedback button.</b> In the app, use the Feedback button in the top bar to send a feature request, bug report or comment. Choose the type and, if you want a reply, leave an e-mail address.</li>
+<li><b>E-mail.</b> <a href="mailto:{EMAIL}">{EMAIL}</a></li>
+<li><b>GitHub.</b> <a href="{GITHUB}">{GITHUB.replace('https://', '')}</a>: report a bug or request a feature with an <a href="{GITHUB}/issues/new/choose">issue</a>.</li></ul>
+<h2>When you report a problem</h2>
+<p>Tell us which analysis you ran, paste (or describe) a small version of your data that shows the problem, and say what you expected. Please do not send confidential data.
+If a result differs from another program, say which program and options, so that we can compare.</p>
+<h2>Not able to help with</h2>
+<p>We cannot give statistical advice on your particular study or confirm that a result is right for publication; ask your supervisor or a statistician, and read the <a href="/disclaimer">Disclaimer</a>.</p>"""
+        return self.p._page("/contact", "Contact SK Stat: Questions, Bugs, Feature Requests",
+                            "Contact SK Stat: use the Feedback button in the app, e-mail us, or open an issue on GitHub for bugs and feature requests.",
+                            body, [("Home", "/"), ("Contact", None)], "")
+
+    def cite(self) -> str:
+        v, year = self.p.version, "2026"
+        apa = (f"Kaushik, S. [Shubhankar], &amp; Kaushik, S. [Shashank]. ({year}). <i>SK Stat</i> (Version {v}) [Computer software]. "
+               "https://sk-stat.vercel.app")
+        bib = (f"@misc{{skstat{year},\n  author       = {{Kaushik, Shubhankar and Kaushik, Shashank}},\n  title        = {{{{SK Stat}}: free statistics for agricultural research}},\n"
+               f"  year         = {{{year}}},\n  version      = {{{v}}},\n  howpublished = {{\\url{{https://sk-stat.vercel.app}}}},\n  note         = {{Computer software, web application}}\n}}")
+        refs = "".join(f"<tr><td>{escape(a)}</td><td>{b}</td></tr>" for a, b in CITE_REFS)
+        body = f"""<p class="seo-kicker">Cite</p><h1>How to cite SK Stat</h1>
+<p class="seo-lead seo-answer">Cite SK Stat as software in the form below, with the version you used ({v}) and the date you ran your analysis. Also cite the original references of the statistical methods,
+and check important results independently before publishing: SK Stat is provided as is.</p>
+<h2>APA (7th edition)</h2><pre class="seo-cite">{apa}</pre>
+<h2>BibTeX</h2><pre class="seo-cite">{escape(bib)}</pre>
+<h2>In the text of your methods</h2>
+<p>For example: “The data were analysed as a randomized block design with SK Stat (version {v}; Kaushik &amp; Kaushik, {year}); treatment means were compared by the critical difference at P = 0.05.”
+Name the design, the error terms, the mean comparison test and the significance level, not just the software.</p>
+<h2>Cite the methods too</h2>
+<p>Software is not an authority on a method. Cite the original or standard reference for each analysis you report:</p>
+<div class="seo-table"><table><thead><tr><th>Method</th><th>Reference</th></tr></thead><tbody>{refs}</tbody></table></div>
+<h2>Before you publish</h2>
+<p>Results are provided as is (see the <a href="/disclaimer">Disclaimer</a>). Read <a href="/validation">how results are checked</a>, repeat key analyses in a second program where you can, and follow your journal's or institution's rules on statistical software.</p>"""
+        return self.p._page("/cite", "How to Cite SK Stat: APA and BibTeX",
+                            "How to cite SK Stat in a thesis or paper: APA and BibTeX with the software version, plus the original method references to cite alongside it.",
+                            body, [("Home", "/"), ("Cite", None)], "")
+
+    def validation(self) -> str:
+        rows = "".join(f"<tr><td>{escape(a)}</td><td>{escape(b)}</td><td>{escape(c)}</td><td>{escape(d)}</td><td><code>{escape(e)}</code></td></tr>"
+                       for a, b, c, d, e in VALIDATION)
+        body = f"""<p class="seo-kicker">Validation</p><h1>How SK Stat results are checked</h1>
+<p class="seo-lead seo-answer">Each analysis is tested against an independent reference: R output, statsmodels or SciPy computations, or values printed in a textbook, using public datasets. The tests run automatically
+on every change. This lowers the chance of errors but is not a guarantee; results are provided as is, so verify important ones.</p>
+<h2>What is checked, and against what</h2>
+<div class="seo-table"><table><thead><tr><th>Area</th><th>Analysis</th><th>Reference</th><th>Data</th><th>Test (in <code>app/tests</code>)</th></tr></thead><tbody>{rows}</tbody></table></div>
+<p>Datasets come from R's <i>datasets</i> package and from the packages <i>agridat</i>, <i>agricolae</i>, <i>nlme</i>, <i>drc</i> and <i>survival</i>; 26 of them are stored with the tests. They are used for testing, not redistributed as a product.</p>
+<h2>Tolerance policy</h2>
+<ul><li>SK Stat displays results rounded to at least 4 significant digits, so tests through the web API compare with a relative tolerance of 2 × 10<sup>−4</sup> (and a small absolute tolerance for values near zero).</li>
+<li>Where a test reads the unrounded engine value directly, the tolerance is tighter: 10<sup>−6</sup> for most modules, 10<sup>−9</sup> for the checks that two data layouts give identical results.</li>
+<li>Published values are matched to their printed precision, for example sums of squares of the Yates oats split plot to ±0.01, and R's printed p values to their printed digits.</li>
+<li>Exact distributions (Mann-Whitney exact p, Fisher's exact test, studentized range) are compared with SciPy or R, not just with the normal approximation.</li></ul>
+<h2>What this does not mean</h2>
+<ul><li>It is not a guarantee. Passing these tests shows agreement with the references on those datasets; it does not prove the absence of errors on every possible input.</li>
+<li>It is not an audit or certification, and no independent party has certified SK Stat.</li>
+<li>Correct software cannot fix a wrong design or wrong data: the analysis must match how the experiment was laid out.</li>
+<li>Worked examples on this site are computed by the same engine from the built-in sample data; they illustrate the method, they are not additional validation.</li></ul>
+<h2>Run the tests yourself</h2>
+<p>The tests are in the <a href="{GITHUB}">project repository</a> (<code>app/tests</code>) and run in continuous integration with <code>python -m pytest -q -m "not e2e" --ignore=tests/e2e</code>. If you find a result that disagrees with another program, please tell us (<a href="/contact">Contact</a>).</p>"""
+        return self.p._page("/validation", "How SK Stat Results Are Validated (R, SciPy, Published)",
+                            "How SK Stat results are checked against R, statsmodels, SciPy and published examples, with the datasets, tolerances and limits. Not a guarantee.",
+                            body, [("Home", "/"), ("Validation", None)], "")
+
+    def changelog(self) -> str:
+        blocks = "".join(f'<h2>{escape(v)} <small class="seo-meta">· {escape(d)}</small></h2>' + _list([escape(i) for i in items])
+                         for v, d, items in CHANGELOG)
+        body = f"""<p class="seo-kicker">Changelog</p><h1>SK Stat changelog</h1>
+<p class="seo-lead seo-answer">What changed in SK Stat, newest first. The engine version is shown in the app's API at <code>/api/version</code>; this build reports {escape(self.p.version)}.</p>{blocks}
+<p class="seo-meta">Dates for the 0.2.x entries come from the project's history; versions of individual releases within 0.2.x are not itemised.</p>"""
+        return self.p._page("/changelog", "SK Stat Changelog: New Features by Version",
+                            "Release notes for SK Stat, newest first, starting with 0.3.0 (split-split plot Tukey simple effects) and a summary of earlier releases.",
+                            body, [("Home", "/"), ("Changelog", None)], "")
+
+    # ---- glossary
+    def glossary(self) -> str:
+        terms = sorted(GLOSSARY, key=lambda t: t[1].lower())
+        items = "".join(
+            f'<section class="seo-term" id="{i}"><h2><a href="#{i}">{escape(t)}</a></h2><p>{d}</p>'
+            + ("<p class=\"seo-meta\">In SK Stat: " + ", ".join(
+                f'<a href="/analyses/{a}">{escape(self.p.by_id[a]["name"])}</a>' for a in an if a in self.p.by_id) + "</p>" if an else "")
+            + "</section>" for i, t, d, an in terms)
+        ld = {"@context": "https://schema.org", "@type": "DefinedTermSet", "name": "SK Stat glossary", "url": self.p.site + "/glossary",
+              "hasDefinedTerm": [{"@type": "DefinedTerm", "name": t, "description": plain(d), "url": f"{self.p.site}/glossary#{i}",
+                                  "inDefinedTermSet": self.p.site + "/glossary"} for i, t, d, an in terms]}
+        body = f"""<p class="seo-kicker">Glossary</p><h1>Glossary of agricultural statistics terms</h1>
+<p class="seo-lead seo-answer">Definitions and formulas for the terms in SK Stat results: SE(m), SE(d), C.D., C.V., LSD, DMRT, Tukey HSD, weighted t and Satterthwaite degrees of freedom, heritability, GCV and PCV, GCA and SCA, and more.</p>
+<p class="seo-meta">{len(terms)} terms · <a href="/guides">step-by-step guides</a> · <a href="/analyses">all analyses</a></p>{items}"""
+        return self.p._page("/glossary", "Glossary: SE(m), C.D., C.V., LSD, DMRT, GCV, GCA, SCA",
+                            "Plain definitions and formulas for SE(m), SE(d), C.D., C.V., LSD, DMRT, Tukey HSD, heritability, GCV, PCV, GCA, SCA and other terms in SK Stat results.",
+                            body, [("Home", "/"), ("Glossary", None)], "", extra_ld=[ld])
+
+    # ---- guides
+    def guides_index(self) -> str:
+        cards = "".join(f'<a class="seo-card" href="/guides/{g["slug"]}"><b>{escape(g["h1"])}</b><small>{escape(plain(g["intro"])[:150].rsplit(" ", 1)[0])}…</small></a>'
+                        for g in GUIDES)
+        body = f"""<p class="seo-kicker">Guides</p><h1>Statistics guides for agricultural and life-science research</h1>
+<p class="seo-lead seo-answer">Step-by-step guides with formulas and worked examples whose numbers are computed by the SK Stat engine: critical difference, ANOVA by hand, transformations, heritability, Mann-Whitney, survival curves and more.</p>
+<div class="seo-grid">{cards}</div>
+<h2>See also</h2><ul><li><a href="/analyses">All {self.n} analyses</a></li><li><a href="/glossary">Glossary</a></li><li><a href="/compare/opstat-alternative">Compare with other tools</a></li><li><a href="/faq">FAQ</a></li></ul>"""
+        return self.p._page("/guides", "Statistics Guides for Agri & Life-Science Research",
+                            "Step-by-step statistics guides with formulas and worked examples: critical difference, ANOVA by hand, transformations, heritability, Mann-Whitney, survival.",
+                            body, [("Home", "/"), ("Guides", None)], "")
+
+    def guide(self, g: dict) -> str:
+        parts = [f'<p class="seo-kicker">Guide</p><h1>{escape(g["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(g["intro"])}</p>',
+                 self._open(g["open"]), f'<p class="seo-meta">Last updated {CONTENT_UPDATED_TEXT}.</p>',
+                 "<h2>Steps</h2>" + _list(g["steps"], "ol")]
+        if g.get("formulas"):
+            parts.append("<h2>Formulas</h2>" + "".join(f'<p class="seo-formula"><b>{c}.</b> {f}</p>' for c, f in g["formulas"]))
+        if g.get("table"):
+            rows = "".join(f'<tr><td><a href="{u}">{escape(a)}</a></td><td>{escape(b)}</td><td>{escape(c)}</td></tr>' for a, b, c, u in g["table"])
+            parts.append('<h2>Which design for which situation</h2><div class="seo-table"><table><thead><tr><th>Design</th><th>Use it when</th>'
+                         f"<th>Notes</th></tr></thead><tbody>{rows}</tbody></table></div>")
+        if g.get("example"):
+            parts.append("<h2>Worked example</h2>" + self._example(g))
+        if g.get("notes"):
+            parts.append("<h2>Notes and cautions</h2>" + _list(g["notes"]))
+        parts.append("<h2>Questions</h2>" + _qa_html(g["qa"]))
+        parts.append(self._links(g.get("analyses", []), "Analyses used in this guide"))
+        terms = [t for t in GLOSSARY if t[0] in g.get("terms", [])]
+        if terms:
+            parts.append("<h2>Terms</h2>" + _list([f'<a href="/glossary#{i}">{escape(t)}</a>' for i, t, _, _ in terms]))
+        others = [x for x in GUIDES if x["slug"] != g["slug"]][:6]
+        parts.append('<h2>More guides</h2>' + _list([f'<a href="/guides/{x["slug"]}">{escape(x["h1"])}</a>' for x in others])
+                     + '<p><a href="/guides">All guides →</a></p>')
+        steps = [{"@type": "HowToStep", "position": i + 1, "name": plain(s)[:90], "text": plain(s)} for i, s in enumerate(g["steps"])]
+        ld = {"@context": "https://schema.org", "@type": "HowTo" if g["kind"] == "howto" else "Article", "headline": g["h1"],
+              "name": g["h1"], "description": g["desc"], "datePublished": CONTENT_UPDATED, "dateModified": CONTENT_UPDATED,
+              "inLanguage": "en", "author": [{"@type": "Person", "name": a} for a in AUTHORS],
+              "publisher": {"@id": self.p.site + "/#organization"},
+              "mainEntityOfPage": f"{self.p.site}/guides/{g['slug']}"}
+        if g["kind"] == "howto":
+            ld["step"] = steps
+        return self.p._page(f"/guides/{g['slug']}", g["title"], g["desc"], "\n".join(parts),
+                            [("Home", "/"), ("Guides", "/guides"), (g["h1"], None)], "", extra_ld=[ld, faq_ld(clean_qa(g["qa"]))])
+
+    def _example(self, g: dict) -> str:
+        cache = self.p._examples
+        key = "guide:" + g["slug"]
+        if key not in cache:
+            try:
+                cache[key] = g["example"]()
+            except Exception:
+                from seo_pages import log
+                log.exception("guide example %s failed", g["slug"])
+                cache[key] = "<p>The worked example is temporarily unavailable.</p>"
+        return cache[key]
+
+    # ---- compare and use cases
+    def comparison(self, c: dict) -> str:
+        rows = "".join(f"<tr><td>{escape(a)}</td><td>{escape(b)}</td><td>{escape(o)}</td></tr>" for a, b, o in c["rows"])
+        parts = [f'<p class="seo-kicker">Compare</p><h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
+                 self._open(c["open"], "Try SK Stat"), f'<p class="seo-meta">{escape(NOT_AFFILIATED.format(who=c["who"]))}</p>',
+                 f"<h2>About {escape(c['other'])}</h2><p>{escape(c['about_other'])}</p>",
+                 f'<h2>Feature comparison</h2><div class="seo-table"><table><thead><tr><th></th><th>SK Stat</th><th>{escape(c["other"])}</th></tr></thead><tbody>{rows}</tbody></table></div>',
+                 f"<h2>What {escape(c['other'])} offers that SK Stat does not</h2>" + _list([escape(x) for x in c["other_does"]]),
+                 "<h2>Which to choose</h2>" + _list([escape(x) for x in c["choose"]]),
+                 f"<h2>Moving your data</h2><p>{escape(c['move'])}</p>", "<h2>Questions</h2>" + _qa_html(c["qa"]),
+                 self._links(c["analyses"], "Analyses to try"),
+                 "<p>See also: " + ", ".join(f'<a href="/compare/{s}">{escape(x["h1"])}</a>' for s, x in self.compare.items() if s != c["slug"])
+                 + ' · <a href="/validation">how results are checked</a></p>']
+        return self.p._page(f"/compare/{c['slug']}", c["title"], c["desc"], "\n".join(parts),
+                            [("Home", "/"), (c["h1"], None)], "", extra_ld=[faq_ld(clean_qa(c["qa"]))])
+
+    def use_case(self, c: dict) -> str:
+        secs = "".join(f"<h2>{escape(h)}</h2>" + _list(items) for h, items in c["sections"])
+        parts = [f'<p class="seo-kicker">Use case</p><h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
+                 self._open(c["open"], "Open SK Stat"), secs, "<h2>Questions</h2>" + _qa_html(c["qa"]),
+                 self._links(c["analyses"], "Start with"),
+                 '<p>See also: <a href="/guides">guides</a> · <a href="/validation">how results are checked</a> · <a href="/cite">how to cite SK Stat</a></p>']
+        return self.p._page(f"/use-cases/{c['slug']}", c["title"], c["desc"], "\n".join(parts),
+                            [("Home", "/"), (c["h1"], None)], "", extra_ld=[faq_ld(clean_qa(c["qa"]))])

@@ -77,6 +77,8 @@ class Pages:
         self.groups = list(dict.fromkeys(m["group"] for m in self.mods))
         self.by_slug = {group_slug(g): g for g in self.groups}
         self._examples: dict[str, str] = {}
+        # the data-sheet converter is a tool, not an analysis
+        self.n_analyses = len([m for m in self.mods if m["group"] != "Data Sheet & Template"])
 
     # ---- URLs, for the sitemap
     def urls(self) -> list[str]:
@@ -122,7 +124,7 @@ class Pages:
 
     def index(self) -> str:
         body = ['<h1>All analyses</h1>',
-                f'<p class="seo-lead">{len(self.mods)} free statistical analyses for agricultural research, grouped by '
+                f'<p class="seo-lead">{self.n_analyses} free statistical analyses for agricultural research, grouped by '
                 'section. Each opens in SK Stat in your browser — no login, nothing stored.</p>']
         for g in self.groups:
             mods = [m for m in self.mods if m["group"] == g]

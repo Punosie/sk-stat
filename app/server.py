@@ -25,6 +25,7 @@ from pydantic import BaseModel
 from fileio import (TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx,
                     parse_upload)
 from modules import BY_ID, catalog, explain_error
+from content_pages import Content
 from seo_pages import Pages
 from opstat_engine import __version__
 
@@ -90,6 +91,7 @@ SITE_URL = os.environ.get("SITE_URL", "https://sk-stat.vercel.app").rstrip("/")
 # Google Search Console "HTML tag" verification: set GOOGLE_SITE_VERIFICATION to the content="…" value it gives you
 GOOGLE_SITE_VERIFICATION = os.environ.get("GOOGLE_SITE_VERIFICATION", "").strip()
 SEO = Pages(ROOT, SITE_URL, __version__)
+CONTENT = Content(SEO, ROOT)
 
 
 # search engines and AI assistants that may read the site (listed so their operators see an explicit welcome)
@@ -120,6 +122,33 @@ def llms_full_txt():
 @app.get("/faq", response_class=HTMLResponse, include_in_schema=False)
 def faq_page():
     return HTMLResponse(SEO.faq())
+
+
+def _content_page(path: str):
+    page = CONTENT.render(path)
+    if page is None:
+        raise HTTPException(404, "No such page")
+    return HTMLResponse(page)
+
+
+for _path in CONTENT.static:                                  # /about, /contact, /validation, /cite, /changelog, /glossary, /guides
+    app.add_api_route(_path, (lambda p: lambda: _content_page(p))(_path), methods=["GET"], response_class=HTMLResponse,
+                      include_in_schema=False)
+
+
+@app.get("/guides/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def guide_page(slug: str):
+    return _content_page(f"/guides/{slug}")
+
+
+@app.get("/compare/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def compare_page(slug: str):
+    return _content_page(f"/compare/{slug}")
+
+
+@app.get("/use-cases/{slug}", response_class=HTMLResponse, include_in_schema=False)
+def use_case_page(slug: str):
+    return _content_page(f"/use-cases/{slug}")
 
 
 # old or alternative addresses that should send visitors (and search engines) to the canonical site

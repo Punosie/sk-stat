@@ -40,3 +40,9 @@
 .seo-doc ol, .seo-doc ul { max-width: 110ch; }
 .seo-answer { font-size: 17px; max-width: 90ch; }
 .seo-meta { font-size: 13px; color: var(--muted); }
+.seo-cite { white-space: pre-wrap; overflow-x: auto; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface-2); font-size: 13.5px; line-height: 1.55; }
+.seo-term { padding: 2px 0 6px; border-bottom: 1px solid var(--line); }
+.seo-term h2 { margin-top: 18px; }
+.seo-term:target h2 a { color: var(--primary); }
+.seo-doc h3 { font-size: 15.5px; margin: 14px 0 4px; }

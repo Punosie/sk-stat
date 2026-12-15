@@ -1472,8 +1472,18 @@ function chartItems(sec) {
 
 const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
+/** In a multi-character result every table heading starts with its character ("Yield: Treatment means"). Returns
+ *  [character, heading without it]; the character is '' for single-character results. */
+function splitChar(heading) {
+  const h = String(heading || ''), tabs = (state.lastResult && state.lastResult.tabs) || [];
+  const ch = tabs.length > 1 ? tabs.find(c => h.startsWith(c + ': ')) : undefined;
+  return ch === undefined ? ['', h] : [ch, h.slice(ch.length + 2)];
+}
+/** The tables of the result that belong to the same character as `sec`. */
+const sameChar = (sec, secs) => secs.filter(t => t.type === 'table' && splitChar(t.heading)[0] === splitChar(sec.heading)[0]);
+
 /** SE(m) for each bar, exactly as the engine reports it: a per-treatment SE(m) column, or the matching row of the
- *  "SE and C.D." table. When the match is not certain no error bars are drawn. */
+ *  "SE and C.D." table of the same character. When the match is not certain no error bars are drawn. */
 function attachSE(sec, items, secs, meta) {
   const set = vals => {
     if (vals.length !== items.length || vals.some(v => !(Number.isFinite(v) && v >= 0))) return false;
@@ -1481,25 +1491,36 @@ function attachSE(sec, items, secs, meta) {
     meta.se = true;
     return true;
   };
-  const per = secs.find(t => t.type === 'table' && t !== sec && t.columns[0] === sec.columns[0] && t.columns.includes('SE(m)') && t.columns.includes('Mean'));
+  const mine = sameChar(sec, secs);
+  const per = mine.find(t => t !== sec && t.columns[0] === sec.columns[0] && t.columns.includes('SE(m)') && t.columns.includes('Mean'));
   if (per) {
     const k = per.columns.indexOf('SE(m)'), by = new Map(per.rows.map(r => [String(r[0]), Number(r[k])]));
     if (set(items.map(x => (by.has(x.parts[0]) ? by.get(x.parts[0]) : NaN)))) return;
   }
-  const t = secs.find(u => u.type === 'table' && u.columns[0] === 'Comparison' && /^SE\(m\)/.test(u.columns[1] || ''));
+  const t = mine.find(u => u.columns[0] === 'Comparison' && /^SE\(m\)/.test(u.columns[1] || ''));
   if (!t) return;
-  const h = String(sec.heading || '').replace(/^.*?—\s*/, '');
-  const base = r => String(r[0]).replace(/\s*\(.*\)\s*$/, '').trim();
+  const head = splitChar(sec.heading)[1], h = head.replace(/^.*?—\s*/, '');
+  const base = r => String(r[0]).replace(/\s*\(.*\)\s*$/, '').replace(/\s+means$/i, '').trim();
   let row = null;
   if (t.rows.length === 1) row = t.rows[0];
   else if (/\bwithin\b/i.test(h)) {
-    const f = h.split(/\s+within\s+/i)[0].trim().toLowerCase();
-    const c = t.rows.filter(r => String(r[0]).toLowerCase().startsWith(f) && /same|each|different/i.test(r[0]));
-    if (c.length === 1) row = c[0];
+    const parts = h.split(/\s+within\s+/i), f = parts[0].trim().toLowerCase();
+    // "C within each A x B (Error c)" is the engine's "C at same A x B" row; try that exact row first
+    const rest = (parts[1] || '').replace(/\s*\(.*\)\s*$/, '').replace(/^each\s+/i, '').trim().toLowerCase();
+    const exact = t.rows.filter(r => String(r[0]).trim().toLowerCase() === `${f} at same ${rest}`);
+    if (exact.length === 1) row = exact[0];
+    else {
+      const c = t.rows.filter(r => String(r[0]).toLowerCase().startsWith(f) && /same|each|different/i.test(r[0]));
+      if (c.length === 1) row = c[0];
+    }
   } else {
     const c = t.rows.filter(r => !/same|within|each|different/i.test(r[0]) && new RegExp('(^|\\W)' + reEsc(base(r)) + '(\\W|$)', 'i').test(h))
       .sort((a, b) => base(b).length - base(a).length);
     if (c.length) row = c[0];
+    else if (/^mean comparison/i.test(head)) {          // pooled RBD: "Treatments (pooled, vs T x E)"
+      const tr = t.rows.filter(r => /^treatments?$/i.test(base(r)));
+      if (tr.length === 1) row = tr[0];
+    }
   }
   if (row) set(items.map(() => Number(row[1])));
 }
@@ -1512,7 +1533,11 @@ function attachNesting(sec, items, secs, mi, meta) {
     items.forEach(x => { x.grp = x.parts[0]; x.ser = x.parts.slice(1).join(' · '); });
     names = [sec.columns[0], sec.columns.slice(1, mi).join(' · ')];
   } else if (/^combination$/i.test(sec.columns[0])) {
-    const tw = secs.find(t => t.type === 'table' && /^Two-way means/i.test(t.heading || '') && /\\/.test(t.columns[0]));
+    // the two-way table of the same factor pair (and character) as the chart: "N x K (combination means)" <-> "Two-way means N x K"
+    const pair = splitChar(sec.heading)[1].replace(/^.*?—\s*/, '').replace(/\s*\(combination means\)\s*$/i, '').trim().toLowerCase();
+    const cand = sameChar(sec, secs).filter(t => /\\/.test(t.columns[0]) && /^Two-way means\s/i.test(splitChar(t.heading)[1])
+      && splitChar(t.heading)[1].replace(/^Two-way means\s+/i, '').trim().toLowerCase() === pair);
+    const tw = cand.length === 1 ? cand[0] : null;
     if (!tw) return;
     const lab = new Map();
     tw.rows.forEach(r => tw.columns.slice(1).forEach(c => lab.set(`${r[0]} ${c}`, { grp: String(r[0]), ser: String(c) })));
@@ -1522,7 +1547,7 @@ function attachNesting(sec, items, secs, mi, meta) {
   }
   if (!names) return;
   const groups = [...new Set(items.map(x => x.grp))].sort(natural), series = [...new Set(items.map(x => x.ser))].sort(natural);
-  if (groups.length < 2 || series.length < 2 || series.length > 12) return;
+  if (groups.length < 2 || series.length < 2 || series.length > palette().length) return;   // one colour per series: more than the palette holds stays a single series
   Object.assign(meta, { groups, series, gname: names[0], sname: names[1] });
 }
 
@@ -1540,7 +1565,7 @@ function solid(name) {
 function chartSVG(items, W) {
   const meta = items.meta || {}, nested = !!(meta.groups && meta.series);
   const ink = css('--ink'), muted = css('--muted'), grid = css('--line'), bar = css('--chart-bar'), pal = palette();
-  const pill = solid('--sig-bg'), pillTx = css('--sig'), pillLn = css('--brand');
+  const halo = css('--surface'), pill = solid('--sig-bg'), pillTx = css('--sig'), pillLn = css('--brand');
   const G = nested ? meta.groups.length : items.length, S = nested ? meta.series.length : 1;
   const m = { l: 62, r: 14, t: 26, b: 34 };
   const Wd = Math.max(W, m.l + m.r + (nested ? G * (S * 24 + 18) : G * 30));
@@ -1566,7 +1591,7 @@ function chartSVG(items, W) {
   const gcx = g => m.l + slot * (g + 0.5);
   const names = nested ? meta.groups : items.map(x => x.label);
   const xl = xLabels(names, gcx, 0, Wd, ink);
-  const xTitle = nested ? 18 : 0, cap = meta.se ? 16 : 0;
+  const narrow = W < 560, xTitle = nested ? 18 : 0, cap = meta.se ? (narrow ? 30 : 16) : 0;   // the footnote takes two lines on a phone
   m.b = 34 + xl.extra + xTitle + cap;
   const H = 300 + legRows * 20 + xl.extra + xTitle + cap;
   const lo = Math.min(0, ...items.map(x => x.v - (x.se || 0))), hi = Math.max(0, ...items.map(x => x.v + (x.se || 0)));
@@ -1585,9 +1610,11 @@ function chartSVG(items, W) {
     let whisk = '';
     if (x.se) {
       const e1 = f.sy(x.v + x.se), e2 = f.sy(x.v - x.se), cap2 = Math.min(8, w / 3);
-      whisk = `<line x1="${cx}" x2="${cx}" y1="${e1}" y2="${e2}" stroke="${ink}" stroke-width="1.4"/>
-        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e1}" y2="${e1}" stroke="${ink}" stroke-width="1.4"/>
-        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e2}" y2="${e2}" stroke="${ink}" stroke-width="1.4"/>`;
+      // two-tone whisker: a page-coloured halo under an ink core, so it stands out on the bar and on the page in both themes
+      const wl = (st, sw) => `<line x1="${cx}" x2="${cx}" y1="${e1}" y2="${e2}" stroke="${st}" stroke-width="${sw}" stroke-linecap="round"/>
+        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e1}" y2="${e1}" stroke="${st}" stroke-width="${sw}" stroke-linecap="round"/>
+        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e2}" y2="${e2}" stroke="${st}" stroke-width="${sw}" stroke-linecap="round"/>`;
+      whisk = `<g class="whisker" data-se="${x.se}" data-len="${+Math.abs(e2 - e1).toFixed(3)}">${wl(halo, 3.6)}${wl(ink, 1.4)}</g>`;
     }
     body += `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}${x.se ? `\n± SE(m): ${esc(x.se)}` : ''}\nGroup: ${esc(x.g)} (means sharing a letter do not differ at 5%)</title>
       <rect class="gbar" style="--i:${i}" x="${cx - w / 2}" y="${Math.min(top, zero)}" width="${w}" height="${Math.max(Math.abs(zero - top), 1)}" rx="4" fill="${col}" fill-opacity="${nested ? 0.9 : 0.85}"></rect>
@@ -1602,7 +1629,9 @@ function chartSVG(items, W) {
       : `<text x="${c}" y="${base + 16}" text-anchor="middle" font-size="11" fill="${ink}">${esc(String(n).length > 22 ? String(n).slice(0, 21) + '…' : n)}</text>`;
   }).join('');
   const xt = nested ? `<text x="${(m.l + Math.min(Wd, W) - m.r) / 2}" y="${H - m.b + 34 + xl.extra}" text-anchor="middle" font-size="12" fill="${ink}">${esc(meta.gname)}</text>` : '';
-  const note = meta.se ? `<text x="${Wd - m.r}" y="${H - 5}" text-anchor="end" font-size="10.5" fill="${muted}">Error bars: ± SE(m). Letters: means sharing a letter do not differ.</text>` : '';
+  const note = !meta.se ? '' : narrow
+    ? `<text x="${m.l}" y="${H - 18}" font-size="10.5" fill="${muted}">Error bars: ± SE(m).</text><text x="${m.l}" y="${H - 5}" font-size="10.5" fill="${muted}">Letters: means sharing a letter do not differ.</text>`
+    : `<text x="${Wd - m.r}" y="${H - 5}" text-anchor="end" font-size="10.5" fill="${muted}">Error bars: ± SE(m). Letters: means sharing a letter do not differ.</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" font-family="system-ui, Segoe UI, sans-serif">
       <rect width="${Wd}" height="${H}" fill="${css('--surface')}"/>${legend}${f.g}${body}${lab}${xt}${note}</svg>`;
 }
@@ -1613,11 +1642,12 @@ const palette = () => ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'].map(css);
 const tipNum = v => esc(Number.isFinite(+v) ? String(Math.abs(+v) < 1e-4 && +v !== 0 ? +(+v).toPrecision(5) : +(+v).toFixed(4)) : v);   // numbers in hover text
 const fmtTick = v => (Math.abs(v) >= 1e4 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(1) : +v.toPrecision(4)).toString();
 
-function niceTicks(lo, hi, n = 5) {
+/** 1/2/5 x 10^k steps; `quarters` also allows 2.5 (finer steps, used for contour levels). */
+function niceTicks(lo, hi, n = 5, quarters = false) {
   if (!(hi > lo)) { hi = lo + 1; }
   const raw = (hi - lo) / n;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 5, 10].map(s => s * mag).find(s => s >= raw) || raw;
+  const step = (quarters ? [1, 2, 2.5, 5, 10] : [1, 2, 5, 10]).map(s => s * mag).find(s => s >= raw) || raw;
   // the axis must cover the data: first tick at or below lo, last tick at or above hi
   const start = Math.floor(lo / step + 1e-9) * step;
   const end = Math.ceil(hi / step - 1e-9) * step;
@@ -1761,7 +1791,7 @@ function contourMap(sec, W, th) {
       out += `<rect x="${X(i)}" y="${Y(j + 1)}" width="${X(i + 1) - X(i) + 0.4}" height="${Y(j) - Y(j + 1) + 0.4}" fill="${ramp((zmean - zlo) / zr)}"><title>Predicted ${esc(s.zlabel || 'response')}: ${tipNum(zmean)}\n${esc(s.xlabel)}: ${tipNum((s.x[i] + s.x[i + 1]) / 2)}\n${esc(s.ylabel)}: ${tipNum((s.y[j] + s.y[j + 1]) / 2)}</title></rect>`;
     }
   }
-  const levels = niceTicks(zlo, zhi, 8).filter(v => v > zlo && v < zhi);
+  const levels = niceTicks(zlo, zhi, 8, true).filter(v => v > zlo && v < zhi);
   levels.forEach(L => {
     let d = '';
     for (let j = 0; j < nys - 1; j++) {

@@ -30,7 +30,7 @@
   }
 
   btn.addEventListener('click', function () {
-    var next = MODES[(MODES.indexOf(saved()) + 1) % MODES.length];
+    var next = MODES[(MODES.indexOf(btn.dataset.mode || saved()) + 1) % MODES.length];   // current mode kept on the button: a throwing localStorage cannot stall the cycle
     try {
       if (next === 'system') localStorage.removeItem(KEY);
       else localStorage.setItem(KEY, next);

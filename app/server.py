@@ -203,11 +203,11 @@ def _not_found_page() -> str:
 <title>Page not found | SK Stat</title>
 <link rel="icon" href="/static/logo.svg?v={__version__}" type="image/svg+xml">
 <link rel="stylesheet" href="/static/app.css?v={__version__}"><link rel="stylesheet" href="/static/legal/legal.css?v={__version__}">
-<script>try {{ const t = localStorage.getItem('opstat-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; }} catch (e) {{}}</script>
+<script src="/static/theme-init.js?v={__version__}"></script>
 </head><body class="legal-body">
 <header class="legal-top"><a class="legal-brand" href="/"><img src="/static/logo.svg?v={__version__}" width="26" height="26" alt="">SK Stat</a>
 <a class="legal-back" href="/">Open the app →</a></header>
-<main class="legal-wrap not-found"><div class="nf-card" role="main">
+<main class="legal-wrap not-found"><div class="nf-card">
 {_MASCOT_WORRIED}
 <p class="legal-kicker">Error 404</p><h1>This page did not sprout</h1>
 <p>We could not find what you were looking for. The link may be old or mistyped. Nothing you entered was lost.</p>

@@ -107,3 +107,140 @@ def test_error_bar_option_is_visible_and_changes_the_graph(app_page):
     app_page.locator("#runBtn").click()
     expect(app_page.locator("#out .chart.graph").first).to_be_visible()
     expect(app_page.locator("#out .chart.graph svg text", has_text="SD").first).to_be_visible()
+
+
+# ---------------------------------------------------------------- multi-character sheets, nesting, theme, phones
+import math
+import re
+
+
+def _noise(i):
+    return math.sin(i * 12.9898) * 0.5          # deterministic wobble in [-0.5, 0.5]
+
+
+def _sheet(factors, reps, scales):
+    """A long-format sheet: factor columns, Rep, then one column per character (Yield ~10, Height ~1000, ...)."""
+    import itertools
+    names, levels = zip(*factors)
+    head = "\t".join(list(names) + ["Rep"] + list(scales))
+    rows, n = [head], 0
+    for k, combo in enumerate(itertools.product(*levels)):
+        for r in range(1, reps + 1):
+            n += 1
+            vals = [f"{sc * (1 + 0.08 * k) + sc * 0.04 * _noise(n * (j + 2)):.3f}" for j, sc in enumerate(scales.values())]
+            rows.append("\t".join(list(combo) + [f"R{r}"] + vals))
+    return "\n".join(rows)
+
+
+def run_sheet(page, mid, sheet, fields=None):
+    page.evaluate("id => { location.hash = id; }", mid)
+    expect(page.locator(".nav-item.active")).to_have_attribute("data-id", mid)
+    page.locator("#f_data").fill(sheet)
+    for name, value in (fields or {}).items():
+        page.locator(f"#f_{name}").fill(value)
+    page.locator("#runBtn").click()
+    expect(page.locator("#out h2")).not_to_be_empty()
+    expect(page.locator("#out .char-tab")).to_have_count(3)
+
+
+def sec(page, pattern):
+    return page.locator("#out section.sec").filter(has=page.locator("h3", has_text=re.compile(pattern)))
+
+
+def whisker_ses(section):
+    return [float(v) for v in section.locator("g.whisker").evaluate_all("els => els.map(e => e.dataset.se)")]
+
+
+def check_scale(section):
+    """The pixel length of every whisker is 2 x SE(m) on the same scale as the bar heights (mean -> pixels)."""
+    pairs = section.evaluate("""el => [...el.querySelectorAll('svg g[data-tip]')].map(g => {
+      const w = g.querySelector('g.whisker'), r = g.querySelector('rect.gbar');
+      const tip = g.getAttribute('data-tip');
+      return [w ? +w.dataset.se : null, w ? +w.dataset.len : null, r ? +r.getAttribute('height') : null, +/Mean: ([-\\d.e]+)/.exec(tip)[1]];
+    })""")
+    pairs = [p for p in pairs if p[0] is not None]
+    assert pairs
+    for se, ln, h, mean in pairs:
+        assert abs(ln / (2 * se) - h / mean) < 0.02 * h / mean, (se, ln, h, mean)
+
+
+def se_cell(page, character, row_label):
+    t = sec(page, rf"^{character}: SE and C\.D\.").locator("tbody tr").filter(has_text=row_label).first
+    return float(t.locator("td").nth(1).inner_text().strip())
+
+
+SCALES = {"Yield": 10.0, "Height": 1000.0}
+
+
+def test_multi_character_crd_charts_use_their_own_se(app_page):
+    run_sheet(app_page, "crd", _sheet([("Treatment", ["T1", "T2", "T3", "T4"])], 4, SCALES))
+    ses = {}
+    for ch in SCALES:
+        s = sec(app_page, rf"^{ch}: Mean comparison")
+        ses[ch] = whisker_ses(s)
+        assert ses[ch] and len(set(ses[ch])) == 1
+        assert ses[ch][0] == se_cell(app_page, ch, "Treatments")
+        check_scale(s)
+    assert ses["Height"][0] > 20 * ses["Yield"][0]                          # very different scales, not character 1's SE(m)
+
+
+def test_multi_character_rbd_charts_use_their_own_se(app_page):
+    run_sheet(app_page, "rbd", _sheet([("Treatment", ["T1", "T2", "T3", "T4"])], 4, SCALES))
+    for ch in SCALES:
+        s = sec(app_page, rf"^{ch}: Mean comparison")
+        ses = whisker_ses(s)
+        assert ses and ses[0] == se_cell(app_page, ch, "Treatments")
+        check_scale(s)
+    assert whisker_ses(sec(app_page, r"^Height: Mean comparison"))[0] > 20 * whisker_ses(sec(app_page, r"^Yield: Mean comparison"))[0]
+
+
+def test_multi_character_split_plot_charts_use_their_own_se(app_page):
+    sheet = _sheet([("Irrigation", ["I1", "I2"]), ("Nitrogen", ["N1", "N2", "N3"])], 3, SCALES)
+    run_sheet(app_page, "split", sheet)
+    for ch in SCALES:
+        main = sec(app_page, rf"^{ch}: LSD / C\.D\. — Irrigation \(Error a\)")
+        sub = sec(app_page, rf"^{ch}: LSD / C\.D. — Nitrogen \(Error b\)")
+        assert set(whisker_ses(main)) == {se_cell(app_page, ch, "Irrigation (main plot")}
+        assert set(whisker_ses(sub)) == {se_cell(app_page, ch, "Nitrogen (sub plot")}
+        check_scale(main)
+        check_scale(sub)
+    assert whisker_ses(sec(app_page, r"^Height: LSD / C\.D\. — Nitrogen \(Error b\)"))[0] > \
+        20 * whisker_ses(sec(app_page, r"^Yield: LSD / C\.D\. — Nitrogen \(Error b\)"))[0]
+
+
+def test_interaction_chart_nests_by_its_own_factor_pair(app_page):
+    # three factors whose levels overlap (0 / 60 each): the N x K chart must nest by N and K, not by the first two-way table (N x P)
+    sheet = _sheet([("N", ["0", "60"]), ("P", ["0", "60"]), ("K", ["0", "60"])], 2, {"Yield": 10.0})
+    app_page.evaluate("id => { location.hash = id; }", "factorial")
+    expect(app_page.locator(".nav-item.active")).to_have_attribute("data-id", "factorial")
+    app_page.locator("#f_data").fill(sheet)
+    app_page.locator("#runBtn").click()
+    expect(app_page.locator("#out h2")).not_to_be_empty()
+    for pair, series, group in (("N x K", "K:", "N"), ("P x K", "K:", "P"), ("N x P", "P:", "N")):
+        s = sec(app_page, rf"— {pair} \(combination means\)")
+        labels = texts(s.locator("svg text"))
+        assert series in labels and group in labels, (pair, labels)
+        assert s.locator("svg g[data-tip] rect.gbar").count() == 4
+    # the three-way chart has no two-way table of its own: a single series, no legend
+    three = sec(app_page, r"— N x P x K \(combination means\)")
+    assert not any(t.endswith(":") for t in texts(three.locator("svg text")))
+
+
+def test_footnote_wraps_on_a_phone_and_whiskers_have_a_halo(app_page):
+    app_page.set_viewport_size({"width": 390, "height": 800})
+    open_and_run(app_page, "rbd")
+    svg = app_page.locator("#out .chart:not(.graph) svg").last
+    foot = svg.locator("text", has_text=re.compile(r"^(Error bars|Letters)"))
+    assert foot.count() == 2
+    right = foot.evaluate_all("els => els.map(e => e.getBoundingClientRect().right)")
+    assert all(r <= 390 for r in right), right
+    assert svg.locator("g.whisker line").count() == 2 * 3 * svg.locator("g.whisker").count()   # halo + core, stem and two caps
+
+
+def test_prose_tables_keep_the_body_font(app_page, live_server):
+    app_page.goto(live_server + "/licenses")
+    cells = app_page.locator("td:not(:first-child)")
+    assert cells.count() > 0
+    fams = set(cells.evaluate_all("els => els.map(e => getComputedStyle(e).fontFamily)"))
+    body = app_page.evaluate("() => getComputedStyle(document.body).fontFamily")
+    assert fams == {body}, (fams, body)

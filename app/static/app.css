@@ -400,8 +400,8 @@ td.pval.ns { color: var(--muted); }
 .bento .sec-head { align-items: flex-start; flex-wrap: wrap; }
 .bento .sec-head h3 { font-size: 14.5px; flex: 1 1 180px; }
 .bento .sec-tools { flex-wrap: wrap; justify-content: flex-end; }
-.bento .tbl { width: 100%; }
-.bento table { width: 100%; min-width: 0; }
+.bento .tbl { width: fit-content; max-width: 100%; }     /* a table is as wide as its content, not stretched across the tile */
+.bento table { width: auto; min-width: 0; }
 .bento .sig-key { margin-top: auto; padding-top: 8px; }
 .tile-note { margin: 10px 0 0; padding: 8px 11px; border-radius: var(--radius-sm); background: var(--surface-2);
   border-left: 3px solid var(--primary); font-size: 13px; line-height: 1.5; color: var(--muted); }
@@ -429,6 +429,20 @@ td:not(:first-child) { font-family: var(--mono); font-size: 12.5px; font-variant
 th, td { padding: 7px 14px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
 th { background: var(--surface-2); font-weight: 650; text-align: center; color: var(--ink); position: sticky; top: 0; }
 td:first-child, th:first-child { text-align: left; }
+/* row labels wrap; every number column stays on one line and takes only the width it needs */
+#out .tbl td:first-child, #out .tbl th:first-child { white-space: normal; overflow-wrap: break-word; min-width: 9ch; max-width: 34ch; }
+/* decimal alignment: the fraction part has a fixed width (set inline), so the points line up */
+.ni { display: inline; }
+.nf { display: inline-block; text-align: left; }
+/* headers stay visible on long results: a table that fits its tile is not a scroll container, so its header sticks to
+   the page just below the top bar; a wider one scrolls sideways and sticks inside its own box */
+.tbl.fits { overflow: visible; }
+.tbl.fits th { top: var(--topbar-h); z-index: 3; }
+.tbl.fits th:first-child { z-index: 4; }
+.tbl.fits thead th:first-child { border-top-left-radius: var(--radius-sm); }
+.tbl.fits thead th:last-child { border-top-right-radius: var(--radius-sm); }
+.tbl.fits tbody tr:last-child td:first-child { border-bottom-left-radius: var(--radius-sm); }
+#out .tbl:not(.fits) { max-height: calc(100vh - var(--topbar-h) - 24px); overflow: auto; }
 td:first-child { font-weight: 550; }
 tbody tr:last-child td { border-bottom: 0; }
 tbody tr:hover td { background: color-mix(in srgb, var(--primary-soft) 45%, transparent); }
@@ -665,7 +679,7 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
   .bento > .sec { border: 0; padding: 0; border-radius: 0; }
   .b-tall .tbl { max-height: none !important; overflow: visible !important; }
   .sec-head h3 { font-size: 11pt; color: #1b2a20; break-after: avoid; }
-  .tbl { overflow: visible; border: 0; width: 100%; max-width: 100%; background: none; }
+  .tbl, #out .tbl:not(.fits) { overflow: visible !important; max-height: none !important; border: 0; width: 100%; max-width: 100%; background: none; }
   table { width: 100%; min-width: 0; font-size: 8.8pt; border-collapse: collapse; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; }

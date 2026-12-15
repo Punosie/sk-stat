@@ -1450,44 +1450,161 @@ function cellClass(col, v) {
   return '';
 }
 
-/** Mean-comparison tables (with Mean and Group columns) get a bar chart with the letters. */
+/** Mean-comparison tables (with Mean and Group columns) get a column chart with the letters. The returned array of
+ *  bars carries `.meta`: the value-axis title, whether SE(m) error bars are available, and, for interaction tables,
+ *  the first factor (groups of bars) and the second factor (colour). Every number comes straight from the tables. */
 function chartItems(sec) {
   const mi = sec.columns.findIndex(c => c === 'Mean');
   const gi = sec.columns.findIndex(c => c === 'Group');
   // a mean-comparison table: Group comes after Mean and holds letter groupings (a, ab, bc ...)
   if (mi < 1 || gi <= mi || sec.rows.length < 2 || sec.rows.length > 40) return null;
   if (!sec.rows.every(r => /^[a-z]{1,8}$/.test(String(r[gi])))) return null;
-  const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: String(r[gi]) }));
-  return items.some(x => !Number.isFinite(x.v)) ? null : items;
+  const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: String(r[gi]), parts: r.slice(0, mi).map(String) }));
+  if (items.some(x => !Number.isFinite(x.v))) return null;
+  const secs = (state.lastResult && state.lastResult.sections) || [];
+  const cm = /^(?:\d+\.\s*)?(?:.*—\s*)?([^:—]+?):\s*mean comparison/i.exec(sec.heading || '');
+  const meta = { ylabel: cm ? cm[1].trim() : 'Mean', se: false, groups: null, series: null };
+  attachSE(sec, items, secs, meta);
+  attachNesting(sec, items, secs, mi, meta);
+  items.meta = meta;
+  return items;
 }
 
-/** Drawn at the real container width (not scaled), so text stays legible on phones. */
+const reEsc = s => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** SE(m) for each bar, exactly as the engine reports it: a per-treatment SE(m) column, or the matching row of the
+ *  "SE and C.D." table. When the match is not certain no error bars are drawn. */
+function attachSE(sec, items, secs, meta) {
+  const set = vals => {
+    if (vals.length !== items.length || vals.some(v => !(Number.isFinite(v) && v >= 0))) return false;
+    items.forEach((x, i) => { x.se = vals[i]; });
+    meta.se = true;
+    return true;
+  };
+  const per = secs.find(t => t.type === 'table' && t !== sec && t.columns[0] === sec.columns[0] && t.columns.includes('SE(m)') && t.columns.includes('Mean'));
+  if (per) {
+    const k = per.columns.indexOf('SE(m)'), by = new Map(per.rows.map(r => [String(r[0]), Number(r[k])]));
+    if (set(items.map(x => (by.has(x.parts[0]) ? by.get(x.parts[0]) : NaN)))) return;
+  }
+  const t = secs.find(u => u.type === 'table' && u.columns[0] === 'Comparison' && /^SE\(m\)/.test(u.columns[1] || ''));
+  if (!t) return;
+  const h = String(sec.heading || '').replace(/^.*?—\s*/, '');
+  const base = r => String(r[0]).replace(/\s*\(.*\)\s*$/, '').trim();
+  let row = null;
+  if (t.rows.length === 1) row = t.rows[0];
+  else if (/\bwithin\b/i.test(h)) {
+    const f = h.split(/\s+within\s+/i)[0].trim().toLowerCase();
+    const c = t.rows.filter(r => String(r[0]).toLowerCase().startsWith(f) && /same|each|different/i.test(r[0]));
+    if (c.length === 1) row = c[0];
+  } else {
+    const c = t.rows.filter(r => !/same|within|each|different/i.test(r[0]) && new RegExp('(^|\\W)' + reEsc(base(r)) + '(\\W|$)', 'i').test(h))
+      .sort((a, b) => base(b).length - base(a).length);
+    if (c.length) row = c[0];
+  }
+  if (row) set(items.map(() => Number(row[1])));
+}
+
+const natural = (a, b) => String(a).localeCompare(String(b), undefined, { numeric: true });
+/** Interaction tables: bars grouped by the first factor, coloured by the second. */
+function attachNesting(sec, items, secs, mi, meta) {
+  let names = null;
+  if (mi >= 2) {
+    items.forEach(x => { x.grp = x.parts[0]; x.ser = x.parts.slice(1).join(' · '); });
+    names = [sec.columns[0], sec.columns.slice(1, mi).join(' · ')];
+  } else if (/^combination$/i.test(sec.columns[0])) {
+    const tw = secs.find(t => t.type === 'table' && /^Two-way means/i.test(t.heading || '') && /\\/.test(t.columns[0]));
+    if (!tw) return;
+    const lab = new Map();
+    tw.rows.forEach(r => tw.columns.slice(1).forEach(c => lab.set(`${r[0]} ${c}`, { grp: String(r[0]), ser: String(c) })));
+    if (!items.every(x => lab.has(x.label))) return;
+    items.forEach(x => Object.assign(x, lab.get(x.label)));
+    names = tw.columns[0].split('\\').map(s => s.trim());
+  }
+  if (!names) return;
+  const groups = [...new Set(items.map(x => x.grp))].sort(natural), series = [...new Set(items.map(x => x.ser))].sort(natural);
+  if (groups.length < 2 || series.length < 2 || series.length > 12) return;
+  Object.assign(meta, { groups, series, gname: names[0], sname: names[1] });
+}
+
+/** A theme colour as an opaque rgb() string (blended over the page), so exported files do not depend on CSS. */
+function solid(name) {
+  const x = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+  x.canvas.width = x.canvas.height = 1;
+  x.fillStyle = css('--surface'); x.fillRect(0, 0, 1, 1);
+  x.fillStyle = css(name); x.fillRect(0, 0, 1, 1);
+  const d = x.getImageData(0, 0, 1, 1).data;
+  return `rgb(${d[0]},${d[1]},${d[2]})`;
+}
+
+/** Column chart at the real container width (text stays legible on phones; many bars widen it and the figure scrolls). */
 function chartSVG(items, W) {
-  const max = Math.max(...items.map(x => x.v), 0);
-  const min = Math.min(...items.map(x => x.v), 0);
-  const right = Math.max(...items.map(x => (String(x.v).length + x.g.length) * 7)) + 26;
-  const labW = Math.min(Math.round(W * 0.36), Math.max(48, Math.max(...items.map(x => x.label.length)) * 7 + 12));
-  const barH = 20, gap = 8, top = 6;
-  const H = top + items.length * (barH + gap) + 4;
-  const span = (max - min) || 1;
-  const x0 = labW + (-min / span) * (W - labW - right);
-  const sx = v => (v / span) * (W - labW - right);
-  const clip = s => (s.length * 7 > labW - 10 ? s.slice(0, Math.max(3, Math.floor((labW - 10) / 7) - 1)) + '…' : s);
-  // explicit colours (not CSS classes) so the SVG is self-contained when exported
-  const ink = css('--ink'), muted = css('--muted'), bar = css('--chart-bar'), acc = css('--accent'), axis = css('--line-strong');
-  const bars = items.map((x, i) => {
-    const y = top + i * (barH + gap);
-    const w = Math.abs(sx(x.v));
-    const bx = x.v >= 0 ? x0 : x0 - w;
-    return `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}\nGroup: ${esc(x.g)} (means sharing a letter do not differ at 5%)</title>
-      <text x="${labW - 8}" y="${y + barH * 0.7}" text-anchor="end" font-size="12" fill="${ink}">${esc(clip(x.label))}</text>
-      <rect class="hbar" style="--i:${i}" x="${bx}" y="${y}" width="${Math.max(w, 1)}" height="${barH}" rx="4" fill="${bar}"></rect>
-      <text x="${Math.max(bx + w, x0) + 6}" y="${y + barH * 0.7}" font-size="12" fill="${muted}">${esc(x.v)}</text>
-      <text x="${Math.max(bx + w, x0) + 6 + String(x.v).length * 7 + 6}" y="${y + barH * 0.7}" font-size="12.5" font-weight="700" fill="${acc}">${esc(x.g)}</text></g>`;
+  const meta = items.meta || {}, nested = !!(meta.groups && meta.series);
+  const ink = css('--ink'), muted = css('--muted'), grid = css('--line'), bar = css('--chart-bar'), pal = palette();
+  const pill = solid('--sig-bg'), pillTx = css('--sig'), pillLn = css('--brand');
+  const G = nested ? meta.groups.length : items.length, S = nested ? meta.series.length : 1;
+  const m = { l: 62, r: 14, t: 26, b: 34 };
+  const Wd = Math.max(W, m.l + m.r + (nested ? G * (S * 24 + 18) : G * 30));
+  const inner = Wd - m.l - m.r;
+  // legend rows (interaction charts)
+  let legend = '', legRows = 0;
+  if (nested) {
+    let x = m.l, y = 6;
+    legend += `<text x="${x}" y="${y + 10}" font-size="11.5" font-weight="700" fill="${ink}">${esc(meta.sname)}:</text>`;
+    x += String(meta.sname).length * 7 + 18;
+    meta.series.forEach((n, k) => {
+      const w = 22 + Math.min(String(n).length, 18) * 6.8;
+      if (x + w > W - m.r && x > m.l) { x = m.l; y += 20; }
+      legend += `<rect x="${x}" y="${y}" width="11" height="11" rx="2.5" fill="${pal[k % pal.length]}"/>
+        <text x="${x + 16}" y="${y + 10}" font-size="11.5" fill="${ink}">${esc(String(n).slice(0, 18))}</text>`;
+      x += w;
+    });
+    legRows = Math.round((y - 6) / 20) + 1;
+    m.t += legRows * 20;
+  }
+  const slot = inner / G;
+  const barW = nested ? Math.min(46, slot * 0.8 / S) : Math.min(76, slot * 0.64);
+  const gcx = g => m.l + slot * (g + 0.5);
+  const names = nested ? meta.groups : items.map(x => x.label);
+  const xl = xLabels(names, gcx, 0, Wd, ink);
+  const xTitle = nested ? 18 : 0, cap = meta.se ? 16 : 0;
+  m.b = 34 + xl.extra + xTitle + cap;
+  const H = 300 + legRows * 20 + xl.extra + xTitle + cap;
+  const lo = Math.min(0, ...items.map(x => x.v - (x.se || 0))), hi = Math.max(0, ...items.map(x => x.v + (x.se || 0)));
+  const f = frame(Wd, H, m, lo, hi + (hi - lo) * 0.1, meta.ylabel || 'Mean', ink, muted, grid);
+  const zero = f.sy(0);
+  let body = f.y0 < 0 ? `<line x1="${m.l}" x2="${Wd - m.r}" y1="${zero}" y2="${zero}" stroke="${ink}" stroke-width="1"/>` : '';
+  items.forEach((x, i) => {
+    let cx, bw = barW, col = bar;
+    if (nested) {
+      const s = meta.series.indexOf(x.ser), g = meta.groups.indexOf(x.grp);
+      bw = barW; cx = gcx(g) - (S * bw) / 2 + (s + 0.5) * bw; col = pal[s % pal.length];
+    } else cx = gcx(i);
+    const top = f.sy(x.v), w = Math.max(bw - (nested ? 2 : 0), 2);
+    const topV = Math.max(x.v + (x.se || 0), x.v, 0), by = f.sy(topV);
+    const bwid = Math.max(16, String(x.g).length * 7 + 10), bh = 16;
+    let whisk = '';
+    if (x.se) {
+      const e1 = f.sy(x.v + x.se), e2 = f.sy(x.v - x.se), cap2 = Math.min(8, w / 3);
+      whisk = `<line x1="${cx}" x2="${cx}" y1="${e1}" y2="${e2}" stroke="${ink}" stroke-width="1.4"/>
+        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e1}" y2="${e1}" stroke="${ink}" stroke-width="1.4"/>
+        <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e2}" y2="${e2}" stroke="${ink}" stroke-width="1.4"/>`;
+    }
+    body += `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}${x.se ? `\n± SE(m): ${esc(x.se)}` : ''}\nGroup: ${esc(x.g)} (means sharing a letter do not differ at 5%)</title>
+      <rect class="gbar" style="--i:${i}" x="${cx - w / 2}" y="${Math.min(top, zero)}" width="${w}" height="${Math.max(Math.abs(zero - top), 1)}" rx="4" fill="${col}" fill-opacity="${nested ? 0.9 : 0.85}"></rect>
+      <g class="gpt" style="--i:${i}">${whisk}<rect x="${cx - bwid / 2}" y="${by - 6 - bh}" width="${bwid}" height="${bh}" rx="${bh / 2}" fill="${pill}" stroke="${pillLn}" stroke-width="0.8"></rect>
+      <text x="${cx}" y="${by - 6 - bh / 2 + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${pillTx}">${esc(x.g)}</text></g></g>`;
+  });
+  const base = H - m.b;
+  const lab = names.map((n, k) => {
+    const c = gcx(k);
+    return xl.extra
+      ? `<text transform="translate(${c} ${base + 12}) rotate(-35)" text-anchor="end" font-size="11" fill="${ink}">${esc(String(n).slice(0, 24))}</text>`
+      : `<text x="${c}" y="${base + 16}" text-anchor="middle" font-size="11" fill="${ink}">${esc(String(n).length > 22 ? String(n).slice(0, 21) + '…' : n)}</text>`;
   }).join('');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, Segoe UI, sans-serif">
-      <rect width="${W}" height="${H}" fill="${css('--surface')}"/>
-      <line x1="${x0}" x2="${x0}" y1="0" y2="${H}" stroke="${axis}"></line>${bars}</svg>`;
+  const xt = nested ? `<text x="${(m.l + Math.min(Wd, W) - m.r) / 2}" y="${H - m.b + 34 + xl.extra}" text-anchor="middle" font-size="12" fill="${ink}">${esc(meta.gname)}</text>` : '';
+  const note = meta.se ? `<text x="${Wd - m.r}" y="${H - 5}" text-anchor="end" font-size="10.5" fill="${muted}">Error bars: ± SE(m). Letters: means sharing a letter do not differ.</text>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" font-family="system-ui, Segoe UI, sans-serif">
+      <rect width="${Wd}" height="${H}" fill="${css('--surface')}"/>${legend}${f.g}${body}${lab}${xt}${note}</svg>`;
 }
 
 /* ------------------------------------------------------------------ graphs (chart sections) */
@@ -1500,7 +1617,7 @@ function niceTicks(lo, hi, n = 5) {
   if (!(hi > lo)) { hi = lo + 1; }
   const raw = (hi - lo) / n;
   const mag = 10 ** Math.floor(Math.log10(raw));
-  const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => s >= raw) || raw;
+  const step = [1, 2, 5, 10].map(s => s * mag).find(s => s >= raw) || raw;
   // the axis must cover the data: first tick at or below lo, last tick at or above hi
   const start = Math.floor(lo / step + 1e-9) * step;
   const end = Math.ceil(hi / step - 1e-9) * step;
@@ -1880,15 +1997,26 @@ function showTip(target, x, y) {
 }
 function hideTip() { if (tipEl) tipEl.hidden = true; }
 
+/** Charts fill the card (up to a sensible maximum); 3D views and field maps keep their tuned sizes. */
+function chartWidth(sec, fig) {
+  const cap = sec.type !== 'chart' ? 1200 : /3d$|^field$/.test(sec.kind) ? 820 : 1100;
+  return Math.max(260, Math.min(cap, Math.floor(fig.clientWidth)));
+}
+
 function drawCharts(force = false) {
   if (!state.lastResult) return;
   $$('#out .chart').forEach(fig => {
     if (fig.hidden) return;
     const sec = state.lastResult.sections[+fig.dataset.i];
-    const W = Math.max(260, Math.min(sec.type === 'chart' ? 820 : 760, Math.floor(fig.clientWidth)));
+    const W = chartWidth(sec, fig);
     if (!force && fig.dataset.w === String(W)) return;
     if (sec.type === 'chart') fig.innerHTML = graphSVG(sec, W, fig.dataset);
-    else { const items = chartItems(sec); if (!items) return; fig.innerHTML = chartSVG(items, W); }
+    else {
+      const items = chartItems(sec);
+      if (!items) return;
+      fig.innerHTML = chartSVG(items, W);
+      fig.classList.toggle('scrollx', +fig.firstElementChild.getAttribute('width') > W + 1);   // many bars: scroll, do not squash
+    }
     liveTips(fig);
     fig.dataset.w = String(W);
   });
@@ -1903,7 +2031,7 @@ function rotate(fig, az, el) {
 }
 function redraw(fig) {
   const sec = state.lastResult.sections[+fig.dataset.i];
-  const W = Math.max(260, Math.min(820, Math.floor(fig.clientWidth)));
+  const W = chartWidth(sec, fig);
   fig.innerHTML = graphSVG(sec, W, fig.dataset);
   liveTips(fig);
   fig.dataset.w = String(W);
@@ -2062,6 +2190,7 @@ function render(res, { scroll = true } = {}) {
     if (s.type === 'table') {
       const chart = chartItems(s) !== null;
       const tall = s.rows.length > TALL_ROWS;
+      const dec = columnDecimals(s);
       html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}" data-w="${tableWidth(s)}" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.heading)}</h3>
           <div class="sec-tools">${chart ? `<button class="mini" data-act="toggle-chart" data-i="${i}">Hide chart</button>
@@ -2073,7 +2202,7 @@ function render(res, { scroll = true } = {}) {
           <thead><tr>${s.columns.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
           <tbody>${s.rows.map(r => `<tr>${r.map((v, j) => {
             const tip = starTip(v);
-            return `<td class="${cellClass(s.columns[j] || '', v)}${tip ? ' has-tip' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${esc(v)}</td>`;
+            return `<td class="${cellClass(s.columns[j] || '', v)}${tip ? ' has-tip' : ''}"${tip ? ` title="${esc(tip)}"` : ''}>${alignNum(v, dec[j])}</td>`;
           }).join('')}</tr>`).join('')}</tbody>
         </table></div>${sigKey(s)}${fixButtons(s)}</section>`;
     } else if (s.type === 'chart') {
@@ -2168,6 +2297,32 @@ function layoutBento() {
     row.push({ el, span });
   });
   flush();
+  fitTables();
+}
+
+/* ---------- decimal alignment: presentation only; copy and export read the untouched values ---------- */
+const PLAIN_NUM = /^([-+−]?\d+)(?:\.(\d+))?$/;
+/** Per column (not the label column): the most decimals among its plain numbers, or 0 when nothing needs aligning. */
+function columnDecimals(s) {
+  return s.columns.map((_, j) => (j === 0 ? 0 : Math.max(0, ...s.rows.map(r => {
+    const m = PLAIN_NUM.exec(String(r[j] ?? '').trim());
+    return m && m[2] ? m[2].length : 0;
+  }))));
+}
+/** The number split into integer and fraction parts; the fraction part has a fixed width, so decimal points line up.
+ *  No digit is added or removed. Text, "< 0.0001", dashes and letters are returned as they are. */
+function alignNum(v, maxd) {
+  const str = String(v ?? ''), m = PLAIN_NUM.exec(str);
+  if (!m || !maxd) return esc(v);
+  return `<span class="ni">${esc(m[1])}</span><span class="nf" style="min-width:${maxd + 1}ch">${m[2] ? '.' + esc(m[2]) : ''}</span>`;
+}
+
+/** A table that fits its tile is not a scroll container, so its header can stick to the page below the top bar;
+ *  one that is wider than its tile scrolls sideways (and its header sticks inside it). */
+function fitTables() {
+  const all = $$('#out .tbl');
+  all.forEach(t => t.classList.remove('fits'));
+  all.filter(t => t.offsetParent !== null && !t.closest('.b-tall:not(.expanded)') && t.scrollWidth <= t.clientWidth + 1).forEach(t => t.classList.add('fits'));
 }
 
 const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
@@ -2603,6 +2758,7 @@ function bind() {
       const open = sec.classList.toggle('expanded');
       b.textContent = open ? 'Show fewer rows' : `Show all ${res.sections[+b.dataset.i].rows.length} rows`;
       b.setAttribute('aria-expanded', String(open));
+      fitTables();
     }
     else if (act === 'csv') downloadCSV();
     else if (act === 'xlsx') downloadXLSX();

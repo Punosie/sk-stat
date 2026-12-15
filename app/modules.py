@@ -1147,6 +1147,11 @@ _PY_SHAPE = ("cannot reshape", "could not broadcast", "shapes", "index", "too ma
              "out of bounds", "division by zero", "singular matrix")
 
 
+# analysis -> the missing-plot analysis that takes the same table layout (offered after an empty-cell error)
+MISSING_PLOT_TARGET = {"rbd": "missrbd", "lsd": "misslsd"}
+_EMPTY_CELL = re.compile(r"Cell [A-Z]+\d+ is empty\.")
+
+
 def explain_error(m, fields: dict, e: Exception) -> str:
     """The message shown to the user for a failed analysis."""
     return explain_error_action(m, fields, e)[0]
@@ -1156,8 +1161,9 @@ def explain_error_action(m, fields: dict, e: Exception) -> tuple[str, dict | Non
     """The message for a failed analysis plus an optional follow-up action, e.g. open the missing-plot analysis."""
     msg = _explain(m, fields, e)
     action = None
-    if "missing plots" in msg.lower() and m.get("id") not in ("missrbd", "misslsd") and "missrbd" in BY_ID:
-        action = {"label": "Open missing-plot RBD", "module": "missrbd"}
+    target = MISSING_PLOT_TARGET.get(m.get("id"))
+    if target and target in BY_ID and _EMPTY_CELL.match(msg):
+        action = {"label": f"Open {BY_ID[target]['name']}", "module": target}
     return msg, action
 
 

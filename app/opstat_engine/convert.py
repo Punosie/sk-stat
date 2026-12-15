@@ -108,6 +108,8 @@ def _char_names(s: str, k: int, found=None) -> list[str]:
 def to_plots(text: str, layout: str = "auto", factors: str = "", reps: str = "",
              level_names: str = "", chars: str = "") -> tuple[longform.Plots, str]:
     """The plots and the layout they were read in."""
+    if layout in ("", "grid", None):        # drafts saved by older versions: treat as automatic
+        layout = "auto"
     if layout in ("auto", "plots"):
         p = longform.parse(text)
         if p is not None:

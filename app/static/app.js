@@ -104,8 +104,20 @@ function forgetMyData(btn) {
   store.wipe('opstat-draft:');
   store.del(RECENT_KEY);
   try { sessionStorage.clear(); } catch (e) { /* ignore */ }
-  if (state.current) { clearAll(state.current); $('#draftSlot').innerHTML = ''; }
-  else if (!$('#home').hidden) showHome();
+  clearTimeout(draftTimer);                                   // no pending save may re-create a draft
+  if (state.current) {
+    resetForm(state.current);
+    $('#draftSlot').innerHTML = '';
+    $('#err').innerHTML = '';
+    const out = $('#out');
+    out.innerHTML = '';
+    out.hidden = true;
+    state.lastResult = null;
+    state.lastError = null;
+  } else if (!$('#home').hidden) showHome();
+  clearTimeout(draftTimer);
+  store.wipe('opstat-draft:');                                // again, after the reset
+  store.del(RECENT_KEY);
   toast('Saved drafts and recent analyses forgotten');
 }
 
@@ -659,8 +671,19 @@ function clearAll(m) {
   $('#err').innerHTML = '';
   saveDraft();
 }
+/** Put every box back to its default without saving a draft. */
+function resetForm(m) {
+  setValues(defaults(m));
+  $$('textarea', $('#formCard')).forEach(updateStatus);
+}
 function setValues(vals) {
-  state.current.fields.forEach(f => { const el = $('#f_' + f.name); if (el && vals[f.name] !== undefined) el.value = vals[f.name]; });
+  state.current.fields.forEach(f => {
+    const el = $('#f_' + f.name);
+    if (!el || vals[f.name] === undefined) return;
+    // a stored choice that no longer exists (older version) leaves the drop-down on its default
+    if (el.tagName === 'SELECT' && ![...el.options].some(o => o.value === String(vals[f.name]))) return;
+    el.value = vals[f.name];
+  });
   $$('select.native-select').forEach(syncPick);
 }
 
@@ -857,15 +880,16 @@ function errorButtons(info) {
   return b;
 }
 
+const MISSING_CARRY = { rbd: 'missrbd', lsd: 'misslsd' };   // analysis -> missing-plot analysis with the same layout
 function errorAction() {
   const e = state.lastError;
   if (!e || !e.action) return;
   const from = state.current, vals = getValues();
   select(e.action.module);
-  // the plain treatments x replications grids of RBD and CRD can be carried into the missing-plot analysis
-  if (from && ['rbd', 'crd'].includes(from.id) && state.current.fields.some(f => f.name === 'data')) {
-    const carry = { data: vals.data };
-    if (vals.names !== undefined && state.current.fields.some(f => f.name === 'names')) carry.names = vals.names;
+  // carry the boxes the two analyses share (same name, same layout) into the missing-plot analysis
+  if (from && MISSING_CARRY[from.id] === e.action.module) {
+    const carry = {};
+    state.current.fields.forEach(f => { if (f.type !== 'select' && vals[f.name] !== undefined) carry[f.name] = vals[f.name]; });
     setValues(carry);
     $$('textarea', $('#formCard')).forEach(updateStatus);
     saveDraft();

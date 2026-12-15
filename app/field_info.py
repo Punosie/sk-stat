@@ -84,7 +84,7 @@ MODULE_FIELD_INFO = {
     ("convert", "layout"): "How your data are arranged. 'Identify automatically' recognises one row per plot; for "
                            "the other layouts choose them here and fill in the boxes they need.",
     ("convert", "reps"): "Prism grouped table: replicates per cell (side-by-side columns per column-factor level). "
-                         "Characters side by side: replications per character.",
+                         "Characters side by side: replications per character (rows are one treatment factor; combine factors into one label first).",
     ("multichar", "t"): "Number of treatments (or treatment combinations). Leave blank to count them from a sheet "
                         "with one row per plot and a Replication column.",
     ("multichar", "r"): "Number of replications. Leave blank to count them from the sheet's Replication column.",
@@ -141,12 +141,11 @@ OPTION_INFO = {
         "plots": ("Each row is one plot: factor columns, a Replication column, then the characters. Labels "
                   "written only on the first row of a group are fine.",
                   "Variety  Rep  Yield\nV1       1    20\n         2    22"),
-        "grid": ("Rows are treatments (or combinations, first factor changing slowest), columns are "
-                 "replications. Give the levels per factor.", "      R1  R2  R3\nN0V1  20  22  21\nN0V2  24  25  23"),
         "grouped": ("GraphPad Prism's grouped table: rows are levels of the first factor; each level of the second "
                     "factor has its replicates side by side. Give the replicates per cell.",
                     "      0.5 mg      1 mg\nOJ    15 21 17    20 25 26\nVC     4 11  7    16 17 15"),
-        "side": ("One row per treatment; each character's replications side by side. Give the replications.",
+        "side": ("One row per treatment; each character's replications side by side. Give the replications. Rows are "
+                 "taken as one treatment factor: combine several factors into one label first (e.g. N0V1).",
                  "Trt  Y1 Y2 Y3  H1 H2 H3\nA    1  2  3   10 11 12"),
     },
     "method": {

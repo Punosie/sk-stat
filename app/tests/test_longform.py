@@ -115,7 +115,16 @@ def test_convert_no_longer_offers_a_grid_layout():
     with pytest.raises(ValueError, match="Could not recognise the layout"):
         convert.convert(tsv(GRID.tolist()))
     with pytest.raises(ValueError, match="Unknown layout"):
-        convert.convert(tsv(GRID.tolist()), "grid")
+        convert.convert(tsv(GRID.tolist()), "bogus")
+
+
+def test_convert_legacy_layout_values_act_as_auto():
+    plots = "Trt\tRep\tY\nA\t1\t2\nA\t2\t3\nB\t1\t4\nB\t2\t5"
+    ref = convert.convert(plots, "auto")
+    for legacy in ("", "grid"):
+        assert convert.convert(plots, legacy).use == ref.use
+        with pytest.raises(ValueError, match="Could not recognise the layout"):
+            convert.convert(tsv(GRID.tolist()), legacy)
 
 
 def test_convert_output_has_no_opstat_layout_table():

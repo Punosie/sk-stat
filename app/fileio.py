@@ -126,7 +126,8 @@ def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> d
         rows = []
         n_cells = 0
         for r in wb[name].iter_rows(values_only=True):
-            n_cells += len(r)
+            # padded/formatted empty cells must not count towards the cap
+            n_cells += sum(1 for v in r if v is not None and v != "")
             check_cells(n_cells)
             rows.append([_cell_text(v) for v in r])
         wb.close()

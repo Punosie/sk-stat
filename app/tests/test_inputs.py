@@ -140,6 +140,52 @@ def test_missing_plot_error_carries_open_action():
     err = ValueError("Cell B3 is empty. If a plot is missing, use the 'with missing plots' analysis or CRD.")
     msg, action = explain_error_action(BY_ID["rbd"], {}, err)
     assert "missing plots" in msg
-    assert action == {"label": "Open missing-plot RBD", "module": "missrbd"}
+    assert action == {"label": "Open RBD with Missing Plots", "module": "missrbd"}
     assert explain_error_action(BY_ID["missrbd"], {}, err)[1] is None
     assert explain_error_action(BY_ID["rbd"], {}, ValueError("Something else."))[1] is None
+
+
+def test_missing_plot_action_only_for_matching_modules():
+    from modules import explain_error_action
+    err = ValueError("Cell B3 is empty. Every cell of this table needs a value. If a plot is missing, use the "
+                     "'with missing plots' analysis or CRD (unequal replication).")
+    assert explain_error_action(BY_ID["lsd"], {}, err)[1] == {"label": "Open Latin Square with Missing Plots",
+                                                              "module": "misslsd"}
+    assert explain_error_action(BY_ID["rbd"], {}, err)[1]["module"] == "missrbd"
+    assert explain_error_action(BY_ID["corr"], {}, err)[1] is None
+    assert explain_error_action(BY_ID["multichar"], {}, err)[1] is None
+    assert explain_error_action(BY_ID["rbd"], {}, ValueError("Fewer missing plots are needed."))[1] is None
+
+
+def _xlsx_b64(wb):
+    import io
+    buf = io.BytesIO()
+    wb.save(buf)
+    return base64.b64encode(buf.getvalue()).decode()
+
+
+def test_xlsx_cell_cap_ignores_formatted_empty_cells():
+    from openpyxl import Workbook
+    from openpyxl.styles import Border, PatternFill, Side
+    wb = Workbook()
+    ws = wb.active
+    for r in range(1, 7):
+        for c in range(1, 4):
+            ws.cell(r, c, r * c)
+    fill, side = PatternFill("solid", fgColor="FFFF00"), Side(style="thin")
+    for row in ws.iter_rows(min_row=1, max_row=10_000, min_col=1, max_col=25):
+        for cell in row:
+            cell.fill = fill
+            cell.border = Border(left=side)
+    out = parse_upload("fmt.xlsx", _xlsx_b64(wb))
+    assert out["n_rows"] == 6 and out["n_cols"] == 3
+
+
+def test_xlsx_cell_cap_still_rejects_real_data():
+    from openpyxl import Workbook
+    wb = Workbook()
+    ws = wb.active
+    for _ in range(4_001):
+        ws.append([1] * 50)
+    with pytest.raises(ValueError, match="more than 200,000 cells"):
+        parse_upload("big.xlsx", _xlsx_b64(wb))

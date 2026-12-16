@@ -277,6 +277,13 @@ def test_table_of_contents_for_long_results(app_page):
     assert toc.count() > 4
     toc.nth(2).click()
     expect(app_page.locator("#out .sec").nth(2)).to_be_in_viewport()
+    # jumping must not leave the analysis: the address keeps the analysis id and the results stay on screen
+    assert app_page.evaluate("location.hash") == "#splitsplit"
+    expect(app_page.locator("body")).not_to_have_class(re.compile(r"\bhome\b"))
+    last = toc.nth(toc.count() - 1)
+    last.click()
+    expect(app_page.locator("#out " + last.get_attribute("href"))).to_be_in_viewport()
+    assert app_page.evaluate("location.hash") == "#splitsplit"
 
 
 # ------------------------------------------------------------------ theme, contrast, layout

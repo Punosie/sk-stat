@@ -857,8 +857,8 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "app_modules_names",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "_names()"
     },
     {
@@ -868,8 +868,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "app_modules_factor_names",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "_factor_names()"
     },
     {
@@ -912,8 +912,8 @@
       "source_location": "L72",
       "_origin": "ast",
       "id": "app_modules_split",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 57,
+      "community_name": "_missing_matrix",
       "norm_label": "_split()"
     },
     {
@@ -923,8 +923,8 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "app_modules_missing_matrix",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 57,
+      "community_name": "_missing_matrix",
       "norm_label": "_missing_matrix()"
     },
     {
@@ -978,8 +978,8 @@
       "source_location": "L131",
       "_origin": "ast",
       "id": "app_modules_char_names",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "_char_names()"
     },
     {
@@ -989,8 +989,8 @@
       "source_location": "L135",
       "_origin": "ast",
       "id": "app_modules_per_env",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "_per_env()"
     },
     {
@@ -1055,8 +1055,8 @@
       "source_location": "L190",
       "_origin": "ast",
       "id": "app_modules_records",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 57,
+      "community_name": "_missing_matrix",
       "norm_label": "_records()"
     },
     {
@@ -1066,8 +1066,8 @@
       "source_location": "L209",
       "_origin": "ast",
       "id": "app_modules_survival_records",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 57,
+      "community_name": "_missing_matrix",
       "norm_label": "_survival_records()"
     },
     {
@@ -1220,8 +1220,8 @@
       "source_location": "L40",
       "_origin": "ast",
       "id": "app_modules_rationale_40",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "exactly n factor names; missing ones default to a, b, c ..."
     },
     {
@@ -1253,8 +1253,8 @@
       "source_location": "L81",
       "_origin": "ast",
       "id": "app_modules_rationale_81",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 57,
+      "community_name": "_missing_matrix",
       "norm_label": "grid with missing cells marked *, na, -, . or left blank (blank cells need tab/c"
     },
     {
@@ -1286,8 +1286,8 @@
       "source_location": "L136",
       "_origin": "ast",
       "id": "app_modules_rationale_136",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "sheet with genotype and environment columns: the analysis of each character from"
     },
     {
@@ -1341,8 +1341,8 @@
       "source_location": "L191",
       "_origin": "ast",
       "id": "app_modules_rationale_191",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 57,
+      "community_name": "_missing_matrix",
       "norm_label": "augmented design: one plot per row as block, entry, value. a heading row is skip"
     },
     {
@@ -1352,8 +1352,8 @@
       "source_location": "L210",
       "_origin": "ast",
       "id": "app_modules_rationale_210",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 57,
+      "community_name": "_missing_matrix",
       "norm_label": "rows: time, event (1 = event, 0 = censored), optional group. a heading row is sk"
     },
     {
@@ -4916,8 +4916,8 @@
       "source_location": "L88",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_combine",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "combine()"
     },
     {
@@ -5015,8 +5015,8 @@
       "source_location": "L89",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_89",
-      "community": 57,
-      "community_name": "_per_env",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "one report from per-character results: headings are prefixed with the character."
     },
     {
@@ -15066,7 +15066,7 @@
       "label": "\ud83d\ude80 Quick start",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L40",
+      "source_location": "L43",
       "_origin": "ast",
       "id": "readme_quick_start",
       "community": 12,
@@ -15077,7 +15077,7 @@
       "label": "\ud83e\udded Using it",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L54",
+      "source_location": "L57",
       "_origin": "ast",
       "id": "readme_using_it",
       "community": 12,
@@ -15088,7 +15088,7 @@
       "label": "\ud83d\udcda Analyses",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L66",
+      "source_location": "L69",
       "_origin": "ast",
       "id": "readme_analyses",
       "community": 12,
@@ -15099,7 +15099,7 @@
       "label": "\u2699\ufe0f Configuration",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L125",
+      "source_location": "L128",
       "_origin": "ast",
       "id": "readme_configuration",
       "community": 12,
@@ -15110,7 +15110,7 @@
       "label": "\ud83e\uddea Tests",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L140",
+      "source_location": "L143",
       "_origin": "ast",
       "id": "readme_tests",
       "community": 12,
@@ -15121,7 +15121,7 @@
       "label": "\ud83d\uddc2\ufe0f Project layout",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L164",
+      "source_location": "L167",
       "_origin": "ast",
       "id": "readme_project_layout",
       "community": 12,
@@ -15132,7 +15132,7 @@
       "label": "\ud83d\udcdd Changelog",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L179",
+      "source_location": "L182",
       "_origin": "ast",
       "id": "readme_changelog",
       "community": 12,
@@ -15143,7 +15143,7 @@
       "label": "\u2696\ufe0f Legal",
       "file_type": "document",
       "source_file": "README.md",
-      "source_location": "L183",
+      "source_location": "L186",
       "_origin": "ast",
       "id": "readme_legal",
       "community": 12,
@@ -53649,7 +53649,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L192",
+      "source_location": "L195",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme",
@@ -53682,7 +53682,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L191",
+      "source_location": "L194",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme",
@@ -53737,7 +53737,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L191",
+      "source_location": "L194",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme",
@@ -53748,7 +53748,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L66",
+      "source_location": "L69",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53759,7 +53759,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L179",
+      "source_location": "L182",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53770,7 +53770,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L125",
+      "source_location": "L128",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53792,7 +53792,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L183",
+      "source_location": "L186",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53803,7 +53803,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L164",
+      "source_location": "L167",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53814,7 +53814,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L40",
+      "source_location": "L43",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53825,7 +53825,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L140",
+      "source_location": "L143",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53836,7 +53836,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "README.md",
-      "source_location": "L54",
+      "source_location": "L57",
       "weight": 1.0,
       "_origin": "ast",
       "source": "readme_sk_stat",
@@ -53966,5 +53966,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "bae99e99fb2faf161c620629e5cfae674e033392"
+  "built_at_commit": "1a9bb0b0dd19c35ffcdf8da5962450aa420a9036"
 }

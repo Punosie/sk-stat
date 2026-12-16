@@ -1,7 +1,7 @@
 # Graph Report - sk-stat  (2026-12-16)
 
 ## Corpus Check
-- 76 files · ~165,482 words
+- 76 files · ~165,575 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
@@ -10,7 +10,7 @@
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `bae99e99`
+- Built from commit: `1a9bb0b0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -72,7 +72,7 @@
 - test_exports.py
 - stars
 - e2e/test_writeup.py
-- _per_env
+- _missing_matrix
 - assumptions.py
 - grubbs
 - shareLink
@@ -153,7 +153,7 @@ Nodes (28): field_layout(), power_analysis(), Planning a field trial before it i
 
 ### Community 9 - "modules.py"
 Cohesion: 0.07
-Nodes (26): _control(), _counts(), _groups(), _long(), _missing_matrix(), _num(), _path_run(), _plots() (+18 more)
+Nodes (27): _char_names(), _control(), _counts(), _factor_names(), _groups(), _long(), _names(), _num() (+19 more)
 
 ### Community 10 - "Result"
 Cohesion: 0.10
@@ -323,9 +323,9 @@ Nodes (8): A significance mark ('**', '*', 'NS', ...) that remembers its p value
 Cohesion: 0.50
 Nodes (3): _open(), The Write-up button: draft thesis text appears under the results header and copi, test_writeup_after_crd_rbd_and_back_uses_the_crd_numbers()
 
-### Community 57 - "_per_env"
-Cohesion: 0.25
-Nodes (8): _char_names(), _factor_names(), _names(), _per_env(), Sheet with Genotype and Environment columns: the analysis of each character from, Exactly n factor names; missing ones default to A, B, C ..., combine(), One report from per-character results: headings are prefixed with the character.
+### Community 57 - "_missing_matrix"
+Cohesion: 0.29
+Nodes (7): _missing_matrix(), Augmented design: one plot per row as block, entry, value. A heading row is skip, Rows: time, event (1 = event, 0 = censored), optional group. A heading row is sk, Grid with missing cells marked *, NA, -, . or left blank (blank cells need tab/c, _records(), _split(), _survival_records()
 
 ### Community 58 - "assumptions.py"
 Cohesion: 0.24
@@ -383,7 +383,7 @@ Nodes (5): not_found_handler(), _not_found_page(), A friendly 404 for people (HT
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Result` connect `Result` to `test_longform.py`, `missing_latin`, `test_realdata.py`, `test_reference_basic.py`, `test_planning.py`, `test_advanced.py`, `build`, `multichar.py`, `labels`, `__init__.py`, `prism.py`, `common.py`, `srange_ppf`, `test_inputs.py`, `test_reference_genetics.py`, `designs.py`, `test_exports.py`, `stars`, `_per_env`, `assumptions.py`, `grubbs`, `dose_response`, `survival`?**
+- **Why does `Result` connect `Result` to `test_longform.py`, `missing_latin`, `test_realdata.py`, `test_reference_basic.py`, `test_planning.py`, `modules.py`, `test_advanced.py`, `build`, `multichar.py`, `labels`, `__init__.py`, `prism.py`, `common.py`, `srange_ppf`, `test_inputs.py`, `test_reference_genetics.py`, `designs.py`, `test_exports.py`, `stars`, `assumptions.py`, `grubbs`, `dose_response`, `survival`?**
   _High betweenness centrality (0.089) - this node is a cross-community bridge._
 - **Why does `Pages` connect `Content` to `check_text_size`, `server.py`?**
   _High betweenness centrality (0.032) - this node is a cross-community bridge._

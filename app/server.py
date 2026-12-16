@@ -201,7 +201,10 @@ def _not_found_page() -> str:
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark"><meta name="robots" content="noindex">
 <title>Page not found | SK Stat</title>
-<link rel="icon" href="/static/logo.svg?v={__version__}" type="image/svg+xml">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="stylesheet" href="/static/app.css?v={__version__}"><link rel="stylesheet" href="/static/legal/legal.css?v={__version__}">
 <script src="/static/theme-init.js?v={__version__}"></script>
 </head><body class="legal-body">
@@ -339,7 +342,8 @@ FEEDBACK_FROM = os.environ.get("FEEDBACK_FROM", "SK Stat <onboarding@resend.dev>
 SMTP = {k: os.environ.get(k, "") for k in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASSWORD")}
 FEEDBACK_KINDS = {"feature": "Feature request", "feedback": "Feedback", "bug": "Bug report"}
 # In-memory and per instance: each serverless instance counts separately and the counts vanish on a cold start.
-# The real limit is a Vercel Firewall rate-limit rule on /api/feedback; this only stops casual repeat sends.
+# Together with the honeypot field and the length checks it stops casual repeat sends. A hard, shared cap needs a
+# Vercel Firewall rate-limit rule (Pro plan) or a shared store; neither is used on the current Hobby plan.
 _feedback_times: dict[str, list[float]] = {}
 
 

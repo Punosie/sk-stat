@@ -223,7 +223,7 @@ def test_internal_links_resolve(client):
         for href, frag in set(re.findall(r'href="(/[^"#?]*)(#[^"]*)?"', page)):
             if href.startswith("/static/") or href in ("/", ""):
                 continue
-            assert href in paths or href in ("/api/template",), (path, href)
+            assert href in paths or href in ("/api/template", "/favicon.ico"), (path, href)
             if href == "/glossary" and frag:
                 assert frag[1:] in anchors, (path, frag)
 
@@ -334,3 +334,20 @@ def test_seo_js_is_served_and_loaded_without_inline_script(client):
     assert "opstat-theme" in r.text
     page = client.get("/faq").text
     assert '<script src="/static/seo/seo.js?v=' in page and " defer></script>" in page
+
+
+def test_every_page_type_declares_search_friendly_icons():
+    """Google wants a stable icon URL at least 48 px; every page type declares the same set."""
+    from fastapi.testclient import TestClient
+    from server import app
+
+    c = TestClient(app)
+    for path in ("/", "/analyses/rbd", "/faq", "/about", "/no-such-page-for-icons"):
+        html = c.get(path, headers={"accept": "text/html"}).text
+        assert '<link rel="icon" href="/favicon.ico" sizes="48x48">' in html, path
+        assert 'href="/static/icons/icon-192.png" sizes="192x192"' in html, path
+        assert 'href="/static/logo.svg" type="image/svg+xml"' in html, path
+    assert c.get("/favicon.ico").status_code == 200
+    assert c.get("/static/icons/icon-192.png").status_code == 200
+    manifest = c.get("/static/site.webmanifest").json()
+    assert manifest["theme_color"] == "#14532d" and manifest["background_color"] == "#fdfbe8"

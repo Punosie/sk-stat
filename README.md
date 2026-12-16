@@ -29,11 +29,14 @@
 
 | | |
 |---|---|
-| 📊 **46 analyses** | Designs, breeding & genetics, non-parametric, multivariate, Prism-style ANOVA and graphs |
+| 📊 **48 analyses** | Designs, breeding & genetics, non-parametric, multivariate, Prism-style ANOVA and graphs |
 | 📋 **One data sheet** | One row per plot — factors, `Replication`, characters. Converts Prism grouped tables |
-| 🎓 **Thesis-ready output** | ANOVA, SE(m), SE(d), C.D. at 5% / 1%, C.V., letter groupings and p values |
+| 🎓 **Thesis-ready output** | ANOVA, SE(m), SE(d), C.D. at 5% / 1%, C.V., letter groupings and p values; the **Thesis set** runs ANOVA, genetic parameters, correlations and path analysis from one paste |
+| 📝 **Write-up** | A draft results paragraph, methods sentence and references built from your tables |
+| 🔍 **Assumption checks** | Shapiro–Wilk, Levene, Bartlett and Tukey non-additivity, with one-click transformation or non-parametric alternatives |
 | ✅ **Checked** | Every module is cross-checked against R, statsmodels, SciPy and published examples |
-| 📤 **Export** | Excel, CSV, PDF, SVG / PNG graphs, or copy any table into Word |
+| 📤 **Export & share** | Excel, CSV, PDF, SVG / PNG graphs with ± SE(m) error bars and letter badges, copy any table into Word, or share a result as a link (the data travels in the link) |
+| 🧭 **Find the right test** | A “Which test?” guide and an example gallery; every analysis has a worked example |
 | 🌱 **Plan trials** | Randomized field layouts and the replications you need (power, Monte Carlo) |
 | 🔒 **Private** | No login, no cookies, no analytics — data is processed in memory and not stored |
 

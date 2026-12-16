@@ -93,6 +93,11 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.1", "16 December 2026", [
+        "The section links at the top of long results now jump to the section instead of opening the home page.",
+        "Every page offers the sprout icon in the sizes search engines use, and the browser theme colour matches the "
+        "new look.",
+    ]),
     ("0.5.0", "16 December 2026", [
         "A fresh look drawn from the SK Stat sprout: new brand colours in light and dark themes, with every text colour "
         "at 4.5:1 contrast or better.",

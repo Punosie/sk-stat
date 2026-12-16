@@ -2767,6 +2767,20 @@ function bind() {
     else if (b.dataset.err === 'report') reportError();
   });
 
+  // Table of contents: jump to the section in place. The address keeps the analysis id, because the router reads
+  // '#<id>' as an analysis and '#sec3' would otherwise send the visitor to the home page.
+  $('#out').addEventListener('click', e => {
+    const a = e.target.closest('.toc a[href^="#sec"]');
+    if (!a) return;
+    e.preventDefault();
+    const target = document.getElementById(a.getAttribute('href').slice(1));
+    if (!target) return;
+    if (target.hidden) $('#ctab0')?.click();          // a character tab hides it: show All first
+    const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+    target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    target.focus({ preventScroll: true });
+  });
   $('#out').addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;

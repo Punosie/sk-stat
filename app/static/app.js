@@ -372,17 +372,22 @@ function enter(el) {
 
 /** Fade sections and cards up as they scroll into view (immediately when motion is reduced). */
 function revealOnScroll(root, belowFoldOnly = false) {
-  let items = $$('.home-sec, .mod-card, .cat-card, .how li', root);
-  if (belowFoldOnly) {                     // server-rendered page: never hide what the visitor already sees
-    const fold = window.innerHeight;
-    items = items.filter(el => el.getBoundingClientRect().top > fold);   // all reads before any write
-  }
-  items.forEach((el, k) => { el.classList.add('reveal'); el.style.setProperty('--d', `${(k % 6) * 60}ms`); });
-  if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-    items.forEach(el => el.classList.add('in'));
-    return;
-  }
+  const items = $$('.home-sec, .mod-card, .cat-card, .how li', root);
+  const still = !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (still && belowFoldOnly) return;
+  if (!belowFoldOnly) items.forEach((el, k) => { el.classList.add('reveal'); el.style.setProperty('--d', `${(k % 6) * 60}ms`); });
+  if (still) { items.forEach(el => el.classList.add('in')); return; }
+  // server-rendered page: never hide what is already on screen. The observer's first report says what is in view
+  // (without a forced layout read); only items still below the fold are hidden, to fade up when scrolled to.
+  const seen = new WeakSet();
   const io = new IntersectionObserver(entries => entries.forEach(e => {
+    const firstLook = !seen.has(e.target);
+    seen.add(e.target);
+    if (belowFoldOnly && firstLook) {
+      if (e.isIntersecting) io.unobserve(e.target);
+      else e.target.classList.add('reveal');
+      return;
+    }
     if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
   }), { rootMargin: '0px 0px -40px 0px', threshold: 0.08 });
   items.forEach(el => io.observe(el));
@@ -833,9 +838,13 @@ function startHero() {
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
+  let last = -1e9, started = false;           // the turning starts once the page has loaded (see go below)
+  const loop = () => { if (started && !still && visible) raf = requestAnimationFrame(draw); };
   const draw = t => {
     if (!cv.isConnected) { cancelAnimationFrame(raf); return; }
-    if (!W) { if (!still && visible) raf = requestAnimationFrame(draw); return; }   // not measured yet
+    if (started && !still && t - last < 32) { loop(); return; }    // about 30 frames a second is plenty
+    last = t;
+    if (!W) { loop(); return; }                                    // not measured yet
     if (!colors || frame++ % 45 === 0) readColors();
     ctx.clearRect(0, 0, W, H);
     const az = still ? 0.75 : 0.6 + t * 0.00012, el = 0.92, s = Math.min(W, H) * 0.42, cx = W / 2, cy = H * 0.58;
@@ -886,15 +895,19 @@ function startHero() {
     ctx.beginPath(); ctx.arc(o[0], o[1], 18 * pulse, 0, 7); ctx.fill();
     ctx.fillStyle = rgba(colors.high, 1);
     ctx.beginPath(); ctx.arc(o[0], o[1], 3.4, 0, 7); ctx.fill();
-    if (!still && visible) raf = requestAnimationFrame(draw);
+    loop();
   };
-  new ResizeObserver(([e]) => { size(e.contentRect); if (still || !visible) draw(0); }).observe(cv);
+  // a still first frame as soon as the canvas has a size; redraw on resize when not animating
+  new ResizeObserver(([e]) => { size(e.contentRect); if (!started || still || !visible) draw(performance.now()); }).observe(cv);
   new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
     cancelAnimationFrame(raf);
-    if (visible && !still) raf = requestAnimationFrame(draw);
+    loop();
   }).observe(cv);
-  raf = requestAnimationFrame(draw);
+  const go = () => { started = true; cancelAnimationFrame(raf); loop(); };
+  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200));
+  if (document.readyState === 'complete') go();
+  else window.addEventListener('load', () => idle(go), { once: true });
 }
 
 function homeSearch(q) {

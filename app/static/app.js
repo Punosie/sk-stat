@@ -371,8 +371,12 @@ function enter(el) {
 }
 
 /** Fade sections and cards up as they scroll into view (immediately when motion is reduced). */
-function revealOnScroll(root) {
-  const items = $$('.home-sec, .mod-card, .cat-card, .how li', root);
+function revealOnScroll(root, belowFoldOnly = false) {
+  let items = $$('.home-sec, .mod-card, .cat-card, .how li', root);
+  if (belowFoldOnly) {                     // server-rendered page: never hide what the visitor already sees
+    const fold = window.innerHeight;
+    items = items.filter(el => el.getBoundingClientRect().top > fold);   // all reads before any write
+  }
   items.forEach((el, k) => { el.classList.add('reveal'); el.style.setProperty('--d', `${(k % 6) * 60}ms`); });
   if (!('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches) {
     items.forEach(el => el.classList.add('in'));
@@ -412,13 +416,15 @@ const GROUP_DESC = {
 };
 const groupSlug = g => g.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const POPULAR = ['multichar', 'rbd', 'factorial', 'split', 'oneway', 'rsm'];
 const icon = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${GROUP_ICON[g] || GROUP_ICON['Basic Statistics']}</svg>`;
 
 function moduleCard(m) {
   return `<a class="mod-card" href="#${esc(m.id)}"><span class="mod-ic">${icon(m.group)}</span>
     <span class="mod-txt"><b>${esc(m.name)}</b><small>${esc(m.desc.length > 120 ? m.desc.slice(0, 117) + '…' : m.desc)}</small></span></a>`;
 }
+
+/** The landing page as the server rendered it (server.py, home_page.py); restored on every later visit. */
+let HOME_HTML = '';
 
 function showHome() {
   state.current = null;
@@ -429,69 +435,22 @@ function showHome() {
   $('#formCard').hidden = true;
   $('#out').hidden = true;
   openNav(false);
-  const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
-  const groups = [...new Set(state.modules.map(m => m.group))];
   const recent = state.modules.filter(m => store.get(draftKey(m.id)))
     .sort((a, b) => recentStamp(b.id) - recentStamp(a.id));
   const home = $('#home');
-  home.innerHTML = `
-    <div class="hero">
-      <div class="hero-text">
-        <p class="eyebrow">Free · No login · Nothing stored</p>
-        <h1>Statistics for agricultural research</h1>
-        <p class="lead">ANOVA, C.D. and thesis-ready tables for every common field design — in seconds.</p>
-        <div class="hero-search">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-          <input id="homeSearch" type="search" placeholder="What do you want to analyse?  e.g. split plot, heritability, t-test"
-            aria-label="Search analyses" autocomplete="off">
-        </div>
-        <div id="homeResults" class="home-results" hidden></div>
-        <div class="hero-actions">
-          <a class="btn" href="#multichar">Start analysing</a>
-          <a class="btn ghost" href="#which-test">Not sure which test?</a>
-          <a class="btn ghost" href="#examples">Example gallery</a>
-          <button type="button" class="btn ghost" data-home="browse">Browse all ${state.modules.length} analyses</button>
-        </div>
-      </div>
-      <div class="hero-art" aria-hidden="true">${heroArt()}</div>
-    </div>
-    <section class="home-sec tpl-card">
-      <div class="tpl-txt"><h2>One data sheet for the whole thesis</h2>
-        <p>Enter data once, one row per plot: factor columns, <b>Replication</b>, then one column per character — the
-          indexed layout GraphPad Prism imports. The designs (CRD, RBD, factorial, split, strip, split-split), the quick paste,
-          genetic parameters, correlations, path analysis, D², stability and the pooled analysis read it directly, and
-          <a href="#thesis">Thesis set</a> runs ANOVA, genetic parameters, correlations and path in one go. Have it as a Prism grouped table instead? Convert it in one step.</p></div>
-      <div class="tpl-actions"><a class="btn" href="/api/template" download>${ICON.template}Download Excel template</a>
-        <a class="btn ghost" href="#template">See the template</a>
-        <a class="btn ghost" href="#convert">Convert my data</a></div>
-    </section>
-    ${recent.length ? `<section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
-      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div></section>`
-      : `<section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
-      <div class="empty-state">${mascot('happy', 'lg')}<div><b>Nothing here yet</b>
-        <p>Pick an analysis below. Your unfinished drafts wait here, saved only in this browser.</p></div></div></section>`}
-    <section class="home-sec tone-popular"><h2>Popular analyses <span class="sec-tag">Most used</span></h2>
-      <div class="mod-grid">${POPULAR.filter(id => byId[id]).map(id => moduleCard(byId[id])).join('')}</div></section>
-    <section class="home-sec tone-all" id="allAnalyses"><h2>All analyses <span class="sec-tag">By section</span></h2>
-      <div class="cat-grid">${groups.filter(g => g !== TEMPLATE_GROUP).map(g => {
-        const n = state.modules.filter(m => m.group === g).length;
-        return `<a class="cat-card" href="#section/${groupSlug(g)}"><span class="cat-ic">${icon(g)}</span>
-          <span class="cat-txt"><b>${esc(g)}</b><small>${esc(GROUP_DESC[g] || '')}</small>
-          <span class="cat-more">${n} analyses →</span></span></a>`;
-      }).join('')}</div></section>
-    <section class="home-sec"><h2>How it works</h2>
-      <ol class="how">
-        <li><b>Enter your data</b><span>Paste cells from Excel, upload a CSV / Excel file, or drop it on the data box.</span></li>
-        <li><b>Analyse</b><span>Pick the design and options; the layout and mistakes are flagged before you run it.</span></li>
-        <li><b>Export</b><span>Thesis-ready tables and graphs to Excel, PDF, CSV, SVG or PNG — or copy into Word.</span></li>
-      </ol></section>
-`;
+  const first = home.dataset.ssr === '1';           // the server's landing page is already on screen: keep it
+  delete home.dataset.ssr;
+  if (!first) home.innerHTML = HOME_HTML;
+  if (recent.length) {
+    $('#homeRecent', home).innerHTML = `<h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
+      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div>`;
+  }
   home.hidden = false;
-  enter(home);
-  revealOnScroll(home);
+  if (!first) enter(home);
+  revealOnScroll(home, first);
   startHero();
   buildNav($('#search').value);
-  window.scrollTo(0, 0);
+  if (!first) window.scrollTo(0, 0);
 }
 
 /** '#section/<name>': every analysis of one section, as cards; the section opens in the menu too. */
@@ -848,13 +807,6 @@ async function showTemplate() {
 }
 
 /* ---------- hero: a slowly turning 3D response surface (yield over two factors) with readouts ---------- */
-function heroArt() {
-  return `<div class="hero-3d"><canvas id="heroCanvas"></canvas>
-    <span class="hero-chip c1"><b>p</b> &lt; 0.0001</span>
-    <span class="hero-chip c2"><b>R²</b> 0.97</span>
-    <span class="hero-chip c3"><b>C.D.</b> (5%) 1.48</span></div>`;
-}
-
 const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); const n = m ? parseInt(m[1], 16) : 0x1d7a3f; return [n >> 16, (n >> 8) & 255, n & 255]; };
 const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
 
@@ -875,14 +827,15 @@ function startHero() {
     const c = name => hexRgb(css(name));
     colors = { low: c('--s6'), mid: c('--s1'), high: c('--s2'), ink: c('--ink'), muted: c('--muted') };
   };
-  const size = () => {
-    const r = cv.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const size = r => {                         // r: the ResizeObserver's content box, so no forced layout read
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
     W = r.width; H = r.height;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   };
   const draw = t => {
     if (!cv.isConnected) { cancelAnimationFrame(raf); return; }
+    if (!W) { if (!still && visible) raf = requestAnimationFrame(draw); return; }   // not measured yet
     if (!colors || frame++ % 45 === 0) readColors();
     ctx.clearRect(0, 0, W, H);
     const az = still ? 0.75 : 0.6 + t * 0.00012, el = 0.92, s = Math.min(W, H) * 0.42, cx = W / 2, cy = H * 0.58;
@@ -935,8 +888,7 @@ function startHero() {
     ctx.beginPath(); ctx.arc(o[0], o[1], 3.4, 0, 7); ctx.fill();
     if (!still && visible) raf = requestAnimationFrame(draw);
   };
-  size();
-  new ResizeObserver(() => { size(); if (still || !visible) draw(0); }).observe(cv);
+  new ResizeObserver(([e]) => { size(e.contentRect); if (still || !visible) draw(0); }).observe(cv);
   new IntersectionObserver(([e]) => {
     visible = e.isIntersecting;
     cancelAnimationFrame(raf);
@@ -2873,13 +2825,16 @@ function bind() {
 }
 
 async function init() {
+  HOME_HTML = $('#home').innerHTML;
   applyTheme(savedTheme());
   setNavWidth(store.get('opstat-nav-w', NAV_W.def), false);
   $('#year').textContent = new Date().getFullYear();
   bind();
   try {
-    state.modules = await (await fetch('/api/modules')).json();
+    state.modules = await (await fetch(`/api/modules?v=${encodeURIComponent(APP_VERSION)}`)).json();
   } catch (e) {
+    $('#home').hidden = true;
+    $('#formCard').hidden = false;
     $('#formCard').innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>Could not load the analyses. Check your connection and reload the page.</div></div>`;
     return;
   }
@@ -2901,5 +2856,6 @@ function route() {
     else if (example) openExample(id);
   }
   else showHome();
+  document.documentElement.classList.remove('deep');
 }
 init();

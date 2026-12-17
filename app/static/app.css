@@ -846,3 +846,7 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 @media print { .sparkle, .run-loader { display: none; } }
 .toast.celebrate { background: var(--brand-deep); color: #fdfbe8; border: 2px solid var(--sprout); box-shadow: 3px 3px 0 var(--sprout); font-weight: 650; }
 .toast.celebrate .toast-btn { color: var(--sprout); }
+
+/* opened on a link to an analysis ('/#rbd'): the server's landing page stays hidden until app.js routes */
+.deep #home { display: none !important; }
+.deep #formCard[hidden] { display: block !important; }

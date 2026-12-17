@@ -351,3 +351,23 @@ def test_every_page_type_declares_search_friendly_icons():
     assert c.get("/static/icons/icon-192.png").status_code == 200
     manifest = c.get("/static/site.webmanifest").json()
     assert manifest["theme_color"] == "#14532d" and manifest["background_color"] == "#fdfbe8"
+
+
+def test_home_is_server_rendered(client):
+    """The landing page arrives as HTML, so it paints without layout shift and crawlers read it without JavaScript."""
+    page = client.get("/").text
+    assert '<body class="home">' in page and "{{home}}" not in page
+    home = re.search(r'<section id="home"[^>]*>(.*?)</main>', page, re.S).group(1)
+    assert "<h1>Statistics for agricultural research</h1>" in home
+    assert f"Browse all {len(IDS)} analyses" in home
+    for slug in ("experimental-designs", "plant-breeding-and-genetics", "non-parametric-tests"):
+        assert f'href="#section/{slug}"' in home
+    for mid in ("multichar", "rbd", "split"):
+        assert f'href="#{mid}"' in home
+    assert re.search(r'id="formCard"[^>]*hidden', page)                  # no "Loading analyses…" card on first paint
+
+
+def test_module_catalogue_is_cacheable_per_version(client):
+    from opstat_engine import __version__
+    assert "max-age" in client.get(f"/api/modules?v={__version__}").headers.get("cache-control", "")
+    assert "max-age" not in client.get("/api/modules?v=old").headers.get("cache-control", "")

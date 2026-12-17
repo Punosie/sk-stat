@@ -97,13 +97,19 @@
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest?v={{v}}">
 <link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/api/modules?v={{v}}" as="fetch" crossorigin>
 <link rel="stylesheet" href="/static/app.css?v={{v}}">
 <script>
   // apply the saved theme before first paint (no flash)
   try { const t = localStorage.getItem('opstat-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
 </script>
 </head>
-<body>
+<body class="home">
+<script>
+  // a link straight to an analysis or page ('/#rbd'): start in the app layout, not the landing page
+  if (location.hash && location.hash !== '#home') { document.body.classList.remove('home'); document.documentElement.classList.add('deep'); }
+</script>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <button class="icon-btn menu-btn" id="menuBtn" aria-label="Open analysis menu" aria-expanded="false" aria-controls="nav">
@@ -152,7 +158,7 @@
   <main id="main" tabindex="-1">
     <noscript>
       <section class="card">
-        <h1>SK Stat — free statistics for agricultural research</h1>
+        <h2>SK Stat — free statistics for agricultural research</h2>
         <p>ANOVA, SE(m), SE(d), C.D. and C.V. with thesis-ready tables for CRD, RBD, Latin square, factorial, split
           plot, strip plot and pooled designs; plant breeding and genetics analyses (heritability, genetic advance,
           correlation, path analysis, line × tester, diallel, stability, D²); non-parametric tests, PCA, probit, dose-response
@@ -177,8 +183,8 @@
           enable it in your browser to use the app.</p>
       </section>
     </noscript>
-    <section id="home" class="home" hidden aria-label="Home"></section>
-    <section class="card form-card" id="formCard" aria-live="polite"><p class="muted">Loading analyses…</p></section>
+    <section id="home" class="home" aria-label="Home" data-ssr="1">{{home}}</section>
+    <section class="card form-card" id="formCard" aria-live="polite" hidden><p class="muted">Loading analyses…</p></section>
     <section class="card results" id="out" hidden aria-label="Results"></section>
     <p id="srStatus" class="sr-only" role="status" aria-live="polite"></p>
   </main>

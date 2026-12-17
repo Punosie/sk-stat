@@ -15,6 +15,7 @@ import urllib.request
 import uuid
 from datetime import UTC, datetime
 from email.message import EmailMessage
+from functools import lru_cache
 from html import escape as html_escape
 from pathlib import Path
 
@@ -25,6 +26,7 @@ from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fileio import TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx, parse_upload
+from home_page import home_html
 from modules import BY_ID, catalog, explain_error_action
 from opstat_engine import __version__, writeup
 from opstat_engine.limits import check_text_size
@@ -361,7 +363,10 @@ class ExportRequest(BaseModel):
 
 
 @app.get("/api/modules")
-def list_modules():
+def list_modules(v: str | None = None):
+    # the page asks for '/api/modules?v=<version>' (and preloads it): that URL only changes with a release
+    if v == __version__:
+        return JSONResponse(catalog(), headers={"Cache-Control": "public, max-age=3600, s-maxage=86400"})
     return catalog()
 
 
@@ -586,7 +591,13 @@ def index():
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     gsv = f'<meta name="google-site-verification" content="{html_escape(GOOGLE_SITE_VERIFICATION)}">' \
         if GOOGLE_SITE_VERIFICATION else ""
-    return html.replace("{{v}}", __version__).replace("{{site}}", SITE_URL).replace("{{gsv}}", gsv)
+    return (html.replace("{{home}}", _home_markup()).replace("{{v}}", __version__).replace("{{site}}", SITE_URL)
+            .replace("{{gsv}}", gsv))
+
+
+@lru_cache(maxsize=1)
+def _home_markup() -> str:
+    return home_html()
 
 
 # ---- legal pages: one shell, one body file per page in static/legal/

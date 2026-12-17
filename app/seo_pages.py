@@ -89,6 +89,7 @@ class Pages:
         self.groups = list(dict.fromkeys(m["group"] for m in self.mods))
         self.by_slug = {group_slug(g): g for g in self.groups}
         self._examples: dict[str, str] = {}
+        self.og: dict[str, tuple[str, str]] = {}   # path -> (title, kicker) for the share image (og_image.py)
         # the data-sheet converter is a tool, not an analysis
         self.n_analyses = len([m for m in self.mods if m["group"] != "Data Sheet & Template"])
 
@@ -145,9 +146,12 @@ class Pages:
             {"@type": "ListItem", "position": i + 1, "name": t, **({"item": self.site + u} if u else {})}
             for i, (t, u) in enumerate(crumbs)]}
         scripts = "\n".join(ld_script(x) for x in [ld, *self.site_ld(), *(extra_ld or [])])
-        values = {"{{title}}": escape(full_title(title)), "{{description}}": escape(_short(description)),
+        kicker = crumbs[-2][0] if len(crumbs) >= 3 else crumbs[-1][0]
+        self.og[path] = (title, "SK Stat" if kicker == "Home" else kicker)
+        values = {"{{title}}": escape(full_title(title)), "{{og_image}}": f"{self.site}/og{path}.png?v={self.version}",
+                  "{{og_alt}}": escape(title), "{{description}}": escape(_short(description)),
                   "{{canonical}}": self.site + path, "{{site}}": self.site, "{{v}}": self.version, "{{nav}}": nav,
-                  "{{footer}}": site_footer(self.version, "legal-foot"),
+                  "{{footer}}": site_footer(self.version, "legal-foot", self.site + path),
                   "{{crumbs}}": crumb_html, "{{jsonld}}": scripts, "{{cta}}": self._cta(cta_mid)}
         page = self.shell
         for k, v in values.items():

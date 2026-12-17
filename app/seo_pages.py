@@ -23,6 +23,7 @@ from seo_content import (
     SECTION_META,
     SITE_NAME,
 )
+from site_footer import site_footer
 
 log = logging.getLogger("uvicorn.error")
 
@@ -146,6 +147,7 @@ class Pages:
         scripts = "\n".join(ld_script(x) for x in [ld, *self.site_ld(), *(extra_ld or [])])
         values = {"{{title}}": escape(full_title(title)), "{{description}}": escape(_short(description)),
                   "{{canonical}}": self.site + path, "{{site}}": self.site, "{{v}}": self.version, "{{nav}}": nav,
+                  "{{footer}}": site_footer(self.version, "legal-foot"),
                   "{{crumbs}}": crumb_html, "{{jsonld}}": scripts, "{{cta}}": self._cta(cta_mid)}
         page = self.shell
         for k, v in values.items():

@@ -93,6 +93,10 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.3", "17 December 2026", [
+        "A tidier footer with links grouped by what they are for. The note about drafts saved in your browser, with "
+        "Forget my data, now sits beside your drafts on the home page and under each analysis form.",
+    ]),
     ("0.5.2", "17 December 2026", [
         "The home page opens faster and no longer jumps while it loads: it now arrives ready from the server.",
     ]),

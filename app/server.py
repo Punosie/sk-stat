@@ -33,6 +33,7 @@ from opstat_engine.limits import check_text_size
 from pydantic import BaseModel
 from seo_guides import CONTENT_UPDATED, GUIDE
 from seo_pages import Pages
+from site_footer import site_footer
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 ROOT = Path(__file__).parent
@@ -591,7 +592,7 @@ def index():
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     gsv = f'<meta name="google-site-verification" content="{html_escape(GOOGLE_SITE_VERIFICATION)}">' \
         if GOOGLE_SITE_VERIFICATION else ""
-    return (html.replace("{{home}}", _home_markup()).replace("{{v}}", __version__).replace("{{site}}", SITE_URL)
+    return (html.replace("{{home}}", _home_markup()).replace("{{footer}}", site_footer(__version__)).replace("{{v}}", __version__).replace("{{site}}", SITE_URL)
             .replace("{{gsv}}", gsv))
 
 
@@ -609,11 +610,9 @@ CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
 def _legal_page(slug: str) -> str:
     folder = ROOT / "static" / "legal"
     nav = "".join(f'<a href="/{s}"{" aria-current=\"page\"" if s == slug else ""}>{t}</a>' for s, t in LEGAL.items())
-    footnav = '<a href="/analyses">Analyses</a><a href="/faq">FAQ</a>' + "".join(
-        f'<a href="/{s}">{t.split()[0] if s != "licenses" else "Licenses"}</a>' for s, t in LEGAL.items())
     page = (folder / "shell.html").read_text(encoding="utf-8")
     for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
-                       "{{nav}}": nav, "{{footnav}}": footnav, "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
+                       "{{nav}}": nav, "{{footer}}": site_footer(__version__, "legal-foot"), "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
                        "{{year}}": str(datetime.now().year), "{{v}}": __version__,
                        "{{canonical}}": f"{SITE_URL}/{slug}"}.items():
         page = page.replace(key, value)

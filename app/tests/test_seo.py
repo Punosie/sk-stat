@@ -384,3 +384,11 @@ def test_every_page_has_the_grouped_footer(client, path):
             assert f'href="{href}"' in foot, (path, href)
     assert "Shubhankar Kaushik &amp; Shashank Kaushik" in foot
     assert "Drafts are kept" not in foot and "data-forget" not in foot
+
+
+@pytest.mark.parametrize("host", ["sk-stat.vercel.app", "skstat.vercel.app"])
+def test_bing_verification_file_answers_on_every_host(client, host):
+    r = client.get("/BingSiteAuth.xml", headers={"host": host}, follow_redirects=False)
+    assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
+    assert re.search(r"<user>[0-9A-F]{32}</user>", r.text)
+    assert client.get("/faq", headers={"host": "skstat.vercel.app"}, follow_redirects=False).status_code == 301

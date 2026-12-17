@@ -168,11 +168,14 @@ def use_case_page(slug: str):
 
 # old or alternative addresses that should send visitors (and search engines) to the canonical site
 REDIRECT_HOSTS = {h.strip().lower() for h in os.environ.get("REDIRECT_HOSTS", "skstat.vercel.app").split(",") if h.strip()}
+VERIFY_PATHS = {"/BingSiteAuth.xml"}
 
 
 @app.middleware("http")
 async def canonical_host(request: Request, call_next):
-    if request.headers.get("host", "").split(":")[0].lower() in REDIRECT_HOSTS:
+    # search-engine ownership files answer on every host, so the alias can be verified as well as the main address
+    if (request.headers.get("host", "").split(":")[0].lower() in REDIRECT_HOSTS
+            and request.url.path not in VERIFY_PATHS and not request.url.path.startswith("/google")):
         target = SITE_URL + request.url.path + (f"?{request.url.query}" if request.url.query else "")
         return RedirectResponse(target, status_code=301)
     response = await call_next(request)
@@ -254,6 +257,15 @@ def indexnow_key(key: str):
     if not re.fullmatch(r"[0-9a-f]{32}", key) or not path.is_file():
         raise HTTPException(404, "Not found")
     return Response(path.read_text(encoding="utf-8").strip(), media_type="text/plain")
+
+
+@app.get("/BingSiteAuth.xml", include_in_schema=False)
+def bing_verification():
+    """Bing Webmaster Tools file verification (static/verify/BingSiteAuth.xml)."""
+    path = ROOT / "static" / "verify" / "BingSiteAuth.xml"
+    if not path.is_file():
+        raise HTTPException(404, "Not found")
+    return Response(path.read_text(encoding="utf-8"), media_type="application/xml")
 
 
 @app.get("/google{token}.html", include_in_schema=False)

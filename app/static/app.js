@@ -1049,13 +1049,30 @@ async function decodeShare(payload) {
   return obj;
 }
 
-async function shareLink() {
+/** A link that re-opens and re-runs the current analysis with these inputs, or null (toast shown) when too long. */
+async function shareUrl() {
   const m = state.current;
-  if (!m) return;
+  if (!m) return null;
   const d = defaults(m), vals = getValues(), changed = {};
   m.fields.forEach(f => { if (vals[f.name] !== String(d[f.name])) changed[f.name] = vals[f.name]; });
   const url = `${location.origin}${location.pathname}#${m.id}?s=${await encodeShare(changed)}`;
-  if (url.length > SHARE_MAX) { toast('This data is too large to share as a link. Export the results instead.'); return; }
+  if (url.length > SHARE_MAX) { toast('This data is too large to share as a link. Export the results instead.'); return null; }
+  return url;
+}
+
+/** Send the result link to WhatsApp (app on phones, WhatsApp Web on computers) with a short message. */
+async function shareWhatsApp(win) {
+  const url = await shareUrl();
+  if (!url) { win && win.close(); return; }
+  const text = `${state.current.name} results, made free with SK Stat (no login). Open the link to see and re-run them: ${url}`;
+  const wa = `https://wa.me/?text=${encodeURIComponent(text)}`;
+  if (win) { win.opener = null; win.location.href = wa; } else window.open(wa, '_blank', 'noopener');
+}
+
+async function shareLink() {
+  const m = state.current;
+  const url = await shareUrl();
+  if (!url) return;
   if (navigator.share && matchMedia('(pointer: coarse)').matches) {
     try { await navigator.share({ title: `${m.name} — SK Stat`, url }); return; }
     catch (e) { if (e && e.name === 'AbortError') return; /* otherwise copy instead */ }
@@ -2149,6 +2166,7 @@ function render(res, { scroll = true } = {}) {
       <button class="mini" data-act="copy-all">Copy all</button>
       ${WRITEUP_MODS.has(state.current.id) ? '<button class="mini" data-act="writeup" aria-expanded="false" aria-controls="writeup" title="Draft results, methods and references for your thesis, written from these numbers">Write-up</button>' : ''}
       <button class="mini" data-act="share" title="Copy a link that re-runs this analysis; your data travels inside the link">Share</button>
+      <button class="mini" data-act="whatsapp" title="Send the result link on WhatsApp; your data travels inside the link">WhatsApp</button>
       <button class="mini" data-act="xlsx">Excel</button>
       <button class="mini" data-act="csv">CSV</button>
       <button class="mini" data-act="print">Print / PDF</button>
@@ -2756,6 +2774,7 @@ function bind() {
     else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
       `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
     else if (act === 'share') shareLink();
+    else if (act === 'whatsapp') shareWhatsApp(window.open('', '_blank'));
     else if (act === 'fix-transform') assumptionFix('transform');
     else if (act === 'fix-nonpar') assumptionFix('nonpar');
     else if (act === 'writeup') toggleWriteup(b);

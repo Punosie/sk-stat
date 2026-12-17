@@ -3,6 +3,8 @@ columns by what they are for, with the authors' names on their own line."""
 from __future__ import annotations
 
 from datetime import datetime
+from html import escape
+from urllib.parse import quote
 
 GROUPS = [
     ("Analyse", [("/analyses", "All analyses"), ("/#which-test", "Which test?"), ("/#examples", "Examples"),
@@ -13,7 +15,20 @@ GROUPS = [
 ]
 
 
-def site_footer(version: str, extra_class: str = "") -> str:
+SHARE_TEXT = ("Free statistics for agri theses: ANOVA with C.D., SE(m) and C.V., split plot, heritability, path "
+              "analysis and more. No login: ")
+WA_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8 8 0 1 1 8 19.1z"/>'
+           '<path d="M9 9.5c.3 2 2.2 4.2 4.5 4.9l1.2-1.1 1.8.9-.4 1.6c-3.6.4-7.6-3.4-7.4-7.1l1.6-.4.8 1.8z"/></svg>')
+
+
+def share_link(url: str) -> str:
+    """'Share with your batch': opens WhatsApp (the app on phones, WhatsApp Web on computers) with a ready message."""
+    href = "https://wa.me/?text=" + quote(SHARE_TEXT + url, safe="")
+    return (f'<a class="sf-share" href="{escape(href)}" target="_blank" rel="noopener">{WA_ICON}'
+            "Share with your batch on WhatsApp</a>")
+
+
+def site_footer(version: str, extra_class: str = "", share_url: str = "https://sk-stat.vercel.app/") -> str:
     cols = "".join(
         f'<div class="sf-col"><p class="sf-h" id="sf-{title.lower().replace(" ", "-")}">{title}</p>'
         f'<ul aria-labelledby="sf-{title.lower().replace(" ", "-")}">'
@@ -25,6 +40,7 @@ def site_footer(version: str, extra_class: str = "") -> str:
     <div class="sf-about">
       <a class="sf-brand" href="/"><img src="/static/logo.svg?v={version}" width="22" height="22" alt="">SK Stat</a>
       <p>Free statistics for agricultural research. No login, nothing stored.</p>
+      {share_link(share_url)}
     </div>
     <nav class="sf-cols" aria-label="Site">{cols}</nav>
   </div>

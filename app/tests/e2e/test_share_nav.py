@@ -69,8 +69,8 @@ def test_result_survives_reload_and_forget_clears_it(app_page):
     expect(app_page.locator("#out h2")).not_to_be_empty()
     assert first_table(app_page) == table
     assert app_page.evaluate("Object.keys(sessionStorage).some(k => k.startsWith('opstat-last:'))")
-    app_page.locator("#forgetBtn").click()
-    app_page.locator("#forgetBtn").click()
+    app_page.locator("[data-forget] >> visible=true").click()
+    app_page.locator("[data-forget] >> visible=true").click()
     assert not app_page.evaluate("Object.keys(sessionStorage).some(k => k.startsWith('opstat-last:'))")
 
 

@@ -121,9 +121,11 @@ def home_html() -> str:
         <a class="btn ghost" href="#template">See the template</a>
         <a class="btn ghost" href="#convert">Convert my data</a></div>
     </section>
-    <section class="home-sec tone-recent" id="homeRecent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
-      <div class="empty-state">{MASCOT_HAPPY}<div><b>Nothing here yet</b>
-        <p>Pick an analysis below. Your unfinished drafts wait here, saved only in this browser.</p></div></div></section>
+    <section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
+      <div id="homeRecent"><div class="empty-state">{MASCOT_HAPPY}<div><b>Nothing here yet</b>
+        <p>Pick an analysis below. Your unfinished drafts wait here, saved only in this browser.</p></div></div></div>
+      <p class="drafts-note">Drafts are kept in this browser only. On a shared or lab computer, use
+        <button type="button" class="link-btn" data-forget>Forget my data</button> when you finish.</p></section>
     <section class="home-sec tone-popular"><h2>Popular analyses <span class="sec-tag">Most used</span></h2>
       <div class="mod-grid">{popular}</div></section>
     <section class="home-sec tone-all" id="allAnalyses"><h2>All analyses <span class="sec-tag">By section</span></h2>

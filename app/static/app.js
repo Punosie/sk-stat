@@ -447,8 +447,7 @@ function showHome() {
   delete home.dataset.ssr;
   if (!first) home.innerHTML = HOME_HTML;
   if (recent.length) {
-    $('#homeRecent', home).innerHTML = `<h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
-      <div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div>`;
+    $('#homeRecent', home).innerHTML = `<div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div>`;
   }
   home.hidden = false;
   if (!first) enter(home);
@@ -951,6 +950,8 @@ function select(id, { push = true, restore = true } = {}) {
         <span class="hint kbd-hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
       </div>
       <div id="err"></div>
+      <p class="drafts-note">Your inputs are saved as a draft in this browser only. On a shared or lab computer, use
+        <button type="button" class="link-btn" data-forget>Forget my data</button> when you finish.</p>
     </form>
     <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.tab,.dat,.xlsx,.xlsm,text/csv,text/plain" hidden>`;
   setValues(draft || defaults(m));
@@ -2632,7 +2633,7 @@ function bind() {
     if (e.target.closest('[data-home=browse]')) $('#allAnalyses').scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 
-  $('#forgetBtn').addEventListener('click', e => forgetMyData(e.currentTarget));
+  document.addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) forgetMyData(b); });
   const card = $('#formCard');
   card.addEventListener('submit', e => { e.preventDefault(); run(); });
   card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); queueRowPreview(); saveDraft(); });
@@ -2841,7 +2842,6 @@ async function init() {
   HOME_HTML = $('#home').innerHTML;
   applyTheme(savedTheme());
   setNavWidth(store.get('opstat-nav-w', NAV_W.def), false);
-  $('#year').textContent = new Date().getFullYear();
   bind();
   try {
     state.modules = await (await fetch(`/api/modules?v=${encodeURIComponent(APP_VERSION)}`)).json();

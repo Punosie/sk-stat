@@ -371,3 +371,16 @@ def test_module_catalogue_is_cacheable_per_version(client):
     from opstat_engine import __version__
     assert "max-age" in client.get(f"/api/modules?v={__version__}").headers.get("cache-control", "")
     assert "max-age" not in client.get("/api/modules?v=old").headers.get("cache-control", "")
+
+
+@pytest.mark.parametrize("path", ["/", "/faq", "/analyses", "/analyses/rbd", "/terms", "/about"])
+def test_every_page_has_the_grouped_footer(client, path):
+    from site_footer import GROUPS
+    page = client.get(path).text
+    foot = re.search(r'<footer class="site-foot[^"]*">(.*?)</footer>', page, re.S).group(1)
+    assert [t for t, _ in GROUPS] == re.findall(r'<p class="sf-h"[^>]*>(.*?)</p>', foot)
+    for _, links in GROUPS:
+        for href, _label in links:
+            assert f'href="{href}"' in foot, (path, href)
+    assert "Shubhankar Kaushik &amp; Shashank Kaushik" in foot
+    assert "Drafts are kept" not in foot and "data-forget" not in foot

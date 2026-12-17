@@ -392,3 +392,42 @@ def test_bing_verification_file_answers_on_every_host(client, host):
     assert r.status_code == 200 and r.headers["content-type"].startswith("application/xml")
     assert re.search(r"<user>[0-9A-F]{32}</user>", r.text)
     assert client.get("/faq", headers={"host": "skstat.vercel.app"}, follow_redirects=False).status_code == 301
+
+
+@pytest.mark.parametrize("path", ["/analyses/rbd", "/faq", "/analyses/section/experimental-designs", "/guides"])
+def test_content_pages_have_their_own_share_image(client, path):
+    page = client.get(path).text
+    img = re.search(r'<meta property="og:image" content="([^"]+)">', page).group(1)
+    assert f"/og{path}.png?v=" in img
+    assert re.search(r'<meta name="twitter:image" content="[^"]*/og' + re.escape(path), page)
+    r = client.get(img.split("sk-stat.vercel.app", 1)[-1])
+    assert r.status_code == 200 and r.headers["content-type"] == "image/png"
+    assert r.content[:8] == b"\x89PNG\r\n\x1a\n"
+    import io
+
+    from PIL import Image
+    assert Image.open(io.BytesIO(r.content)).size == (1200, 630)
+
+
+def test_share_images_exist_only_for_real_pages(client):
+    for bad in ("/og/anything-you-like.png", "/og/analyses/nope.png", "/og/faq.jpg", "/og/analyses/rbd"):
+        assert client.get(bad).status_code == 404, bad
+
+
+def test_footer_share_link_opens_whatsapp_with_the_page(client):
+    from urllib.parse import unquote
+    for path in ("/", "/analyses/rbd", "/terms"):
+        page = client.get(path).text
+        href = html.unescape(re.search(r'<a class="sf-share" href="([^"]+)"', page).group(1))
+        assert href.startswith("https://wa.me/?text=")
+        want = "/analyses/rbd" if path == "/analyses/rbd" else "/"
+        assert unquote(href).endswith("sk-stat.vercel.app" + want), unquote(href)
+
+
+def test_faq_answers_open_with_the_formula():
+    from seo_content import FAQ
+    qs = {q: a for q, a in FAQ}
+    assert len(FAQ) >= 20 and len(qs) == len(FAQ)
+    assert "SE(d) = √(2·EMS/r)" in qs["What is the difference between SE(m) and SE(d)?"]
+    assert "C.V. (%) = √EMS ÷ grand mean × 100" in qs["How is the coefficient of variation (C.V.) calculated in a field experiment?"]
+    assert "k = 2.06" in qs["How are heritability and genetic advance calculated?"]

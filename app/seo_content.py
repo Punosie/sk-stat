@@ -116,6 +116,46 @@ FAQ = [
     ("Is my data stored?",
      "No. Data is processed in memory to compute your results and is not stored on the server. Unfinished inputs are "
      "kept only in your own browser so you can come back to them. There are no cookies and no analytics."),
+    # questions students search for; each answer opens with the direct answer, then the formula or rule
+    ("What is the difference between SE(m) and SE(d)?",
+     "SE(m) is the standard error of one treatment mean, SE(m) = √(EMS/r); SE(d) is the standard error of the "
+     "difference between two treatment means, SE(d) = √(2·EMS/r) = √2 × SE(m), where EMS is the error mean square and "
+     "r the number of replications. Tables report mean ± SE(m); the critical difference uses SE(d): C.D. = t × SE(d)."),
+    ("How is the coefficient of variation (C.V.) calculated in a field experiment?",
+     "C.V. (%) = √EMS ÷ grand mean × 100, where EMS is the error mean square from the ANOVA. It measures the "
+     "experimental error relative to the mean, so a lower C.V. means a more precise trial. SK Stat reports it with "
+     "every ANOVA."),
+    ("When should I use CRD instead of RBD?",
+     "Use a completely randomized design (CRD) when the experimental units are uniform, as in a laboratory, growth "
+     "chamber or pot experiment. Use a randomized block design (RBD) when the units vary in one direction, as in most "
+     "field trials: each block groups similar plots, and the block effect is removed from the error."),
+    ("What does NS (non-significant) mean in an ANOVA table?",
+     "NS means the calculated F value is smaller than the table F value at the 5% level (p > 0.05), so the data give "
+     "no evidence that the treatments differ. The means are then not separated with the C.D.; it is usual to write "
+     "NS in place of the C.D. value."),
+    ("Which transformation should I use for percentage or count data?",
+     "Use the arcsine (angular) transformation, sin⁻¹√p, for percentages, especially when many values fall below 30% "
+     "or above 70%. Use the square root, √(x + 0.5), for small counts and data with zeros, and log₁₀(x + 1) when the "
+     "standard deviation grows with the mean. Run the ANOVA on the transformed values and report the original means."),
+    ("Should I use LSD (C.D.), DMRT or Tukey for comparing means?",
+     "Use LSD (the C.D.) for a few planned comparisons, DMRT when your journal or department expects letter groups "
+     "in the agricultural style, and Tukey HSD when you compare every pair of many treatments and want to keep the "
+     "overall error rate at 5%. LSD finds the most differences and Tukey the fewest."),
+    ("How are heritability and genetic advance calculated?",
+     "Broad-sense heritability h² (%) = σ²g ÷ σ²p × 100, the share of phenotypic variance that is genetic. Genetic "
+     "advance GA = k × σp × h², with k = 2.06 at 5% selection intensity, and GA as % of mean = GA ÷ mean × 100. High "
+     "heritability with high genetic advance suggests additive gene action and that simple selection will work."),
+    ("What is the difference between GCV and PCV?",
+     "GCV = σg ÷ mean × 100 measures genetic variability and PCV = σp ÷ mean × 100 measures total variability, so PCV "
+     "is always at least as large as GCV. A small gap between them means the environment has little effect on the "
+     "trait, so selection on the phenotype is reliable."),
+    ("Does SK Stat work on a mobile phone?",
+     "Yes. SK Stat runs in any modern browser on a phone, tablet or computer, with nothing to install. You can paste "
+     "data copied from Excel or Google Sheets, upload a CSV or Excel file, and download the results."),
+    ("How do I cite SK Stat in my thesis?",
+     "Use the citation on the Cite page (sk-stat.vercel.app/cite), which gives the reference in APA style and as "
+     "BibTeX with the version number, and a sentence for your methods. Name the analysis you ran, for example: "
+     "“Data were analysed as an RBD using SK Stat”, with the version from the Cite page."),
 ]
 
 
@@ -246,9 +286,9 @@ META = {
 INDEX_META = ("All Analyses: Free Agricultural & Life-Science Statistics",
               "Every SK Stat analysis, free: experimental designs (CRD, RBD, split plot), plant breeding, "
               "non-parametric tests, probit, survival and trial planning.")
-FAQ_META = ("SK Stat FAQ: C.D. in RBD, ANOVA, Split Plot",
-            "Answers about SK Stat: free ANOVA, critical difference (C.D.) in RBD, split plot, many characters at once, "
-            "breeding analyses and thesis export.")
+FAQ_META = ("FAQ: C.D., SE(m), C.V., Heritability & ANOVA | SK Stat",
+            "Answers with formulas: critical difference (C.D.) in RBD, SE(m) vs SE(d), C.V., transformations, LSD vs "
+            "DMRT vs Tukey, heritability, GCV and PCV.")
 SECTION_META = {
     "Data Sheet & Template": ("Data Sheet & Template: One Row per Plot for ANOVA",
                               "The standard SK Stat data sheet, one row per plot, with an Excel template and a converter "

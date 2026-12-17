@@ -28,6 +28,7 @@ from fastapi.staticfiles import StaticFiles
 from fileio import TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx, parse_upload
 from home_page import home_html
 from modules import BY_ID, catalog, explain_error_action
+from og_image import render as render_og
 from opstat_engine import __version__, writeup
 from opstat_engine.limits import check_text_size
 from pydantic import BaseModel
@@ -275,6 +276,39 @@ def google_verification(token: str):
     if not re.fullmatch(r"[0-9a-f]{8,32}", token) or not path.is_file():
         raise HTTPException(404, "Not found")
     return Response(path.read_text(encoding="utf-8"), media_type="text/html")
+
+
+@app.get("/og/{path:path}", include_in_schema=False)
+def og_image_png(path: str):
+    """The share-preview image of one content page (/og/analyses/rbd.png for /analyses/rbd). Only pages that exist
+    are drawn, with their own title, so the address cannot be used to make images of arbitrary text."""
+    if not path.endswith(".png"):
+        raise HTTPException(404, "Not found")
+    page = "/" + path[:-4]
+    if page not in SEO.og:
+        try:
+            _render_for_og(page)
+        except HTTPException:
+            pass
+    if page not in SEO.og:
+        raise HTTPException(404, "Not found")
+    title, kicker = SEO.og[page]
+    return Response(render_og(title, kicker), media_type="image/png",
+                    headers={"Cache-Control": "public, max-age=86400, s-maxage=604800"})
+
+
+def _render_for_og(page: str) -> None:
+    """Render a content page once so that its title is known (Pages._page records it)."""
+    if page == "/faq":
+        SEO.faq()
+    elif page == "/analyses":
+        SEO.index()
+    elif page.startswith("/analyses/section/"):
+        SEO.section(page.rsplit("/", 1)[-1])
+    elif page.startswith("/analyses/"):
+        SEO.analysis(page.rsplit("/", 1)[-1])
+    else:
+        CONTENT.render(page)
 
 
 @app.get("/analyses", response_class=HTMLResponse, include_in_schema=False)
@@ -604,7 +638,7 @@ def index():
     html = (ROOT / "static" / "index.html").read_text(encoding="utf-8")
     gsv = f'<meta name="google-site-verification" content="{html_escape(GOOGLE_SITE_VERIFICATION)}">' \
         if GOOGLE_SITE_VERIFICATION else ""
-    return (html.replace("{{home}}", _home_markup()).replace("{{footer}}", site_footer(__version__)).replace("{{v}}", __version__).replace("{{site}}", SITE_URL)
+    return (html.replace("{{home}}", _home_markup()).replace("{{footer}}", site_footer(__version__, share_url=SITE_URL + "/")).replace("{{v}}", __version__).replace("{{site}}", SITE_URL)
             .replace("{{gsv}}", gsv))
 
 
@@ -624,7 +658,7 @@ def _legal_page(slug: str) -> str:
     nav = "".join(f'<a href="/{s}"{" aria-current=\"page\"" if s == slug else ""}>{t}</a>' for s, t in LEGAL.items())
     page = (folder / "shell.html").read_text(encoding="utf-8")
     for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
-                       "{{nav}}": nav, "{{footer}}": site_footer(__version__, "legal-foot"), "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
+                       "{{nav}}": nav, "{{footer}}": site_footer(__version__, "legal-foot", SITE_URL + "/"), "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
                        "{{year}}": str(datetime.now().year), "{{v}}": __version__,
                        "{{canonical}}": f"{SITE_URL}/{slug}"}.items():
         page = page.replace(key, value)

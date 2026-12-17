@@ -93,6 +93,12 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.4", "17 December 2026", [
+        "Share a result on WhatsApp in one tap, and share SK Stat with your batch from the bottom of any page.",
+        "Links to guides and analyses now show their own preview picture when shared.",
+        "Ten more answers in the FAQ: SE(m) and SE(d), C.V., transformations, LSD, DMRT or Tukey, heritability, GCV "
+        "and PCV.",
+    ]),
     ("0.5.3", "17 December 2026", [
         "A tidier footer with links grouped by what they are for. The note about drafts saved in your browser, with "
         "Forget my data, now sits beside your drafts on the home page and under each analysis form.",

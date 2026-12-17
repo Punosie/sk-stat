@@ -93,6 +93,9 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.2", "17 December 2026", [
+        "The home page opens faster and no longer jumps while it loads: it now arrives ready from the server.",
+    ]),
     ("0.5.1", "16 December 2026", [
         "The section links at the top of long results now jump to the section instead of opening the home page.",
         "Every page offers the sprout icon in the sizes search engines use, and the browser theme colour matches the "

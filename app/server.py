@@ -228,7 +228,7 @@ def _not_found_page() -> str:
 <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/app.css?v={__version__}"><link rel="stylesheet" href="/static/legal/legal.css?v={__version__}">
+<link rel="stylesheet" href="/assets/legal.css?v={__version__}">
 <script src="/static/theme-init.js?v={__version__}"></script>
 </head><body class="legal-body">
 <header class="legal-top"><a class="legal-brand" href="/"><img src="/static/logo.svg?v={__version__}" width="26" height="26" alt="">SK Stat</a>
@@ -640,6 +640,33 @@ def writeup_text(module_id: str, req: AnalyzeRequest):
         return writeup.build(res)
     except ValueError as e:
         return JSONResponse({"detail": f"Input problem: {e}"}, status_code=400)
+
+
+# ---- stylesheets: one minified file per kind of page instead of two or three render-blocking requests
+CSS_BUNDLES = {"app": ["app.css"], "legal": ["app.css", "legal/legal.css"],
+               "page": ["app.css", "legal/legal.css", "seo/seo.css"]}
+
+
+def minify_css(css: str) -> str:
+    """Conservative: drop comments, collapse whitespace, trim around braces and semicolons. Never touches ':' or ','
+    (selectors like 'a :hover' and media queries keep their meaning)."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"\s+", " ", css)
+    css = re.sub(r"\s*([{};])\s*", r"\1", css)
+    return css.replace(";}", "}").strip()
+
+
+@lru_cache(maxsize=len(CSS_BUNDLES))
+def css_bundle(name: str) -> str:
+    return minify_css("\n".join((ROOT / "static" / f).read_text(encoding="utf-8") for f in CSS_BUNDLES[name]))
+
+
+@app.get("/assets/{name}.css", include_in_schema=False)
+def stylesheet(name: str, v: str | None = None):
+    if name not in CSS_BUNDLES:
+        raise HTTPException(404, "Not found")
+    cache = "public, max-age=31536000, immutable" if v == __version__ else "public, max-age=3600"
+    return Response(css_bundle(name), media_type="text/css; charset=utf-8", headers={"Cache-Control": cache})
 
 
 @app.get("/favicon.ico", include_in_schema=False)

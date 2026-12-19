@@ -484,3 +484,27 @@ def test_brand_link_name_matches_its_text(client):
     page = client.get("/").text
     brand = re.search(r'<a class="brand"[^>]*>', page).group(0)
     assert 'href="/"' in brand and "aria-label" not in brand
+
+
+@pytest.mark.parametrize("path,bundle", [("/", "app"), ("/analyses/rbd", "page"), ("/faq", "page"), ("/terms", "legal")])
+def test_one_stylesheet_per_page(client, path, bundle):
+    page = client.get(path).text
+    sheets = re.findall(r'<link rel="stylesheet" href="([^"]+)">', page)
+    assert len(sheets) == 1 and sheets[0].startswith(f"/assets/{bundle}.css?v="), sheets
+    r = client.get(sheets[0])
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
+    assert "immutable" in r.headers["cache-control"]
+    assert "/*" not in r.text and "\n" not in r.text
+
+
+def test_css_bundle_keeps_every_rule(client):
+    import server
+    for name, files in server.CSS_BUNDLES.items():
+        src = re.sub(r"/\*.*?\*/", "", "".join((server.ROOT / "static" / f).read_text(encoding="utf-8") for f in files),
+                     flags=re.S)
+        assert _squash(src) == _squash(server.css_bundle(name)), name
+    assert client.get("/assets/nope.css").status_code == 404
+
+
+def _squash(css):
+    return re.sub(r"\s", "", css).replace(";}", "}")

@@ -327,7 +327,6 @@ KEYWORDS = ("agricultural statistics, free statistics software, ANOVA online, RB
 # long-form guides for the main analysis pages live in seo_guides.py (worked examples are computed by the engine)
 from seo_guides import CONTENT_UPDATED, CONTENT_UPDATED_TEXT, GUIDE  # noqa: E402,F401
 
-
 # extra guidance on section pages that list only a few analyses (keeps them useful and above "thin page" size);
 # trusted HTML, rendered under the section's cards
 SECTION_BODY = {

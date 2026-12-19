@@ -444,3 +444,12 @@ def test_no_orphan_pages(client):
         linked |= {h for h in re.findall(r'href="(/[^"#?]*)', client.get(path).text) if h != path}
     linked |= set(re.findall(r'href="(/[^"#?]*)', client.get("/").text))
     assert paths - linked - {"/"} == set()
+
+
+@pytest.mark.parametrize("path", ["/", "/analyses/rbd", "/faq", "/guides", "/terms"])
+def test_fonts_preloaded_to_avoid_layout_shift(client, path):
+    page = client.get(path).text
+    for font in ("InterVariable.woff2", "SpaceGrotesk.woff2"):
+        assert re.search(rf'<link rel="preload" href="/static/fonts/{font}" as="font" type="font/woff2" crossorigin>', page)
+    css = client.get("/static/app.css").text
+    assert '"Inter Fallback"' in css and "size-adjust" in css

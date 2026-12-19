@@ -1,23 +1,23 @@
 # Graph Report - sk-stat  (2026-12-19)
 
 ## Corpus Check
-- 86 files · ~177,504 words
+- 86 files · ~177,610 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1556 nodes · 3561 edges · 85 communities (76 shown, 9 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 33 edges (avg confidence: 0.56)
+- 1559 nodes · 3563 edges · 88 communities (76 shown, 12 thin omitted)
+- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 34 edges (avg confidence: 0.57)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `0971fe8c`
+- Built from commit: `441b8680`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - app.js
 - thesis.py
-- add_assumption_checks
+- assumptions.py
 - test_realdata.py
 - test_ui.py
 - nonparametric.py
@@ -65,7 +65,7 @@
 - test_inputs.py
 - agent_discovery.py
 - toast
-- test_engine.py
+- compare.py
 - rbd
 - test_char_tabs.py
 - fileio.py
@@ -82,7 +82,7 @@
 - SK Stat: what to build next (pick the numbers you want)
 - SEO audit (SK Stat)
 - e2e/test_assumptions.py
-- split_plot
+- test_engine.py
 - parse
 - HeadAsGet
 - not_found_handler
@@ -90,7 +90,7 @@
 - Request
 - __init__.py
 - convert.py
-- _load_env
+- missing_latin
 - _per_env
 - webmcp.js
 - feedback
@@ -99,11 +99,14 @@
 - og_image_png
 - Path
 - parametrize
+- .grid
+- Path
+- parametrize
 
 ## God Nodes (most connected - your core abstractions)
 1. `Result` - 84 edges
 2. `bind()` - 62 edges
-3. `Example` - 50 edges
+3. `Example` - 48 edges
 4. `load()` - 48 edges
 5. `tsv()` - 43 edges
 6. `sig_mark()` - 39 edges
@@ -127,19 +130,19 @@
 ## Import Cycles
 - None detected.
 
-## Communities (85 total, 9 thin omitted)
+## Communities (88 total, 12 thin omitted)
 
 ### Community 0 - "app.js"
 Cohesion: 0.07
 Nodes (49): alignNum(), animateCharts(), attachNesting(), attachSE(), b64urlDecode(), b64urlEncode(), cellClass(), chartItems() (+41 more)
 
 ### Community 1 - "thesis.py"
-Cohesion: 0.13
-Nodes (17): Plots, ndarray, The same plots with only value column i., Combinations x replications of the (single) value column., character_blocks(), _complete(), _env_axis(), environment_blocks() (+9 more)
+Cohesion: 0.16
+Nodes (15): Plots, The same plots with only value column i., character_blocks(), _complete(), _env_axis(), environment_blocks(), is_sheet(), pick_names() (+7 more)
 
-### Community 2 - "add_assumption_checks"
-Cohesion: 0.21
-Nodes (11): add_assumption_checks(), compute_checks(), ndarray, Assumption checks for the main design analyses: normality of the residuals (Shap, (statistic, p) or (nan, nan) when the test cannot be computed (too few or consta, Tukey's one-degree-of-freedom test for non-additivity of a treatments x blocks t, Rows [test, statistic, p, verdict] for residuals (any shape) and observations gr, Insert the 'Assumption checks' table (and its note) right after the ANOVA table (+3 more)
+### Community 2 - "assumptions.py"
+Cohesion: 0.24
+Nodes (9): compute_checks(), ndarray, Assumption checks for the main design analyses: normality of the residuals (Shap, (statistic, p) or (nan, nan) when the test cannot be computed (too few or consta, Tukey's one-degree-of-freedom test for non-additivity of a treatments x blocks t, Rows [test, statistic, p, verdict] for residuals (any shape) and observations gr, _safe(), tukey_nonadditivity() (+1 more)
 
 ### Community 3 - "test_realdata.py"
 Cohesion: 0.12
@@ -154,8 +157,8 @@ Cohesion: 0.11
 Nodes (27): _clean(), _exact_two_sided(), friedman(), kruskal_wallis(), mann_whitney(), _mann_whitney_counts(), ndarray, Non-parametric (distribution-free) tests.  - Mann-Whitney U test (two independ (+19 more)
 
 ### Community 6 - "Content"
-Cohesion: 0.06
-Nodes (28): Glossary of the terms used in SK Stat results: (id, term, definition in HTML, re, clean_qa(), Content, _list(), plain(), Path, _qa_html(), Site pages beyond the analyses: /about, /contact, /validation, /cite, /changelog (+20 more)
+Cohesion: 0.05
+Nodes (34): Comparison pages (/compare/<slug>) and use-case pages (/use-cases/<slug>).  Co, Glossary of the terms used in SK Stat results: (id, term, definition in HTML, re, clean_qa(), Content, _list(), plain(), Path, _qa_html() (+26 more)
 
 ### Community 7 - "server.py"
 Cohesion: 0.10
@@ -167,15 +170,15 @@ Nodes (28): field_layout(), power_analysis(), Planning a field trial before it i
 
 ### Community 9 - "modules.py"
 Cohesion: 0.06
-Nodes (32): info_for(), options_for(), Text behind the ⓘ button of every input field: what the field means and what to, {value: {"desc": ..., "example": ...}} for a drop-down., _accept_headings(), catalog(), _control(), _counts() (+24 more)
+Nodes (33): info_for(), options_for(), Text behind the ⓘ button of every input field: what the field means and what to, {value: {"desc": ..., "example": ...}} for a drop-down., _accept_headings(), catalog(), _control(), _counts() (+25 more)
 
 ### Community 10 - "prism.py"
-Cohesion: 0.13
-Nodes (21): A significance mark ('**', '*', 'NS', ...) that remembers its p value, so the re, Sig, _4pl(), dose_response(), _effect_coding(), _km(), _pairwise(), ndarray (+13 more)
+Cohesion: 0.15
+Nodes (15): A significance mark ('**', '*', 'NS', ...) that remembers its p value, so the re, Sig, _4pl(), dose_response(), _km(), _pairwise(), Advanced analyses with publication graphs: column statistics and normality, outl, All-pairs multiple comparisons with pooled variance. Returns (rows, number of co (+7 more)
 
 ### Community 11 - "test_advanced.py"
-Cohesion: 0.07
-Nodes (58): dunnett_cdf(), _dunnett_crit(), dunnett_pvalue(), P(max_i |T_i| < d) for treatment/control sample-size ratios r_i = n_i / n_0 and, Two-sided adjusted p-value for an observed |t| statistic., Two-sided Dunnett critical value d with P(max|T_i| < d) = conf., identify(), multi_character() (+50 more)
+Cohesion: 0.06
+Nodes (64): dunnett_cdf(), _dunnett_crit(), dunnett_pvalue(), P(max_i |T_i| < d) for treatment/control sample-size ratios r_i = n_i / n_0 and, Two-sided adjusted p-value for an observed |t| statistic., Two-sided Dunnett critical value d with P(max|T_i| < d) = conf., identify(), multi_character() (+56 more)
 
 ### Community 12 - "SK Stat"
 Cohesion: 0.09
@@ -183,15 +186,15 @@ Nodes (20): Code of conduct, Contributing, Pull requests, Reporting bugs and req
 
 ### Community 13 - "build"
 Cohesion: 0.08
-Nodes (53): build(), _cd_for(), _cvs(), _design(), _effect_sentences(), _effects(), _grid_means(), _group_tables() (+45 more)
+Nodes (55): build(), _cd_for(), _cvs(), _design(), _effect_sentences(), _effects(), _grid_means(), _group_tables() (+47 more)
 
 ### Community 14 - "_fit_title"
 Cohesion: 0.42
 Nodes (8): _fit_title(), _font(), Share-preview images (Open Graph, 1200 x 630) drawn per page, so a link to /anal, The largest size at which the title fits in three lines (shortened with an ellip, render(), _wrap(), FreeTypeFont, ImageDraw
 
 ### Community 15 - "test_agent_ready.py"
-Cohesion: 0.14
-Nodes (8): _call(), Doors for AI agents (isitagentready.com checks): Link headers, markdown pages, c, _rpc(), test_mcp_handshake_and_tools(), test_mcp_list_and_describe(), test_mcp_run_matches_http_api(), test_prefers_markdown(), parametrize
+Cohesion: 0.16
+Nodes (6): _call(), Doors for AI agents (isitagentready.com checks): Link headers, markdown pages, c, _rpc(), test_mcp_handshake_and_tools(), test_mcp_list_and_describe(), test_mcp_run_matches_http_api()
 
 ### Community 16 - "Audit"
 Cohesion: 0.10
@@ -210,8 +213,8 @@ Cohesion: 0.10
 Nodes (23): chi_contingency(), correlation(), descriptive(), _r_crit(), Basic statistics: descriptive, t-tests, chi-square, correlation, regression, tra, columns: each inner list is one variable., Multiple linear regression Y = b0 + b1 X1 + ... (simple when one X)., regression() (+15 more)
 
 ### Community 20 - "designs.py"
-Cohesion: 0.08
-Nodes (49): clean_ss(), A sum of squares obtained by subtraction comes out as ±1e-13 when the true value, t_crit(), _add_comparison(), _anova_rows(), augmented_rbd(), crd(), factorial() (+41 more)
+Cohesion: 0.10
+Nodes (38): add_assumption_checks(), Insert the 'Assumption checks' table (and its note) right after the ANOVA table, clean_ss(), A sum of squares obtained by subtraction comes out as ±1e-13 when the true value, t_crit(), _add_comparison(), _anova_rows(), augmented_rbd() (+30 more)
 
 ### Community 21 - "run"
 Cohesion: 0.21
@@ -271,7 +274,7 @@ Nodes (6): esc(), group_slug(), home_html(), _icon(), module_card(), The landing
 
 ### Community 38 - "test_seo.py"
 Cohesion: 0.06
-Nodes (30): Comparison pages (/compare/<slug>) and use-case pages (/use-cases/<slug>).  Co, Words people (and AI assistants) search with: other names for each analysis, and, _description(), _ld_blocks(), parametrize, Search-engine pages: titles and descriptions fit search results, META ids exist,, The site never links the owner's GitHub (third-party attributions on /licenses p, Google wants a stable icon URL at least 48 px; every page type declares the same (+22 more)
+Nodes (30): test_prefers_markdown(), _description(), _ld_blocks(), Search-engine pages: titles and descriptions fit search results, META ids exist,, The site never links the owner's GitHub (third-party attributions on /licenses p, Google wants a stable icon URL at least 48 px; every page type declares the same, The landing page arrives as HTML, so it paints without layout shift and crawlers, Every sitemap page is linked from at least one other page (the footer, the home (+22 more)
 
 ### Community 39 - "test_share_nav.py"
 Cohesion: 0.31
@@ -279,15 +282,15 @@ Nodes (7): analyse(), first_table(), open_module(), Share links, Back/Forward be
 
 ### Community 40 - "test_reference_genetics.py"
 Cohesion: 0.22
-Nodes (12): _ls_reference(), _lxt_reference(), parametrize, Independent references for the plant-breeding modules: genetic parameters and co, Griffing (1956) estimators are least squares for y_ij = mu + g_i + g_j + (s_ij +, (MS genotypes, MS error, r) of a genotype x replication matrix, via statsmodels, _rbd_ms(), test_eberhart_russell_b_t_and_deviation_f() (+4 more)
+Nodes (13): _ls_reference(), _lxt_reference(), parametrize, Independent references for the plant-breeding modules: genetic parameters and co, Griffing (1956) estimators are least squares for y_ij = mu + g_i + g_j + (s_ij +, (MS genotypes, MS error, r) of a genotype x replication matrix, via statsmodels, _rbd_ms(), test_diallel_standard_errors_and_model2_components() (+5 more)
 
 ### Community 41 - "bind"
 Cohesion: 0.10
 Nodes (31): afterPrint(), applyTheme(), beforePrint(), bind(), bindNavResizer(), chartWidth(), choosePick(), closePicks() (+23 more)
 
 ### Community 42 - "test_reference_designs.py"
-Cohesion: 0.37
-Nodes (12): _expect(), _plain(), Independent checks of SE(m), SE(d), C.D. (5% and 1%), Cochran-Cox weighted t and, terms: (weight, E, df); SE(d) = sqrt(2 sum(w E) / n); t' = sum(w E t_df) / sum(w, _se_rows(), test_crd_equal_replication(), test_latin_square_se_cd(), test_rbd_se_cd_and_relative_efficiency() (+4 more)
+Cohesion: 0.33
+Nodes (13): _expect(), _plain(), Independent checks of SE(m), SE(d), C.D. (5% and 1%), Cochran-Cox weighted t and, terms: (weight, E, df); SE(d) = sqrt(2 sum(w E) / n); t' = sum(w E t_df) / sum(w, _se_rows(), test_crd_equal_replication(), test_crd_unequal_replication_pairwise_cd(), test_latin_square_se_cd() (+5 more)
 
 ### Community 44 - "SK Stat — SEO keyword map (Dec 2026)"
 Cohesion: 0.29
@@ -313,13 +316,13 @@ Nodes (9): _describe(), install(), McpServer, prefers_markdown(), _q_values(), M
 Cohesion: 0.16
 Nodes (19): blobToB64(), download(), downloadChart(), downloadCSV(), downloadSheet(), downloadXLSX(), exportToast(), fileStem() (+11 more)
 
-### Community 50 - "test_engine.py"
-Cohesion: 0.10
-Nodes (32): _absorb(), compare_means(), critical_values(), letter_groups(), _letters_for(), letters_from_significance(), _pairwise_significance(), _range_cdf() (+24 more)
+### Community 50 - "compare.py"
+Cohesion: 0.13
+Nodes (26): _absorb(), compare_means(), critical_values(), letter_groups(), _letters_for(), letters_from_significance(), _pairwise_significance(), _range_cdf() (+18 more)
 
 ### Community 51 - "rbd"
-Cohesion: 0.28
-Nodes (16): matrix: rows = treatments, columns = replications (blocks)., rbd(), assert_rows(), checks(), expected(), long_frame(), Assumption checks (Shapiro-Wilk, Levene, Bartlett, Tukey non-additivity) against, test_crd_checks_match_statsmodels_and_scipy() (+8 more)
+Cohesion: 0.25
+Nodes (17): matrix: rows = treatments, columns = replications (blocks)., rbd(), assert_rows(), checks(), expected(), long_frame(), Assumption checks (Shapiro-Wilk, Levene, Bartlett, Tukey non-additivity) against, test_constant_data_does_not_crash() (+9 more)
 
 ### Community 53 - "fileio.py"
 Cohesion: 0.14
@@ -327,11 +330,11 @@ Nodes (19): _as_number(), _cell_text(), _check_xlsx_zip(), data_sheet_xlsx(), _d
 
 ### Community 54 - "labels"
 Cohesion: 0.12
-Nodes (30): eberhart_russell(), envs: either one t x r block per environment (replicated data), or a single geno, f_test(), labels(), rbd_core(), _components(), diallel(), _diallel_cells() (+22 more)
+Nodes (29): eberhart_russell(), envs: either one t x r block per environment (replicated data), or a single geno, f_test(), labels(), rbd_core(), _components(), diallel(), _diallel_cells() (+21 more)
 
 ### Community 55 - "test_reference_basic.py"
-Cohesion: 0.14
-Nodes (17): chi_goodness(), transform(), grubbs(), Iterative two-sided Grubbs' test (extreme studentized deviate)., parametrize, Independent reference checks for the basic and non-parametric modules. Every com, Engine p values are shown to 4 dp, or as '< 0.0001' when below that., NIST handbook 1.3.5.17 example: G = 2.4687 and critical value 2.0317 (alpha 0.05 (+9 more)
+Cohesion: 0.16
+Nodes (15): chi_goodness(), transform(), grubbs(), Iterative two-sided Grubbs' test (extreme studentized deviate)., parametrize, Independent reference checks for the basic and non-parametric modules. Every com, Engine p values are shown to 4 dp, or as '< 0.0001' when below that., NIST handbook 1.3.5.17 example: G = 2.4687 and critical value 2.0317 (alpha 0.05 (+7 more)
 
 ### Community 56 - "e2e/test_writeup.py"
 Cohesion: 0.50
@@ -373,13 +376,13 @@ Nodes (6): 1. Crawl audit: local first, then live, 2. Lighthouse (lab performanc
 Cohesion: 0.60
 Nodes (5): analyse(), open_module(), Assumption checks table and its one-click fixes in the browser., test_failed_check_offers_fixes_that_carry_the_data(), test_rbd_example_shows_assumption_checks()
 
-### Community 67 - "split_plot"
-Cohesion: 0.25
-Nodes (8): Cochran-Cox weighted t for comparisons involving two error terms:     t' = (w1*, Split plot in RBD. Rows = main x sub combinations, main factor (A) varying slowe, Strip plot (split block) in RBD. Same layout as split plot: rows A1B1..A1Bb, A2B, split_plot(), strip_plot(), _weighted_t(), test_split_plot_error_terms(), test_strip_plot_error_terms()
+### Community 67 - "test_engine.py"
+Cohesion: 0.18
+Nodes (11): long_rbd(), parametrize, Cross-checks the engine against statsmodels / scipy reference implementations., test_crd_unequal_vs_scipy(), test_factorial_three_factor_vs_statsmodels(), test_latin_square(), test_line_tester_effects_sum_to_zero(), test_pooled_rbd_runs() (+3 more)
 
 ### Community 68 - "parse"
-Cohesion: 0.14
-Nodes (15): _plots(), The plots of a long-format sheet, or None when the data is a plain grid of numbe, _cell(), _fmt(), _is_rep_heading(), _natural(), parse(), The standard data sheet: one row per plot — factor columns, a Replication column (+7 more)
+Cohesion: 0.16
+Nodes (13): _cell(), _fmt(), _is_rep_heading(), _natural(), parse(), The standard data sheet: one row per plot — factor columns, a Replication column, Return the plots if `text` is a long-format sheet with label columns, else None, Replication', 'Rep.', 'Block' ... but not 'R1' (a replication's own column in a (+5 more)
 
 ### Community 70 - "not_found_handler"
 Cohesion: 0.40
@@ -401,9 +404,9 @@ Nodes (9): SK Stat statistical engine., _fieller(), _fit(), probit(), ndarray, P
 Cohesion: 0.25
 Nodes (13): _blocks(), _char_names(), _factor_names(), _ints(), _level_names(), _names(), _numeric_block(), Convert data in any of the usual layouts into the standard data sheet (one row p (+5 more)
 
-### Community 76 - "_load_env"
-Cohesion: 0.67
-Nodes (3): _load_env(), Read KEY=value lines from a local .env file (never committed) into the environme, Path
+### Community 76 - "missing_latin"
+Cohesion: 0.25
+Nodes (14): _iterate_missing(), _ls_fit(), _missing_cells(), missing_latin(), missing_rbd(), _pairwise_sed(), ndarray, Latin square with missing plots (NaN cells). (+6 more)
 
 ### Community 77 - "_per_env"
 Cohesion: 0.25
@@ -432,22 +435,22 @@ Nodes (4): og_image_png(), The share-preview image of one content page (/og/anal
 ## Knowledge Gaps
 - **57 isolated node(s):** `store`, `ICON`, `state`, `FB_PROMPT`, `GROUP_ICON` (+52 more)
   These have ≤1 connection - possible missing edges or undocumented components.
-- **9 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+- **12 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Result` connect `Result` to `thesis.py`, `add_assumption_checks`, `test_realdata.py`, `nonparametric.py`, `test_planning.py`, `prism.py`, `test_advanced.py`, `build`, `designs.py`, `breeding.py`, `test_inputs.py`, `test_engine.py`, `rbd`, `labels`, `test_reference_basic.py`, `common.py`, `test_exports.py`, `test_longform.py`, `split_plot`, `__init__.py`, `convert.py`, `_per_env`?**
-  _High betweenness centrality (0.061) - this node is a cross-community bridge._
-- **Why does `Example` connect `Example` to `test_seo.py`?**
+- **Why does `Result` connect `Result` to `thesis.py`, `assumptions.py`, `test_realdata.py`, `nonparametric.py`, `test_planning.py`, `prism.py`, `test_advanced.py`, `build`, `designs.py`, `breeding.py`, `test_inputs.py`, `compare.py`, `rbd`, `labels`, `test_reference_basic.py`, `common.py`, `test_exports.py`, `test_longform.py`, `__init__.py`, `convert.py`, `missing_latin`, `_per_env`?**
+  _High betweenness centrality (0.075) - this node is a cross-community bridge._
+- **Why does `_sheet()` connect `Audit` to `modules.py`?**
   _High betweenness centrality (0.025) - this node is a cross-community bridge._
-- **Why does `tsv()` connect `test_realdata.py` to `parse`, `modules.py`, `test_inputs.py`, `test_longform.py`, `test_thesis_sheet.py`?**
-  _High betweenness centrality (0.021) - this node is a cross-community bridge._
+- **Why does `_long()` connect `Audit` to `modules.py`?**
+  _High betweenness centrality (0.025) - this node is a cross-community bridge._
 - **Are the 4 inferred relationships involving `bind()` (e.g. with `afterPrint()` and `beforePrint()`) actually correct?**
   _`bind()` has 4 INFERRED edges - model-reasoned connections that need verification._
 - **What connects `store`, `ICON`, `state` to the rest of the system?**
   _57 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.07102040816326531 - nodes in this community are weakly interconnected._
-- **Should `thesis.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.12987012987012986 - nodes in this community are weakly interconnected._
+- **Should `test_realdata.py` be split into smaller, more focused modules?**
+  _Cohesion score 0.12462189957652753 - nodes in this community are weakly interconnected._

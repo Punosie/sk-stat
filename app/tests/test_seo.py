@@ -223,6 +223,9 @@ def test_internal_links_resolve(client):
         for href, frag in set(re.findall(r'href="(/[^"#?]*)(#[^"]*)?"', page)):
             if href.startswith("/static/") or href in ("/", ""):
                 continue
+            if href.startswith("/.well-known/") or href == "/llms.txt":     # machine files: not in the sitemap
+                assert client.get(href).status_code == 200, (path, href)
+                continue
             assert href in paths or href in ("/api/template", "/favicon.ico"), (path, href)
             if href == "/glossary" and frag:
                 assert frag[1:] in anchors, (path, frag)

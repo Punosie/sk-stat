@@ -25,3 +25,9 @@ graphify-out/*
 .DS_Store
 Thumbs.db
 .vercel
+
+# secrets: never commit env files (the example template stays tracked)
+.env
+.env.*
+*.env
+!.env.example

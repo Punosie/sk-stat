@@ -19,6 +19,7 @@ from functools import lru_cache
 from html import escape as html_escape
 from pathlib import Path
 
+import agent_discovery
 import numpy as np
 from content_pages import Content
 from fastapi import FastAPI, HTTPException, Request
@@ -112,9 +113,11 @@ CRAWLERS = ["Googlebot", "Bingbot", "DuckDuckBot", "Applebot", "GPTBot", "OAI-Se
 
 @app.get("/robots.txt", include_in_schema=False)
 def robots():
-    rules = "Allow: /\nDisallow: /api/\nDisallow: /feedback\n"
+    # Content Signals (contentsignals.org): the site is free to read, cite, answer from and learn from
+    rules = "Content-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\nDisallow: /api/\nDisallow: /feedback\n"
     named = "".join(f"User-agent: {bot}\n" for bot in CRAWLERS)
-    return Response(f"{named}{rules}\nUser-agent: *\n{rules}\nSitemap: {SITE_URL}/sitemap.xml\n",
+    return Response(f"{named}{rules}\nUser-agent: *\n{rules}\nSitemap: {SITE_URL}/sitemap.xml\n"
+                    f"Agentmap: {SITE_URL}/.well-known/ai-catalog.json\n",
                     media_type="text/plain")
 
 
@@ -669,6 +672,21 @@ for _slug in LEGAL:
     app.add_api_route(f"/{_slug}", (lambda s: lambda: HTMLResponse(_legal_page(s)))(_slug), methods=["GET"],
                       include_in_schema=False)
 
+
+def _run_for_agents(module_id: str, fields: dict[str, str]) -> tuple[int, dict]:
+    """The MCP server's run_analysis: the same path and messages as POST /api/analyze."""
+    try:
+        res = analyze(module_id, AnalyzeRequest(fields=fields))
+    except HTTPException as e:
+        return e.status_code, {"detail": e.detail}
+    if isinstance(res, JSONResponse):
+        return res.status_code, json.loads(res.body)
+    return 200, res
+
+
+# ---- AI agents: Link headers, markdown pages, API / AI catalogues, agent skill, MCP server (agent_discovery.py)
+AGENTS = agent_discovery.install(app, site=SITE_URL, version=__version__, catalog=catalog, run=_run_for_agents,
+                                 home_markdown=lambda: SEO.llms(extra=CONTENT.llms_lines()))
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 

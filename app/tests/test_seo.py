@@ -434,3 +434,13 @@ def test_faq_answers_open_with_the_formula():
     assert "SE(d) = √(2·EMS/r)" in qs["What is the difference between SE(m) and SE(d)?"]
     assert "C.V. (%) = √EMS ÷ grand mean × 100" in qs["How is the coefficient of variation (C.V.) calculated in a field experiment?"]
     assert "k = 2.06" in qs["How are heritability and genetic advance calculated?"]
+
+
+def test_no_orphan_pages(client):
+    """Every sitemap page is linked from at least one other page (the footer, the home page or a hub)."""
+    paths = set(_sitemap_paths(client))
+    linked = set()
+    for path in paths:
+        linked |= {h for h in re.findall(r'href="(/[^"#?]*)', client.get(path).text) if h != path}
+    linked |= set(re.findall(r'href="(/[^"#?]*)', client.get("/").text))
+    assert paths - linked - {"/"} == set()

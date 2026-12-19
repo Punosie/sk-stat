@@ -9,6 +9,9 @@ from urllib.parse import quote
 GROUPS = [
     ("Analyse", [("/analyses", "All analyses"), ("/#which-test", "Which test?"), ("/#examples", "Examples"),
                  ("/#template", "Data template")]),
+    ("Made for", [("/use-cases/students-thesis", "Thesis students"), ("/use-cases/agronomy-field-trials", "Field trials"),
+                      ("/use-cases/plant-breeding", "Plant breeders"), ("/use-cases/biology-lab", "Biology labs"),
+                      ("/use-cases/research-graphs", "Research graphs")]),
     ("Learn", [("/guides", "Guides"), ("/faq", "FAQ"), ("/glossary", "Glossary"), ("/validation", "Validation")]),
     ("SK Stat", [("/about", "About"), ("/cite", "Cite"), ("/changelog", "Changelog"), ("/contact", "Contact")]),
     ("Legal", [("/terms", "Terms"), ("/privacy", "Privacy"), ("/disclaimer", "Disclaimer"), ("/licenses", "Licenses")]),
@@ -28,10 +31,14 @@ def share_link(url: str) -> str:
             "Share with your batch on WhatsApp</a>")
 
 
+def _slug(title: str) -> str:
+    return "".join(ch if ch.isalnum() else "-" for ch in title.lower())
+
+
 def site_footer(version: str, extra_class: str = "", share_url: str = "https://sk-stat.vercel.app/") -> str:
     cols = "".join(
-        f'<div class="sf-col"><p class="sf-h" id="sf-{title.lower().replace(" ", "-")}">{title}</p>'
-        f'<ul aria-labelledby="sf-{title.lower().replace(" ", "-")}">'
+        f'<div class="sf-col"><p class="sf-h" id="sf-{_slug(title)}">{escape(title)}</p>'
+        f'<ul aria-labelledby="sf-{_slug(title)}">'
         + "".join(f'<li><a href="{href}">{label}</a></li>' for href, label in links) + "</ul></div>"
         for title, links in GROUPS)
     cls = f"site-foot {extra_class}".strip()

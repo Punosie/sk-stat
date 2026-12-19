@@ -9,6 +9,7 @@ import re
 from html import escape
 from pathlib import Path
 
+from content_compare import USE_CASES
 from content_glossary import GLOSSARY
 from content_guides import GUIDES
 from modules import catalog
@@ -170,6 +171,9 @@ class Pages:
             mods = [m for m in self.mods if m["group"] == g]
             body.append(f'<h2><a href="/analyses/section/{group_slug(g)}">{escape(g)}</a></h2>'
                         f'<p>{escape(GROUP_DESC.get(g, ""))}</p><div class="seo-grid">{"".join(map(self._card, mods))}</div>')
+        body.append('<h2>Who SK Stat is for</h2><div class="seo-grid">' + "".join(
+            f'<a class="seo-card" href="/use-cases/{escape(c["slug"])}"><b>{escape(c["h1"])}</b>'
+            f'<small>{escape(_short(c["intro"], 140))}</small></a>' for c in USE_CASES) + "</div>")
         return self._page("/analyses", INDEX_META[0], INDEX_META[1],
                           "\n".join(body), [("Home", "/"), ("Analyses", None)], "")
 

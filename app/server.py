@@ -116,8 +116,9 @@ def robots():
     # Content Signals (contentsignals.org): the site is free to read, cite, answer from and learn from
     rules = "Content-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\nDisallow: /api/\nDisallow: /feedback\n"
     named = "".join(f"User-agent: {bot}\n" for bot in CRAWLERS)
-    return Response(f"{named}{rules}\nUser-agent: *\n{rules}\nSitemap: {SITE_URL}/sitemap.xml\n"
-                    f"Agentmap: {SITE_URL}/.well-known/ai-catalog.json\n",
+    # the AI catalogue is found at /.well-known/ai-catalog.json and through the home page's Link header; an Agentmap:
+    # line here would only add a directive that Lighthouse's robots.txt check reports as unknown
+    return Response(f"{named}{rules}\nUser-agent: *\n{rules}\nSitemap: {SITE_URL}/sitemap.xml\n",
                     media_type="text/plain")
 
 

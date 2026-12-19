@@ -19,10 +19,12 @@ def _rpc(client, method, params=None, rid=1):
     return body
 
 
-def test_robots_has_content_signals_and_agentmap(client):
+def test_robots_has_content_signals_and_only_known_extras(client):
     text = client.get("/robots.txt").text
     assert text.count("Content-Signal: search=yes, ai-input=yes, ai-train=yes") == 2
-    assert re.search(r"^Agentmap: https?://\S+/\.well-known/ai-catalog\.json$", text, re.M)
+    # Lighthouse calls unknown directives errors: Content-Signal is the one extra we keep (agent-readiness)
+    directives = {line.split(":", 1)[0].strip().lower() for line in text.splitlines() if ":" in line}
+    assert directives <= {"user-agent", "allow", "disallow", "sitemap", "content-signal"}
     # every directive still sits under a User-agent group
     assert text.startswith("User-agent:")
 

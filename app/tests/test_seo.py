@@ -434,3 +434,77 @@ def test_faq_answers_open_with_the_formula():
     assert "SE(d) = √(2·EMS/r)" in qs["What is the difference between SE(m) and SE(d)?"]
     assert "C.V. (%) = √EMS ÷ grand mean × 100" in qs["How is the coefficient of variation (C.V.) calculated in a field experiment?"]
     assert "k = 2.06" in qs["How are heritability and genetic advance calculated?"]
+
+
+def test_no_orphan_pages(client):
+    """Every sitemap page is linked from at least one other page (the footer, the home page or a hub)."""
+    paths = set(_sitemap_paths(client))
+    linked = set()
+    for path in paths:
+        linked |= {h for h in re.findall(r'href="(/[^"#?]*)', client.get(path).text) if h != path}
+    linked |= set(re.findall(r'href="(/[^"#?]*)', client.get("/").text))
+    assert paths - linked - {"/"} == set()
+
+
+@pytest.mark.parametrize("path", ["/", "/analyses/rbd", "/faq", "/guides", "/terms"])
+def test_fonts_preloaded_to_avoid_layout_shift(client, path):
+    page = client.get(path).text
+    for font in ("InterVariable.woff2", "SpaceGrotesk.woff2"):
+        assert re.search(rf'<link rel="preload" href="/static/fonts/{font}" as="font" type="font/woff2" crossorigin>', page)
+    css = client.get("/static/app.css").text
+    assert '"Inter Fallback"' in css and "size-adjust" in css
+
+
+def test_section_pages_are_not_thin(client):
+    from seo_pages import group_slug
+    for g in {m["group"] for m in catalog()}:
+        page = client.get(f"/analyses/section/{group_slug(g)}").text
+        article = re.search(r'<article class="legal-doc seo-doc">(.*?)</article>', page, re.S).group(1)
+        words = len(re.findall(r"\w+", re.sub(r"<[^>]+>", " ", article)))
+        assert words >= 250, (g, words)
+
+
+@pytest.mark.parametrize("slug", ["terms", "privacy", "disclaimer", "licenses"])
+def test_legal_pages_have_social_tags(client, slug):
+    page = client.get(f"/{slug}").text
+    for tag in ("og:title", "og:description", "og:image", "og:url", "twitter:card"):
+        assert re.search(rf'<meta (property|name)="{tag}" content="[^"{{}}]+">', page), (slug, tag)
+    assert re.search(rf'<meta property="og:url" content="https?://[^"]+/{slug}">', page)
+
+
+def test_trailing_slash_moves_permanently(client):
+    r = client.get("/analyses/", follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"] == "/analyses"
+    r = client.get("/faq/?x=1", follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"] == "/faq?x=1"
+    assert client.get("/", follow_redirects=False).status_code == 200
+
+
+def test_brand_link_name_matches_its_text(client):
+    page = client.get("/").text
+    brand = re.search(r'<a class="brand"[^>]*>', page).group(0)
+    assert 'href="/"' in brand and "aria-label" not in brand
+
+
+@pytest.mark.parametrize("path,bundle", [("/", "app"), ("/analyses/rbd", "page"), ("/faq", "page"), ("/terms", "legal")])
+def test_one_stylesheet_per_page(client, path, bundle):
+    page = client.get(path).text
+    sheets = re.findall(r'<link rel="stylesheet" href="([^"]+)">', page)
+    assert len(sheets) == 1 and sheets[0].startswith(f"/assets/{bundle}.css?v="), sheets
+    r = client.get(sheets[0])
+    assert r.status_code == 200 and r.headers["content-type"].startswith("text/css")
+    assert "immutable" in r.headers["cache-control"]
+    assert "/*" not in r.text and "\n" not in r.text
+
+
+def test_css_bundle_keeps_every_rule(client):
+    import server
+    for name, files in server.CSS_BUNDLES.items():
+        src = re.sub(r"/\*.*?\*/", "", "".join((server.ROOT / "static" / f).read_text(encoding="utf-8") for f in files),
+                     flags=re.S)
+        assert _squash(src) == _squash(server.css_bundle(name)), name
+    assert client.get("/assets/nope.css").status_code == 404
+
+
+def _squash(css):
+    return re.sub(r"\s", "", css).replace(";}", "}")

@@ -326,3 +326,97 @@ KEYWORDS = ("agricultural statistics, free statistics software, ANOVA online, RB
 
 # long-form guides for the main analysis pages live in seo_guides.py (worked examples are computed by the engine)
 from seo_guides import CONTENT_UPDATED, CONTENT_UPDATED_TEXT, GUIDE  # noqa: E402,F401
+
+# extra guidance on section pages that list only a few analyses (keeps them useful and above "thin page" size);
+# trusted HTML, rendered under the section's cards
+SECTION_BODY = {
+    "Data Sheet & Template": """
+<h2>Why one row per plot</h2>
+<p>The standard SK Stat sheet holds one row per plot (experimental unit): first the factor columns (Treatment, or
+Variety and Nitrogen in a factorial), then a Replication column, then one column for each character you measured
+(yield, plant height, days to flowering and so on). Most field books and Excel sheets already look like this, and the
+same sheet feeds every design analysis: CRD, RBD, Latin square, factorial, split plot, strip plot and the multi-character
+run.</p>
+<h2>Converting other layouts</h2>
+<p>If your data are in a treatments × replications table, a GraphPad Prism grouped table or a wide sheet with one column
+per replication, the converter reshapes them into the standard sheet and shows the Prism grouped-table view beside it.
+Open the result in any analysis with one click, or download it as an Excel file.</p>
+<h2>Tips for a clean sheet</h2>
+<ul>
+<li>Keep a single heading row and give treatments clear names (T1, T2 or variety names).</li>
+<li>Never type 0 for a missing plot: 0 is read as a measured value. Use the
+<a href="/analyses/missrbd">missing plot analysis for RBD</a> or <a href="/analyses/misslsd">Latin square</a>.</li>
+<li>Keep one experiment per sheet; analyse seasons or locations together with the pooled analysis.</li>
+</ul>
+<p>Next: <a href="/guides/rbd-anova-step-by-step">RBD ANOVA, step by step</a> ·
+<a href="/guides/critical-difference-cd">how the critical difference is calculated</a>.</p>""",
+    "Basic Statistics": """
+<h2>Which test for which question</h2>
+<ul>
+<li>Summarise each character first with <a href="/analyses/descriptive">descriptive statistics</a>: mean, SD, SE, C.V.,
+skewness and kurtosis.</li>
+<li>Compare one mean with a standard value: <a href="/analyses/t1">one-sample t-test</a>. Compare two independent groups:
+<a href="/analyses/t2">two-sample t-test</a>, which checks the variances with an F test and gives both the pooled and the
+Welch t. Before and after on the same plants or animals: <a href="/analyses/tpaired">paired t-test</a>.</li>
+<li>Counts in categories: <a href="/analyses/chisq">chi-square test of independence</a> for an r × c table (with Yates'
+correction for 2 × 2), or <a href="/analyses/chigof">goodness of fit</a> to test a ratio such as Mendel's 9:3:3:1.</li>
+<li>Relationships between characters: <a href="/analyses/corr">correlation matrix</a> with p values, and
+<a href="/analyses/regression">linear or multiple regression</a> of one character on others.</li>
+</ul>
+<h2>Before an ANOVA</h2>
+<p>Percentages, counts and scores often break the normality and equal-variance assumptions of ANOVA.
+<a href="/analyses/transform">Data transformation</a> applies the square-root, logarithmic or angular (arcsine)
+transformation so the analysis is valid; report means on the original scale.</p>
+<p>Read next: <a href="/guides/choosing-a-data-transformation">choosing a data transformation</a> ·
+<a href="/guides/arcsine-transformation-excel">arcsine transformation in Excel</a> ·
+<a href="/guides/normality-test-before-anova">normality test before ANOVA</a>.</p>""",
+    "Non-parametric Tests": """
+<h2>When to use a non-parametric test</h2>
+<p>Use these tests when the data are ranks or scores (disease scores, sensory ratings, 0-9 scales), when a few extreme
+values dominate, or when measurements stay clearly non-normal even after a transformation. They compare ranks rather than
+means, so outliers matter less; the price is somewhat lower power than the t-test or ANOVA when the assumptions of those
+tests do hold.</p>
+<h2>Which test replaces which</h2>
+<ul>
+<li>Two independent groups: <a href="/analyses/mannwhitney">Mann-Whitney U</a> instead of the two-sample t-test.</li>
+<li>Two paired measurements on the same units: <a href="/analyses/wilcoxon">Wilcoxon signed-rank</a> instead of the
+paired t-test.</li>
+<li>Three or more independent groups: <a href="/analyses/kruskal">Kruskal-Wallis H</a> instead of one-way ANOVA (CRD).</li>
+<li>Treatments in blocks or replications: <a href="/analyses/friedman">Friedman</a> instead of the RBD ANOVA.</li>
+</ul>
+<p>Not sure your data need one? Check first with a <a href="/guides/normality-test-before-anova">normality test before
+ANOVA</a> and see whether a <a href="/guides/choosing-a-data-transformation">transformation</a> fixes the problem. Worked
+example: <a href="/guides/mann-whitney-u-test-step-by-step">Mann-Whitney U test, step by step</a>.</p>""",
+    "Multivariate & Other": """
+<h2>Partial correlation and principal components</h2>
+<p>When many characters are measured on the same genotypes, simple correlations can mislead because characters move
+together. <a href="/analyses/pcorr">Partial correlation</a> gives the association between two characters with all the
+others held constant, each with its t-test. <a href="/analyses/pca">Principal component analysis</a> condenses many
+correlated characters into a few components: eigenvalues show how much of the variation each component explains, and the
+loadings show which characters drive it. SK Stat runs PCA on the correlation matrix, so characters measured on different
+scales count equally.</p>
+<h2>Probit analysis for LD50 and LC50</h2>
+<p>For bioassays, where insects, pathogens or weeds are exposed to a range of doses and you count how many respond out of
+how many tested, <a href="/analyses/probit">probit analysis</a> fits Finney's maximum-likelihood probit regression and
+gives LD50 and LD90 with 95% fiducial limits and a heterogeneity chi-square. If the control also shows mortality, apply
+Abbott's correction.</p>
+<p>Step by step: <a href="/guides/probit-ld50">probit analysis for LD50 and LC50</a> ·
+<a href="/guides/genotypic-phenotypic-correlation">genotypic and phenotypic correlation</a>.</p>""",
+    "Planning, Simulation & 3D": """
+<h2>Plan the trial before you sow</h2>
+<ul>
+<li><a href="/analyses/layout">Field layout and randomization</a> randomizes a CRD, RBD, Latin square, split plot or
+factorial RBD and gives the field sketch, a coloured field map and a field book to record data in.</li>
+<li><a href="/analyses/power">Replications and power</a> tells you how many replications you need to detect a difference
+of a given size at the C.V. you expect, from the exact power of the ANOVA F test and the LSD (C.D.) test, confirmed by
+simulation.</li>
+<li><a href="/analyses/rsm">Response surface (3D)</a> fits a second-order surface for two factors, such as nitrogen and
+phosphorus rates, tests lack of fit and finds the stationary point (a maximum, minimum or saddle): the best combination
+between the tested levels, not only the best level you happened to test.</li>
+</ul>
+<h2>Why planning pays</h2>
+<p>Too few replications is the commonest reason a real treatment difference comes out non-significant, and a layout
+randomized and written down before sowing protects the trial against bias. A few minutes here can save a season.</p>
+<p>Read next: <a href="/guides/replications-for-field-trials">how many replications a field trial needs</a> ·
+<a href="/guides/choosing-an-experimental-design">choosing an experimental design</a>.</p>""",
+}

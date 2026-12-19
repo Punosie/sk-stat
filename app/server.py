@@ -116,8 +116,9 @@ def robots():
     # Content Signals (contentsignals.org): the site is free to read, cite, answer from and learn from
     rules = "Content-Signal: search=yes, ai-input=yes, ai-train=yes\nAllow: /\nDisallow: /api/\nDisallow: /feedback\n"
     named = "".join(f"User-agent: {bot}\n" for bot in CRAWLERS)
-    return Response(f"{named}{rules}\nUser-agent: *\n{rules}\nSitemap: {SITE_URL}/sitemap.xml\n"
-                    f"Agentmap: {SITE_URL}/.well-known/ai-catalog.json\n",
+    # the AI catalogue is found at /.well-known/ai-catalog.json and through the home page's Link header; an Agentmap:
+    # line here would only add a directive that Lighthouse's robots.txt check reports as unknown
+    return Response(f"{named}{rules}\nUser-agent: *\n{rules}\nSitemap: {SITE_URL}/sitemap.xml\n",
                     media_type="text/plain")
 
 
@@ -170,6 +171,18 @@ def use_case_page(slug: str):
     return _content_page(f"/use-cases/{slug}")
 
 
+@app.middleware("http")
+async def no_trailing_slash(request: Request, call_next):
+    """'/analyses/' and the like move permanently (308) to the address without the slash, so search engines keep one
+    URL per page (Starlette's own slash redirect is a temporary 307)."""
+    path = request.url.path
+    if (request.method in ("GET", "HEAD") and len(path) > 1 and path.endswith("/")
+            and not path.startswith(("/static/", "/api/", "/.well-known/"))):
+        target = path.rstrip("/") + (f"?{request.url.query}" if request.url.query else "")
+        return RedirectResponse(target, status_code=308)
+    return await call_next(request)
+
+
 # old or alternative addresses that should send visitors (and search engines) to the canonical site
 REDIRECT_HOSTS = {h.strip().lower() for h in os.environ.get("REDIRECT_HOSTS", "skstat.vercel.app").split(",") if h.strip()}
 VERIFY_PATHS = {"/BingSiteAuth.xml"}
@@ -215,7 +228,7 @@ def _not_found_page() -> str:
 <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/app.css?v={__version__}"><link rel="stylesheet" href="/static/legal/legal.css?v={__version__}">
+<link rel="stylesheet" href="/assets/legal.css?v={__version__}">
 <script src="/static/theme-init.js?v={__version__}"></script>
 </head><body class="legal-body">
 <header class="legal-top"><a class="legal-brand" href="/"><img src="/static/logo.svg?v={__version__}" width="26" height="26" alt="">SK Stat</a>
@@ -629,6 +642,33 @@ def writeup_text(module_id: str, req: AnalyzeRequest):
         return JSONResponse({"detail": f"Input problem: {e}"}, status_code=400)
 
 
+# ---- stylesheets: one minified file per kind of page instead of two or three render-blocking requests
+CSS_BUNDLES = {"app": ["app.css"], "legal": ["app.css", "legal/legal.css"],
+               "page": ["app.css", "legal/legal.css", "seo/seo.css"]}
+
+
+def minify_css(css: str) -> str:
+    """Conservative: drop comments, collapse whitespace, trim around braces and semicolons. Never touches ':' or ','
+    (selectors like 'a :hover' and media queries keep their meaning)."""
+    css = re.sub(r"/\*.*?\*/", "", css, flags=re.S)
+    css = re.sub(r"\s+", " ", css)
+    css = re.sub(r"\s*([{};])\s*", r"\1", css)
+    return css.replace(";}", "}").strip()
+
+
+@lru_cache(maxsize=len(CSS_BUNDLES))
+def css_bundle(name: str) -> str:
+    return minify_css("\n".join((ROOT / "static" / f).read_text(encoding="utf-8") for f in CSS_BUNDLES[name]))
+
+
+@app.get("/assets/{name}.css", include_in_schema=False)
+def stylesheet(name: str, v: str | None = None):
+    if name not in CSS_BUNDLES:
+        raise HTTPException(404, "Not found")
+    cache = "public, max-age=31536000, immutable" if v == __version__ else "public, max-age=3600"
+    return Response(css_bundle(name), media_type="text/css; charset=utf-8", headers={"Cache-Control": cache})
+
+
 @app.get("/favicon.ico", include_in_schema=False)
 def favicon():
     # browsers ask for /favicon.ico regardless of the <link> tags
@@ -663,7 +703,7 @@ def _legal_page(slug: str) -> str:
     for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
                        "{{nav}}": nav, "{{footer}}": site_footer(__version__, "legal-foot", SITE_URL + "/"), "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
                        "{{year}}": str(datetime.now().year), "{{v}}": __version__,
-                       "{{canonical}}": f"{SITE_URL}/{slug}"}.items():
+                       "{{canonical}}": f"{SITE_URL}/{slug}", "{{site}}": SITE_URL}.items():
         page = page.replace(key, value)
     return page
 

@@ -21,7 +21,7 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "app_agent_discovery_q_values",
-      "community": 75,
+      "community": 70,
       "community_name": "prefers_markdown",
       "norm_label": "_q_values()"
     },
@@ -32,7 +32,7 @@
       "source_location": "L49",
       "_origin": "ast",
       "id": "app_agent_discovery_prefers_markdown",
-      "community": 75,
+      "community": 70,
       "community_name": "prefers_markdown",
       "norm_label": "prefers_markdown()"
     },
@@ -406,7 +406,7 @@
       "source_location": "L50",
       "_origin": "ast",
       "id": "app_agent_discovery_rationale_50",
-      "community": 75,
+      "community": 70,
       "community_name": "prefers_markdown",
       "norm_label": "true when the client names text/markdown and ranks it at least as high as text/h"
     },
@@ -7413,7 +7413,7 @@
       "source_location": "L659",
       "_origin": "ast",
       "id": "app_server_legal_page",
-      "community": 70,
+      "community": 68,
       "community_name": "site_footer",
       "norm_label": "_legal_page()"
     },
@@ -7743,7 +7743,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_site_footer",
-      "community": 70,
+      "community": 68,
       "community_name": "site_footer",
       "norm_label": "site_footer.py"
     },
@@ -7754,7 +7754,7 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "app_site_footer_share_link",
-      "community": 70,
+      "community": 68,
       "community_name": "site_footer",
       "norm_label": "share_link()"
     },
@@ -7765,7 +7765,7 @@
       "source_location": "L31",
       "_origin": "ast",
       "id": "app_site_footer_site_footer",
-      "community": 70,
+      "community": 68,
       "community_name": "site_footer",
       "norm_label": "site_footer()"
     },
@@ -7776,7 +7776,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_site_footer_rationale_1",
-      "community": 70,
+      "community": 68,
       "community_name": "site_footer",
       "norm_label": "one footer for every page (the app, the /analyses, /faq and guide pages, and the"
     },
@@ -7787,7 +7787,7 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "app_site_footer_rationale_25",
-      "community": 70,
+      "community": 68,
       "community_name": "site_footer",
       "norm_label": "share with your batch': opens whatsapp (the app on phones, whatsapp web on compu"
     },
@@ -7865,7 +7865,7 @@
       "_origin": "ast",
       "id": "app_static_app_themes",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "themes"
     },
     {
@@ -7876,7 +7876,7 @@
       "_origin": "ast",
       "id": "app_static_app_applytheme",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "applytheme()"
     },
     {
@@ -7887,7 +7887,7 @@
       "_origin": "ast",
       "id": "app_static_app_cycletheme",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "cycletheme()"
     },
     {
@@ -7898,7 +7898,7 @@
       "_origin": "ast",
       "id": "app_static_app_savedtheme",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "savedtheme()"
     },
     {
@@ -7920,7 +7920,7 @@
       "_origin": "ast",
       "id": "app_static_app_toast",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "toast()"
     },
     {
@@ -7930,8 +7930,8 @@
       "source_location": "L87",
       "_origin": "ast",
       "id": "app_static_app_mascot",
-      "community": 21,
-      "community_name": "run",
+      "community": 41,
+      "community_name": "bind",
       "norm_label": "mascot()"
     },
     {
@@ -7952,8 +7952,8 @@
       "source_location": "L127",
       "_origin": "ast",
       "id": "app_static_app_reducedmotion",
-      "community": 0,
-      "community_name": "app.js",
+      "community": 21,
+      "community_name": "run",
       "norm_label": "reducedmotion()"
     },
     {
@@ -7963,8 +7963,8 @@
       "source_location": "L128",
       "_origin": "ast",
       "id": "app_static_app_maybesparkle",
-      "community": 0,
-      "community_name": "app.js",
+      "community": 21,
+      "community_name": "run",
       "norm_label": "maybesparkle()"
     },
     {
@@ -7975,7 +7975,7 @@
       "_origin": "ast",
       "id": "app_static_app_exporttoast",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "exporttoast()"
     },
     {
@@ -8062,8 +8062,8 @@
       "source_location": "L241",
       "_origin": "ast",
       "id": "app_static_app_islabelfield",
-      "community": 21,
-      "community_name": "run",
+      "community": 49,
+      "community_name": "toast",
       "norm_label": "islabelfield()"
     },
     {
@@ -8117,7 +8117,7 @@
       "source_location": "L299",
       "_origin": "ast",
       "id": "app_static_app_openfeedback",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "openfeedback()"
     },
@@ -8128,7 +8128,7 @@
       "source_location": "L316",
       "_origin": "ast",
       "id": "app_static_app_updatefeedbackprompt",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "updatefeedbackprompt()"
     },
@@ -8139,8 +8139,8 @@
       "source_location": "L323",
       "_origin": "ast",
       "id": "app_static_app_sendfeedback",
-      "community": 21,
-      "community_name": "run",
+      "community": 41,
+      "community_name": "bind",
       "norm_label": "sendfeedback()"
     },
     {
@@ -8392,8 +8392,8 @@
       "source_location": "L713",
       "_origin": "ast",
       "id": "app_static_app_queuerowpreview",
-      "community": 0,
-      "community_name": "app.js",
+      "community": 41,
+      "community_name": "bind",
       "norm_label": "queuerowpreview()"
     },
     {
@@ -8403,8 +8403,8 @@
       "source_location": "L717",
       "_origin": "ast",
       "id": "app_static_app_updaterowpreview",
-      "community": 0,
-      "community_name": "app.js",
+      "community": 41,
+      "community_name": "bind",
       "norm_label": "updaterowpreview()"
     },
     {
@@ -8458,8 +8458,8 @@
       "source_location": "L912",
       "_origin": "ast",
       "id": "app_static_app_homesearch",
-      "community": 21,
-      "community_name": "run",
+      "community": 41,
+      "community_name": "bind",
       "norm_label": "homesearch()"
     },
     {
@@ -8602,7 +8602,7 @@
       "_origin": "ast",
       "id": "app_static_app_shareurl",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "shareurl()"
     },
     {
@@ -8613,7 +8613,7 @@
       "_origin": "ast",
       "id": "app_static_app_sharewhatsapp",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "sharewhatsapp()"
     },
     {
@@ -8624,7 +8624,7 @@
       "_origin": "ast",
       "id": "app_static_app_sharelink",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "sharelink()"
     },
     {
@@ -8700,7 +8700,7 @@
       "source_location": "L1143",
       "_origin": "ast",
       "id": "app_static_app_closepicks",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "closepicks()"
     },
@@ -8711,7 +8711,7 @@
       "source_location": "L1151",
       "_origin": "ast",
       "id": "app_static_app_openpick",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "openpick()"
     },
@@ -8722,7 +8722,7 @@
       "source_location": "L1171",
       "_origin": "ast",
       "id": "app_static_app_choosepick",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "choosepick()"
     },
@@ -8909,7 +8909,7 @@
       "source_location": "L1386",
       "_origin": "ast",
       "id": "app_static_app_reporterror",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "reporterror()"
     },
@@ -8986,8 +8986,8 @@
       "source_location": "L1439",
       "_origin": "ast",
       "id": "app_static_app_chartitems",
-      "community": 68,
-      "community_name": "attachNesting",
+      "community": 0,
+      "community_name": "app.js",
       "norm_label": "chartitems()"
     },
     {
@@ -8997,8 +8997,8 @@
       "source_location": "L1456",
       "_origin": "ast",
       "id": "app_static_app_reesc",
-      "community": 68,
-      "community_name": "attachNesting",
+      "community": 0,
+      "community_name": "app.js",
       "norm_label": "reesc()"
     },
     {
@@ -9008,8 +9008,8 @@
       "source_location": "L1460",
       "_origin": "ast",
       "id": "app_static_app_splitchar",
-      "community": 68,
-      "community_name": "attachNesting",
+      "community": 0,
+      "community_name": "app.js",
       "norm_label": "splitchar()"
     },
     {
@@ -9019,8 +9019,8 @@
       "source_location": "L1466",
       "_origin": "ast",
       "id": "app_static_app_samechar",
-      "community": 68,
-      "community_name": "attachNesting",
+      "community": 0,
+      "community_name": "app.js",
       "norm_label": "samechar()"
     },
     {
@@ -9030,8 +9030,8 @@
       "source_location": "L1470",
       "_origin": "ast",
       "id": "app_static_app_attachse",
-      "community": 68,
-      "community_name": "attachNesting",
+      "community": 0,
+      "community_name": "app.js",
       "norm_label": "attachse()"
     },
     {
@@ -9041,8 +9041,8 @@
       "source_location": "L1511",
       "_origin": "ast",
       "id": "app_static_app_natural",
-      "community": 68,
-      "community_name": "attachNesting",
+      "community": 0,
+      "community_name": "app.js",
       "norm_label": "natural()"
     },
     {
@@ -9052,8 +9052,8 @@
       "source_location": "L1513",
       "_origin": "ast",
       "id": "app_static_app_attachnesting",
-      "community": 68,
-      "community_name": "attachNesting",
+      "community": 0,
+      "community_name": "app.js",
       "norm_label": "attachnesting()"
     },
     {
@@ -9240,7 +9240,7 @@
       "_origin": "ast",
       "id": "app_static_app_livetips",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "livetips()"
     },
     {
@@ -9250,7 +9250,7 @@
       "source_location": "L1992",
       "_origin": "ast",
       "id": "app_static_app_showtip",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "showtip()"
     },
@@ -9261,7 +9261,7 @@
       "source_location": "L2011",
       "_origin": "ast",
       "id": "app_static_app_hidetip",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "hidetip()"
     },
@@ -9273,7 +9273,7 @@
       "_origin": "ast",
       "id": "app_static_app_chartwidth",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "chartwidth()"
     },
     {
@@ -9284,7 +9284,7 @@
       "_origin": "ast",
       "id": "app_static_app_drawcharts",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "drawcharts()"
     },
     {
@@ -9295,7 +9295,7 @@
       "_origin": "ast",
       "id": "app_static_app_rotate",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "rotate()"
     },
     {
@@ -9306,7 +9306,7 @@
       "_origin": "ast",
       "id": "app_static_app_redraw",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "redraw()"
     },
     {
@@ -9350,7 +9350,7 @@
       "_origin": "ast",
       "id": "app_static_app_svgtopng",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "svgtopng()"
     },
     {
@@ -9361,7 +9361,7 @@
       "_origin": "ast",
       "id": "app_static_app_blobtob64",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "blobtob64()"
     },
     {
@@ -9372,7 +9372,7 @@
       "_origin": "ast",
       "id": "app_static_app_filestem",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "filestem()"
     },
     {
@@ -9383,7 +9383,7 @@
       "_origin": "ast",
       "id": "app_static_app_downloadchart",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "downloadchart()"
     },
     {
@@ -9404,7 +9404,7 @@
       "source_location": "L2145",
       "_origin": "ast",
       "id": "app_static_app_copywriteup",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "copywriteup()"
     },
@@ -9503,7 +9503,7 @@
       "source_location": "L2342",
       "_origin": "ast",
       "id": "app_static_app_tabletsv",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "tabletsv()"
     },
@@ -9525,7 +9525,7 @@
       "source_location": "L2350",
       "_origin": "ast",
       "id": "app_static_app_copytext",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "copytext()"
     },
@@ -9537,7 +9537,7 @@
       "_origin": "ast",
       "id": "app_static_app_download",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "download()"
     },
     {
@@ -9548,7 +9548,7 @@
       "_origin": "ast",
       "id": "app_static_app_downloadcsv",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "downloadcsv()"
     },
     {
@@ -9559,7 +9559,7 @@
       "_origin": "ast",
       "id": "app_static_app_downloadxlsx",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "downloadxlsx()"
     },
     {
@@ -9581,7 +9581,7 @@
       "_origin": "ast",
       "id": "app_static_app_downloadsheet",
       "community": 49,
-      "community_name": "bind",
+      "community_name": "toast",
       "norm_label": "downloadsheet()"
     },
     {
@@ -9592,7 +9592,7 @@
       "_origin": "ast",
       "id": "app_static_app_beforeprint",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "beforeprint()"
     },
     {
@@ -9603,7 +9603,7 @@
       "_origin": "ast",
       "id": "app_static_app_afterprint",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "afterprint()"
     },
     {
@@ -9635,8 +9635,8 @@
       "source_location": "L2466",
       "_origin": "ast",
       "id": "app_static_app_readasbase64",
-      "community": 21,
-      "community_name": "run",
+      "community": 49,
+      "community_name": "toast",
       "norm_label": "readasbase64()"
     },
     {
@@ -9646,8 +9646,8 @@
       "source_location": "L2475",
       "_origin": "ast",
       "id": "app_static_app_startupload",
-      "community": 21,
-      "community_name": "run",
+      "community": 49,
+      "community_name": "toast",
       "norm_label": "startupload()"
     },
     {
@@ -9657,8 +9657,8 @@
       "source_location": "L2501",
       "_origin": "ast",
       "id": "app_static_app_uploadrows",
-      "community": 21,
-      "community_name": "run",
+      "community": 49,
+      "community_name": "toast",
       "norm_label": "uploadrows()"
     },
     {
@@ -9668,8 +9668,8 @@
       "source_location": "L2512",
       "_origin": "ast",
       "id": "app_static_app_renderupload",
-      "community": 21,
-      "community_name": "run",
+      "community": 49,
+      "community_name": "toast",
       "norm_label": "renderupload()"
     },
     {
@@ -9679,8 +9679,8 @@
       "source_location": "L2544",
       "_origin": "ast",
       "id": "app_static_app_insertupload",
-      "community": 21,
-      "community_name": "run",
+      "community": 49,
+      "community_name": "toast",
       "norm_label": "insertupload()"
     },
     {
@@ -9702,7 +9702,7 @@
       "_origin": "ast",
       "id": "app_static_app_setnavwidth",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "setnavwidth()"
     },
     {
@@ -9713,7 +9713,7 @@
       "_origin": "ast",
       "id": "app_static_app_bindnavresizer",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "bindnavresizer()"
     },
     {
@@ -9723,7 +9723,7 @@
       "source_location": "L2611",
       "_origin": "ast",
       "id": "app_static_app_bind",
-      "community": 49,
+      "community": 41,
       "community_name": "bind",
       "norm_label": "bind()"
     },
@@ -9735,7 +9735,7 @@
       "_origin": "ast",
       "id": "app_static_app_init",
       "community": 41,
-      "community_name": "drawCharts",
+      "community_name": "bind",
       "norm_label": "init()"
     },
     {
@@ -11923,7 +11923,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_tests_test_agent_ready_py_parametrize",
-      "community": 75,
+      "community": 70,
       "community_name": "prefers_markdown",
       "norm_label": "parametrize"
     },
@@ -11934,7 +11934,7 @@
       "source_location": "L64",
       "_origin": "ast",
       "id": "app_tests_test_agent_ready_test_prefers_markdown",
-      "community": 75,
+      "community": 70,
       "community_name": "prefers_markdown",
       "norm_label": "test_prefers_markdown()"
     },

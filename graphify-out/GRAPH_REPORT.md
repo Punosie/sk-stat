@@ -5,7 +5,7 @@
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 1504 nodes · 3517 edges · 79 communities (72 shown, 7 thin omitted)
+- 1504 nodes · 3517 edges · 78 communities (71 shown, 7 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 45 edges (avg confidence: 0.55)
 - Token cost: 0 input · 0 output
 
@@ -56,7 +56,7 @@
 - test_seo.py
 - test_share_nav.py
 - labels
-- drawCharts
+- bind
 - test_reference_designs.py
 - seo.js
 - SK Stat — SEO keyword map (Dec 2026)
@@ -64,7 +64,7 @@
 - Result
 - test_inputs.py
 - agent_discovery.py
-- bind
+- toast
 - compare.py
 - tests/test_assumptions.py
 - test_char_tabs.py
@@ -83,13 +83,12 @@
 - crd
 - e2e/test_assumptions.py
 - _per_env
-- attachNesting
-- HeadAsGet
 - site_footer
+- HeadAsGet
+- prefers_markdown
 - test_exports.py
 - feedback
 - probit.py
-- prefers_markdown
 - _load_env
 - webmcp.js
 - sitemap
@@ -121,11 +120,11 @@
 ## Import Cycles
 - None detected.
 
-## Communities (79 total, 7 thin omitted)
+## Communities (78 total, 7 thin omitted)
 
 ### Community 0 - "app.js"
 Cohesion: 0.07
-Nodes (46): alignNum(), animateCharts(), b64urlDecode(), b64urlEncode(), cellClass(), columnDecimals(), decodeShare(), encodeShare() (+38 more)
+Nodes (49): alignNum(), animateCharts(), attachNesting(), attachSE(), b64urlDecode(), b64urlEncode(), cellClass(), chartItems() (+41 more)
 
 ### Community 1 - "test_longform.py"
 Cohesion: 0.05
@@ -208,8 +207,8 @@ Cohesion: 0.19
 Nodes (19): _factorial_ss(), _iterate_missing(), _ls_fit(), _missing_cells(), missing_latin(), missing_rbd(), natural_key(), _pairwise_sed() (+11 more)
 
 ### Community 21 - "run"
-Cohesion: 0.13
-Nodes (19): announce(), errorBox(), errorButtons(), getValues(), homeSearch(), httpErrorMessage(), insertUpload(), isLabelField() (+11 more)
+Cohesion: 0.21
+Nodes (12): announce(), errorBox(), errorButtons(), getValues(), httpErrorMessage(), maybeSparkle(), reducedMotion(), run() (+4 more)
 
 ### Community 22 - "make_icons.py"
 Cohesion: 0.36
@@ -275,9 +274,9 @@ Nodes (7): analyse(), first_table(), open_module(), Share links, Back/Forward be
 Cohesion: 0.10
 Nodes (36): eberhart_russell(), envs: either one t x r block per environment (replicated data), or a single geno, f_test(), labels(), _anova_rows(), augmented_rbd(), pooled_rbd(), matrix: rows = treatments, columns = replications (blocks). (+28 more)
 
-### Community 41 - "drawCharts"
-Cohesion: 0.19
-Nodes (14): afterPrint(), applyTheme(), beforePrint(), bindNavResizer(), chartWidth(), cycleTheme(), drawCharts(), init() (+6 more)
+### Community 41 - "bind"
+Cohesion: 0.10
+Nodes (31): afterPrint(), applyTheme(), beforePrint(), bind(), bindNavResizer(), chartWidth(), choosePick(), closePicks() (+23 more)
 
 ### Community 42 - "test_reference_designs.py"
 Cohesion: 0.37
@@ -303,9 +302,9 @@ Nodes (19): _accept_headings(), _numeric_cell(), Remove a heading row and a labe
 Cohesion: 0.22
 Nodes (10): _add_vary(), _describe(), install(), McpServer, Machine-readable doors into SK Stat for AI agents.  - Link headers on the home, _rpc_error(), _text(), FastAPI (+2 more)
 
-### Community 49 - "bind"
-Cohesion: 0.15
-Nodes (25): bind(), blobToB64(), choosePick(), closePicks(), copyText(), copyWriteup(), download(), downloadChart() (+17 more)
+### Community 49 - "toast"
+Cohesion: 0.16
+Nodes (19): blobToB64(), download(), downloadChart(), downloadCSV(), downloadSheet(), downloadXLSX(), exportToast(), fileStem() (+11 more)
 
 ### Community 50 - "compare.py"
 Cohesion: 0.13
@@ -371,13 +370,13 @@ Nodes (5): analyse(), open_module(), Assumption checks table and its one-click f
 Cohesion: 0.25
 Nodes (8): _char_names(), _factor_names(), _names(), _per_env(), Sheet with Genotype and Environment columns: the analysis of each character from, Exactly n factor names; missing ones default to A, B, C ..., combine(), One report from per-character results: headings are prefixed with the character.
 
-### Community 68 - "attachNesting"
-Cohesion: 0.43
-Nodes (7): attachNesting(), attachSE(), chartItems(), natural(), reEsc(), sameChar(), splitChar()
-
-### Community 70 - "site_footer"
+### Community 68 - "site_footer"
 Cohesion: 0.40
 Nodes (5): _legal_page(), One footer for every page (the app, the /analyses, /faq and guide pages, and the, Share with your batch': opens WhatsApp (the app on phones, WhatsApp Web on compu, share_link(), site_footer()
+
+### Community 70 - "prefers_markdown"
+Cohesion: 0.40
+Nodes (5): prefers_markdown(), _q_values(), True when the client names text/markdown and ranks it at least as high as text/h, parametrize, test_prefers_markdown()
 
 ### Community 71 - "test_exports.py"
 Cohesion: 0.27
@@ -390,10 +389,6 @@ Nodes (20): canonical_host(), cdn_cache(), client_ip(), email_configured(), feed
 ### Community 73 - "probit.py"
 Cohesion: 0.31
 Nodes (8): _fieller(), _fit(), probit(), ndarray, Probit analysis of quantal dose-response data (Finney 1971, "Probit Analysis")., ML probit fit of r/n on x. Returns (a, b) on the normal-equivalent-deviate scale, Fiducial limits of x where a + b·x = z: roots of (a + b·x − z)² = t²·Var(a + b·x, rows: dose, number exposed, number responding. control: (exposed, responding) at
-
-### Community 75 - "prefers_markdown"
-Cohesion: 0.40
-Nodes (5): prefers_markdown(), _q_values(), True when the client names text/markdown and ranks it at least as high as text/h, parametrize, test_prefers_markdown()
 
 ### Community 76 - "_load_env"
 Cohesion: 0.67
@@ -426,6 +421,6 @@ _Questions this graph is uniquely positioned to answer:_
 - **What connects `store`, `ICON`, `state` to the rest of the system?**
   _52 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `app.js` be split into smaller, more focused modules?**
-  _Cohesion score 0.07030527289546716 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.07102040816326531 - nodes in this community are weakly interconnected._
 - **Should `test_longform.py` be split into smaller, more focused modules?**
   _Cohesion score 0.05311871227364185 - nodes in this community are weakly interconnected._

@@ -664,7 +664,7 @@ def _legal_page(slug: str) -> str:
     for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
                        "{{nav}}": nav, "{{footer}}": site_footer(__version__, "legal-foot", SITE_URL + "/"), "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
                        "{{year}}": str(datetime.now().year), "{{v}}": __version__,
-                       "{{canonical}}": f"{SITE_URL}/{slug}"}.items():
+                       "{{canonical}}": f"{SITE_URL}/{slug}", "{{site}}": SITE_URL}.items():
         page = page.replace(key, value)
     return page
 

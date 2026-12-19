@@ -462,3 +462,11 @@ def test_section_pages_are_not_thin(client):
         article = re.search(r'<article class="legal-doc seo-doc">(.*?)</article>', page, re.S).group(1)
         words = len(re.findall(r"\w+", re.sub(r"<[^>]+>", " ", article)))
         assert words >= 250, (g, words)
+
+
+@pytest.mark.parametrize("slug", ["terms", "privacy", "disclaimer", "licenses"])
+def test_legal_pages_have_social_tags(client, slug):
+    page = client.get(f"/{slug}").text
+    for tag in ("og:title", "og:description", "og:image", "og:url", "twitter:card"):
+        assert re.search(rf'<meta (property|name)="{tag}" content="[^"{{}}]+">', page), (slug, tag)
+    assert re.search(rf'<meta property="og:url" content="https?://[^"]+/{slug}">', page)

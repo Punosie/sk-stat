@@ -422,7 +422,8 @@ def test_footer_share_link_opens_whatsapp_with_the_page(client):
     for path in ("/", "/analyses/rbd", "/terms"):
         page = client.get(path).text
         href = html.unescape(re.search(r'<a class="sf-share" href="([^"]+)"', page).group(1))
-        assert href.startswith("https://wa.me/?text=")
+        assert href.startswith("https://api.whatsapp.com/send?text=")      # wa.me only redirects (302) here
+        assert 'rel="nofollow noopener"' in re.search(r'<a class="sf-share"[^>]*>', page).group(0)
         want = "/analyses/rbd" if path == "/analyses/rbd" else "/"
         assert unquote(href).endswith("sk-stat.vercel.app" + want), unquote(href)
 
@@ -520,3 +521,11 @@ def test_legal_pages_have_their_own_descriptions(client):
         seen.add(desc)
         og = re.search(r'<meta property="og:description" content="([^"]+)">', page).group(1)
         assert html.unescape(og) == desc
+
+
+def test_no_links_to_known_redirects(client):
+    """Ahrefs 'page has links to redirect': link to the final address, not one that answers 3xx."""
+    for path in [p for p in _sitemap_paths(client)] + ["/"]:
+        page = client.get(path).text
+        for bad in ("https://wa.me/", "github.com/encode/"):
+            assert bad not in page, (path, bad)

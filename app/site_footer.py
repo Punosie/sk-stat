@@ -26,8 +26,10 @@ WA_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1.3-3.9A8
 
 def share_link(url: str) -> str:
     """'Share with your batch': opens WhatsApp (the app on phones, WhatsApp Web on computers) with a ready message."""
-    href = "https://wa.me/?text=" + quote(SHARE_TEXT + url, safe="")
-    return (f'<a class="sf-share" href="{escape(href)}" target="_blank" rel="noopener">{WA_ICON}'
+    # api.whatsapp.com/send is where wa.me redirects (302): linking it directly avoids a redirect on every page, and
+    # nofollow keeps crawlers from following a share action
+    href = "https://api.whatsapp.com/send?text=" + quote(SHARE_TEXT + url, safe="")
+    return (f'<a class="sf-share" href="{escape(href)}" target="_blank" rel="nofollow noopener">{WA_ICON}'
             "Share with your batch on WhatsApp</a>")
 
 

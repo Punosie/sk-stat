@@ -171,6 +171,18 @@ def use_case_page(slug: str):
     return _content_page(f"/use-cases/{slug}")
 
 
+@app.middleware("http")
+async def no_trailing_slash(request: Request, call_next):
+    """'/analyses/' and the like move permanently (308) to the address without the slash, so search engines keep one
+    URL per page (Starlette's own slash redirect is a temporary 307)."""
+    path = request.url.path
+    if (request.method in ("GET", "HEAD") and len(path) > 1 and path.endswith("/")
+            and not path.startswith(("/static/", "/api/", "/.well-known/"))):
+        target = path.rstrip("/") + (f"?{request.url.query}" if request.url.query else "")
+        return RedirectResponse(target, status_code=308)
+    return await call_next(request)
+
+
 # old or alternative addresses that should send visitors (and search engines) to the canonical site
 REDIRECT_HOSTS = {h.strip().lower() for h in os.environ.get("REDIRECT_HOSTS", "skstat.vercel.app").split(",") if h.strip()}
 VERIFY_PATHS = {"/BingSiteAuth.xml"}

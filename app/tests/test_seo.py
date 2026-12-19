@@ -470,3 +470,17 @@ def test_legal_pages_have_social_tags(client, slug):
     for tag in ("og:title", "og:description", "og:image", "og:url", "twitter:card"):
         assert re.search(rf'<meta (property|name)="{tag}" content="[^"{{}}]+">', page), (slug, tag)
     assert re.search(rf'<meta property="og:url" content="https?://[^"]+/{slug}">', page)
+
+
+def test_trailing_slash_moves_permanently(client):
+    r = client.get("/analyses/", follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"] == "/analyses"
+    r = client.get("/faq/?x=1", follow_redirects=False)
+    assert r.status_code == 308 and r.headers["location"] == "/faq?x=1"
+    assert client.get("/", follow_redirects=False).status_code == 200
+
+
+def test_brand_link_name_matches_its_text(client):
+    page = client.get("/").text
+    brand = re.search(r'<a class="brand"[^>]*>', page).group(0)
+    assert 'href="/"' in brand and "aria-label" not in brand

@@ -3,8 +3,8 @@
 .seo-doc h2 a { color: var(--ink); text-decoration: none; }
 .seo-doc h2 a:hover { color: var(--primary); }
 .seo-crumbs { margin: 0 0 14px; font-size: 13px; color: var(--muted); }
-.seo-crumbs a { color: var(--muted); text-decoration: none; }
-.seo-crumbs a:hover { color: var(--primary); text-decoration: underline; }
+.seo-crumbs a { color: var(--muted); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 2px; }
+.seo-crumbs a:hover { color: var(--primary); }
 .seo-kicker { margin: 0; font-size: var(--fs-xs); font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--primary); }
 .seo-lead { font-size: var(--fs-md); color: var(--muted); max-width: 90ch; }
 .seo-doc .btn { text-decoration: none; color: var(--primary-ink); }

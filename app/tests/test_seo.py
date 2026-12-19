@@ -453,3 +453,12 @@ def test_fonts_preloaded_to_avoid_layout_shift(client, path):
         assert re.search(rf'<link rel="preload" href="/static/fonts/{font}" as="font" type="font/woff2" crossorigin>', page)
     css = client.get("/static/app.css").text
     assert '"Inter Fallback"' in css and "size-adjust" in css
+
+
+def test_section_pages_are_not_thin(client):
+    from seo_pages import group_slug
+    for g in {m["group"] for m in catalog()}:
+        page = client.get(f"/analyses/section/{group_slug(g)}").text
+        article = re.search(r'<article class="legal-doc seo-doc">(.*?)</article>', page, re.S).group(1)
+        words = len(re.findall(r"\w+", re.sub(r"<[^>]+>", " ", article)))
+        assert words >= 250, (g, words)

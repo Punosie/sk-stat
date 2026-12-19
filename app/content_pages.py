@@ -239,6 +239,18 @@ class Content:
         items = [f'<a href="/analyses/{i}">{escape(self.p.by_id[i]["name"])}</a>' for i in ids if i in self.p.by_id]
         return f"<h2>{heading}</h2>" + _list(items) if items else ""
 
+    # ---- Article structured data and a visible, machine-readable "last updated" date (Ahrefs / Google article pages)
+    def _article_ld(self, path: str, headline: str, description: str) -> dict:
+        return {"@context": "https://schema.org", "@type": "Article", "headline": headline[:110], "description": description,
+                "datePublished": CONTENT_UPDATED, "dateModified": CONTENT_UPDATED, "inLanguage": "en",
+                "author": [{"@type": "Person", "name": a} for a in AUTHORS],
+                "publisher": {"@id": self.p.site + "/#organization"},
+                "image": f"{self.p.site}/og{path}.png?v={self.p.version}", "mainEntityOfPage": self.p.site + path}
+
+    @staticmethod
+    def _updated() -> str:
+        return f'<p class="seo-meta">Last updated <time datetime="{CONTENT_UPDATED}">{CONTENT_UPDATED_TEXT}</time>.</p>'
+
     # ---- about, contact, cite, validation, changelog
     def about(self) -> str:
         body = f"""<p class="seo-kicker">About</p><h1>About SK Stat</h1>
@@ -297,9 +309,10 @@ Name the design, the error terms, the mean comparison test and the significance 
 <div class="seo-table"><table><thead><tr><th>Method</th><th>Reference</th></tr></thead><tbody>{refs}</tbody></table></div>
 <h2>Before you publish</h2>
 <p>Results are provided as is (see the <a href="/disclaimer">Disclaimer</a>). Read <a href="/validation">how results are checked</a>, repeat key analyses in a second program where you can, and follow your journal's or institution's rules on statistical software.</p>"""
-        return self.p._page("/cite", "How to Cite SK Stat: APA and BibTeX",
-                            "How to cite SK Stat in a thesis or paper: APA and BibTeX with the software version, plus the original method references to cite alongside it.",
-                            body, [("Home", "/"), ("Cite", None)], "")
+        desc = ("How to cite SK Stat in a thesis or paper: APA and BibTeX with the software version, plus the original method "
+                "references to cite alongside it.")
+        return self.p._page("/cite", "How to Cite SK Stat: APA and BibTeX", desc, body + self._updated(),
+                            [("Home", "/"), ("Cite", None)], "", extra_ld=[self._article_ld("/cite", "How to cite SK Stat", desc)])
 
     def validation(self) -> str:
         rows = "".join(f"<tr><td>{escape(a)}</td><td>{escape(b)}</td><td>{escape(c)}</td><td>{escape(d)}</td><td><code>{escape(e)}</code></td></tr>"
@@ -323,9 +336,11 @@ on every change. This lowers the chance of errors but is not a guarantee; result
 <li>Worked examples on this site are computed by the same engine from the built-in sample data; they illustrate the method, they are not additional validation.</li></ul>
 <h2>Run the tests yourself</h2>
 <p>These tests are part of the project's automated test suite and run on every change. If you find a result that disagrees with another program, please tell us (<a href="/contact">Contact</a>).</p>"""
-        return self.p._page("/validation", "How SK Stat Results Are Validated (R, SciPy, Published)",
-                            "How SK Stat results are checked against R, statsmodels, SciPy and published examples, with the datasets, tolerances and limits. Not a guarantee.",
-                            body, [("Home", "/"), ("Validation", None)], "")
+        desc = ("How SK Stat results are checked against R, statsmodels, SciPy and published examples, with the datasets, "
+                "tolerances and limits. Not a guarantee.")
+        return self.p._page("/validation", "How SK Stat Results Are Validated (R, SciPy, Published)", desc,
+                            body + self._updated(), [("Home", "/"), ("Validation", None)], "",
+                            extra_ld=[self._article_ld("/validation", "How SK Stat results are checked", desc)])
 
     def changelog(self) -> str:
         blocks = "".join(f'<h2>{escape(v)} <small class="seo-meta">· {escape(d)}</small></h2>' + _list([escape(i) for i in items])
@@ -351,9 +366,11 @@ on every change. This lowers the chance of errors but is not a guarantee; result
         body = f"""<p class="seo-kicker">Glossary</p><h1>Glossary of agricultural statistics terms</h1>
 <p class="seo-lead seo-answer">Definitions and formulas for the terms in SK Stat results: SE(m), SE(d), C.D., C.V., LSD, DMRT, Tukey HSD, weighted t and Satterthwaite degrees of freedom, heritability, GCV and PCV, GCA and SCA, and more.</p>
 <p class="seo-meta">{len(terms)} terms · <a href="/guides">step-by-step guides</a> · <a href="/analyses">all analyses</a></p>{items}"""
-        return self.p._page("/glossary", "Glossary: SE(m), C.D., C.V., LSD, DMRT, GCV, GCA, SCA",
-                            "Plain definitions and formulas for SE(m), SE(d), C.D., C.V., LSD, DMRT, Tukey HSD, heritability, GCV, PCV, GCA, SCA and other terms in SK Stat results.",
-                            body, [("Home", "/"), ("Glossary", None)], "", extra_ld=[ld])
+        desc = ("Plain definitions and formulas for SE(m), SE(d), C.D., C.V., LSD, DMRT, Tukey HSD, heritability, GCV, PCV, "
+                "GCA, SCA and other terms in SK Stat results.")
+        return self.p._page("/glossary", "Glossary: SE(m), C.D., C.V., LSD, DMRT, GCV, GCA, SCA", desc,
+                            body + self._updated(), [("Home", "/"), ("Glossary", None)], "",
+                            extra_ld=[ld, self._article_ld("/glossary", "Glossary of agricultural statistics terms", desc)])
 
     # ---- guides
     def guides_index(self) -> str:
@@ -369,7 +386,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
 
     def guide(self, g: dict) -> str:
         parts = [f'<p class="seo-kicker">Guide</p><h1>{escape(g["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(g["intro"])}</p>',
-                 self._open(g["open"]), f'<p class="seo-meta">Last updated {CONTENT_UPDATED_TEXT}.</p>',
+                 self._open(g["open"]), self._updated(),
                  "<h2>Steps</h2>" + _list(g["steps"], "ol")]
         if g.get("formulas"):
             parts.append("<h2>Formulas</h2>" + "".join(f'<p class="seo-formula"><b>{c}.</b> {f}</p>' for c, f in g["formulas"]))
@@ -390,15 +407,13 @@ on every change. This lowers the chance of errors but is not a guarantee; result
         parts.append('<h2>More guides</h2>' + _list([f'<a href="/guides/{x["slug"]}">{escape(x["h1"])}</a>' for x in others])
                      + '<p><a href="/guides">All guides →</a></p>')
         steps = [{"@type": "HowToStep", "position": i + 1, "name": plain(s)[:90], "text": plain(s)} for i, s in enumerate(g["steps"])]
-        ld = {"@context": "https://schema.org", "@type": "HowTo" if g["kind"] == "howto" else "Article", "headline": g["h1"],
-              "name": g["h1"], "description": g["desc"], "datePublished": CONTENT_UPDATED, "dateModified": CONTENT_UPDATED,
-              "inLanguage": "en", "author": [{"@type": "Person", "name": a} for a in AUTHORS],
-              "publisher": {"@id": self.p.site + "/#organization"},
-              "mainEntityOfPage": f"{self.p.site}/guides/{g['slug']}"}
+        path = f"/guides/{g['slug']}"
+        lds = [self._article_ld(path, g["h1"], g["desc"])]       # every guide is an article; how-to guides also carry HowTo
         if g["kind"] == "howto":
-            ld["step"] = steps
-        return self.p._page(f"/guides/{g['slug']}", g["title"], g["desc"], "\n".join(parts),
-                            [("Home", "/"), ("Guides", "/guides"), (g["h1"], None)], "", extra_ld=[ld, faq_ld(clean_qa(g["qa"]))])
+            lds.append({"@context": "https://schema.org", "@type": "HowTo", "name": g["h1"], "description": g["desc"],
+                        "inLanguage": "en", "step": steps, "mainEntityOfPage": self.p.site + path})
+        return self.p._page(path, g["title"], g["desc"], "\n".join(parts),
+                            [("Home", "/"), ("Guides", "/guides"), (g["h1"], None)], "", extra_ld=[*lds, faq_ld(clean_qa(g["qa"]))])
 
     def _example(self, g: dict) -> str:
         cache = self.p._examples
@@ -424,9 +439,10 @@ on every change. This lowers the chance of errors but is not a guarantee; result
                  f"<h2>Moving your data</h2><p>{escape(c['move'])}</p>", "<h2>Questions</h2>" + _qa_html(c["qa"]),
                  self._links(c["analyses"], "Analyses to try"),
                  "<p>See also: " + ", ".join(f'<a href="/compare/{s}">{escape(x["h1"])}</a>' for s, x in self.compare.items() if s != c["slug"])
-                 + ' · <a href="/validation">how results are checked</a></p>']
-        return self.p._page(f"/compare/{c['slug']}", c["title"], c["desc"], "\n".join(parts),
-                            [("Home", "/"), (c["h1"], None)], "", extra_ld=[faq_ld(clean_qa(c["qa"]))])
+                 + ' · <a href="/validation">how results are checked</a></p>', self._updated()]
+        path = f"/compare/{c['slug']}"
+        return self.p._page(path, c["title"], c["desc"], "\n".join(parts), [("Home", "/"), (c["h1"], None)], "",
+                            extra_ld=[self._article_ld(path, c["h1"], c["desc"]), faq_ld(clean_qa(c["qa"]))])
 
     def use_case(self, c: dict) -> str:
         secs = "".join(f"<h2>{escape(h)}</h2>" + _list(items) for h, items in c["sections"])

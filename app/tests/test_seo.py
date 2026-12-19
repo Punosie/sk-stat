@@ -193,8 +193,9 @@ def test_guides_have_dated_structured_data_and_visible_faq(client):
     for g in GUIDES:
         page = client.get(f"/guides/{g['slug']}").text
         types = {b["@type"]: b for b in _ld_blocks(page)}
-        art = types.get("HowTo") or types.get("Article")
-        assert art and art["dateModified"] and "FAQPage" in types, g["slug"]
+        art = types.get("Article")
+        assert art and art["datePublished"] and art["dateModified"] and "FAQPage" in types, g["slug"]
+        assert g["kind"] != "howto" or types["HowTo"]["step"], g["slug"]
         assert 40 <= len(g["intro"].split()) <= 60, (g["slug"], len(g["intro"].split()))
         assert "Worked example" in page or g.get("table"), g["slug"]
         assert "unavailable" not in page, g["slug"]
@@ -529,3 +530,18 @@ def test_no_links_to_known_redirects(client):
         page = client.get(path).text
         for bad in ("https://wa.me/", "github.com/encode/"):
             assert bad not in page, (path, bad)
+
+
+ARTICLE_PAGES = ["/validation", "/cite", "/glossary", "/compare/graphpad-prism-alternative",
+                 "/compare/free-spss-alternative", "/guides/rbd-anova-step-by-step"]
+
+
+@pytest.mark.parametrize("path", ARTICLE_PAGES)
+def test_article_pages_have_article_schema_and_dates(client, path):
+    """Ahrefs: 'article page missing Article schema' and 'missing machine-readable dates'."""
+    page = client.get(path).text
+    art = next(b for b in _ld_blocks(page) if b["@type"] == "Article")
+    assert art["headline"] and len(art["headline"]) <= 110 and art["author"] and art["publisher"]
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", art["datePublished"]) and art["dateModified"] >= art["datePublished"]
+    assert art["mainEntityOfPage"].endswith(path)
+    assert re.search(rf'<time datetime="{art["dateModified"]}">', page)

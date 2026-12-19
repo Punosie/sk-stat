@@ -93,6 +93,14 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.5", "19 December 2026", [
+        "AI assistants can now find and use SK Stat: an MCP server, an agent skill, API and AI catalogues, and pages "
+        "served as markdown when an assistant asks for it.",
+        "Pages load faster: one stylesheet per page, fonts that load without the text jumping, and fuller section "
+        "pages with advice on which test to use.",
+        "New \"Made for\" links at the bottom of every page: thesis students, field trials, plant breeders, biology labs "
+        "and research graphs.",
+    ]),
     ("0.5.4", "17 December 2026", [
         "Share a result on WhatsApp in one tap, and share SK Stat with your batch from the bottom of any page.",
         "Links to guides and analyses now show their own preview picture when shared.",

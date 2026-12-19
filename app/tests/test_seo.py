@@ -508,3 +508,15 @@ def test_css_bundle_keeps_every_rule(client):
 
 def _squash(css):
     return re.sub(r"\s", "", css).replace(";}", "}")
+
+
+def test_legal_pages_have_their_own_descriptions(client):
+    seen = set()
+    for slug in ("terms", "privacy", "disclaimer", "licenses"):
+        page = client.get(f"/{slug}").text
+        desc = html.unescape(re.search(r'<meta name="description" content="([^"]+)">', page).group(1))
+        assert 110 <= len(desc) <= 160, (slug, len(desc))           # Ahrefs flags < 110 as "too short"
+        assert desc not in seen
+        seen.add(desc)
+        og = re.search(r'<meta property="og:description" content="([^"]+)">', page).group(1)
+        assert html.unescape(og) == desc

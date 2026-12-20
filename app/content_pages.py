@@ -93,6 +93,17 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.8", "20 December 2026", [
+        "On a phone, an analysis opened from the home page starts at the top of its form, and the ☰ menu works on the "
+        "home page too.",
+        "Results with several characters: the character tabs come first and are easier to see, and the section links "
+        "below them follow the selected character.",
+        "The 'Example loaded' message closes when you press Analyse, so it no longer covers the results.",
+        "A row-count check on the example data is shown in amber, with a link to clear the example.",
+        "Before your first Share or WhatsApp link, a short note explains that the data travels inside the link; the "
+        "Privacy Policy says so too.",
+        "The home page shows 'Continue where you left off' only when you have drafts.",
+    ]),
     ("0.5.7", "20 December 2026", [
         "Several characters in one go also in the Latin square (with and without missing plots), Line x Tester, "
         "diallel and augmented block design: one table per character (Line x Tester: one parents table per character "

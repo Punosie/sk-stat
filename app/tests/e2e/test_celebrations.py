@@ -44,6 +44,7 @@ def test_first_export_shows_thesis_ready_once(app_page):
 
 def test_forget_my_data_resets_the_celebration(app_page):
     app_page.evaluate("localStorage.setItem('opstat-celebrated', 'true')")
+    app_page.evaluate("() => { location.hash = 'rbd'; }")      # the home drafts section (and its link) shows only with drafts
     app_page.locator("[data-forget] >> visible=true").click()
     app_page.locator("[data-forget] >> visible=true").click()
     expect(app_page.locator("#toast")).to_contain_text("forgotten")

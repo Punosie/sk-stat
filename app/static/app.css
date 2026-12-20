@@ -35,6 +35,7 @@
   --accent-line: #c9e87a;
   --danger: #b42318;
   --danger-soft: #fdeceb;
+  --caution: #b54708;         /* amber: a check worth a look, not an error */
   --sig: #14532d;
   --sig-bg: color-mix(in srgb, var(--sprout) 45%, transparent);   /* significance chip behind p-value text */
   --chart-bar: #238a49;
@@ -54,7 +55,7 @@
     --bg: #0c1a11; --surface: #13241a; --surface-2: #1a2f22; --ink: #e8f3e9; --muted: #9bb5a0;
     --line: #25392b; --line-strong: #34503c; --border-strong: #6f8a76; --primary: #8fe07a; --primary-hover: #aaf095; --primary-ink: #0c1a11;
     --primary-soft: #1c3a26; --focus: #8fe07a; --accent: #b6f24a; --accent-soft: #263410; --accent-line: #4a6a14;
-    --danger: #ff8f84; --danger-soft: #3a1c1a; --sig: #a6e88f; --sig-bg: color-mix(in srgb, var(--sprout) 14%, transparent); --chart-bar: #5bd16a;
+    --danger: #ff8f84; --danger-soft: #3a1c1a; --caution: #f5b14c; --sig: #a6e88f; --sig-bg: color-mix(in srgb, var(--sprout) 14%, transparent); --chart-bar: #5bd16a;
     --s1: #5bd16a; --s2: #7aa7f0; --s3: #e8b04a; --s4: #ff8cbc; --s5: #a9b8c9; --s6: #b9a1e0;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .25);
     color-scheme: dark;
@@ -64,7 +65,7 @@
   --bg: #0c1a11; --surface: #13241a; --surface-2: #1a2f22; --ink: #e8f3e9; --muted: #9bb5a0;
   --line: #25392b; --line-strong: #34503c; --border-strong: #6f8a76; --primary: #8fe07a; --primary-hover: #aaf095; --primary-ink: #0c1a11;
   --primary-soft: #1c3a26; --focus: #8fe07a; --accent: #b6f24a; --accent-soft: #263410; --accent-line: #4a6a14;
-  --danger: #ff8f84; --danger-soft: #3a1c1a; --sig: #a6e88f; --sig-bg: color-mix(in srgb, var(--sprout) 14%, transparent); --chart-bar: #5bd16a;
+  --danger: #ff8f84; --danger-soft: #3a1c1a; --caution: #f5b14c; --sig: #a6e88f; --sig-bg: color-mix(in srgb, var(--sprout) 14%, transparent); --chart-bar: #5bd16a;
   --s1: #5bd16a; --s2: #7aa7f0; --s3: #e8b04a; --s4: #ff8cbc; --s5: #a9b8c9; --s6: #b9a1e0;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 4px 16px rgba(0, 0, 0, .25);
   color-scheme: dark;
@@ -260,7 +261,10 @@ textarea:focus, input:focus, select:focus { border-color: var(--primary); outlin
 
 
 /* ---------------------------------------------------------------- home / landing page */
-body.home .nav, body.home .scrim, body.home .menu-btn { display: none !important; }
+/* desktop home has no menu column; on a phone the ☰ drawer works on home too */
+@media (min-width: 901px) { body.home .nav, body.home .scrim, body.home .menu-btn { display: none !important; } }
+/* drafts section only for returning visitors (has-drafts is set before first paint, see index.html) */
+html:not(.has-drafts) .home-sec.tone-recent { display: none; }
 body.home .layout { grid-template-columns: minmax(0, 1fr); }
 body.home main { max-width: 1240px; }
 .home h2 { font-size: 19px; margin: 0 0 14px; }
@@ -719,12 +723,12 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 .cite-chip a { text-decoration: none; }
 @media print { .cite-chip, .alert-actions { display: none; } }
 
-/* characters tabs over multi-character results */
-.char-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin: 14px 0 10px; border-bottom: 1px solid var(--line); }
-.char-tab { font: inherit; font-size: 13.5px; background: none; color: var(--muted); border: 1px solid transparent;
-  border-bottom: 0; border-radius: 8px 8px 0 0; padding: 6px 14px; cursor: pointer; margin-bottom: -1px; }
-.char-tab:hover { color: var(--primary); }
-.char-tab[aria-selected="true"] { color: var(--ink); background: var(--surface); border-color: var(--line); font-weight: 600; }
+/* character tabs: a real tab bar (bigger text, an underline on the selected tab), so it does not read as more chips */
+.char-tabs { display: flex; gap: 2px; flex-wrap: wrap; margin: 16px 0 12px; border-bottom: 2px solid var(--line); }
+.char-tab { font: inherit; font-size: 15px; font-weight: 550; background: none; color: var(--muted); border: 0;
+  border-bottom: 3px solid transparent; border-radius: 6px 6px 0 0; padding: 8px 16px; min-height: 40px; cursor: pointer; margin-bottom: -2px; }
+.char-tab:hover { color: var(--primary); background: var(--surface-2); }
+.char-tab[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--primary); font-weight: 700; }
 .char-tab:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
 @media print { .char-tabs { display: none; } #out .bento > [hidden] { display: block !important; } }
 
@@ -748,6 +752,8 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 .ex-card a.btn { align-self: flex-start; text-decoration: none; }
 .row-preview { margin-top: 6px; padding: 8px 10px; font-size: 12.5px; line-height: 1.5; border-left: 3px solid var(--primary); background: color-mix(in srgb, var(--primary) 7%, transparent); border-radius: 6px; overflow-wrap: anywhere; }
 .row-preview.warn { border-left-color: var(--danger); }
+.row-preview.warn.soft { border-left-color: var(--caution); }
+.row-preview .link-btn { margin-left: 4px; }
 .row-preview .muted { color: var(--muted); }
 
 /* ================================================================ v0.5 C2: sticker components, mascot and celebration moments

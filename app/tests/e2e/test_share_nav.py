@@ -26,6 +26,7 @@ def test_share_link_reruns_the_same_analysis(app_page, live_server):
     analyse(app_page)
     table = first_table(app_page)
     app_page.locator('#out [data-act="share"]').click()
+    app_page.locator("#shareOk").click()                       # the one-time note: the data travels inside the link
     expect(app_page.locator("#toast")).to_contain_text("Link copied")
     url = app_page.evaluate("window.__copied")
     assert "#rbd?s=" in url and len(url) < 16000

@@ -225,6 +225,19 @@ RESULT_NOTICE = ("Computed by SK Stat {v}. Results are provided as is, without a
                  "Analysed with SK Stat v{v} (https://sk-stat.vercel.app). How to cite: https://sk-stat.vercel.app/cite")
 
 
+FORMULA_START = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _neutralise_formulas(wb) -> None:
+    """Text from the user (treatment names, headings, notes) must never run as a formula when the workbook is opened:
+    a name such as '=HYPERLINK(...)' is kept as the literal text. SK Stat itself writes no formulas."""
+    for sheet in wb.worksheets:
+        for row in sheet.iter_rows():
+            for cell in row:
+                if cell.data_type == "f":
+                    cell.data_type = "s"
+
+
 def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[list[str]] | None = None,
                 module: str | None = None) -> bytes:
     """Thesis-ready workbook: a formatted Results sheet (tables, notes and the graphs as images, in the order
@@ -379,6 +392,7 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
         wi.column_dimensions["A"].width = 38
         for col in range(2, 40):
             wi.column_dimensions[get_column_letter(col)].width = 11
+    _neutralise_formulas(wb)
     buf = io.BytesIO()
     wb.save(buf)
     return buf.getvalue()
@@ -526,6 +540,7 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
             c = how.cell(row=row, column=j, value=v)
             c.border = box
             c.alignment = Alignment(wrap_text=True, vertical="top")
+    _neutralise_formulas(wb)
     out = io.BytesIO()
     wb.save(out)
     return out.getvalue()

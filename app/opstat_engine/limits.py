@@ -6,7 +6,7 @@ MAX_FIELD_CHARS = 2_000_000        # one pasted text field
 MAX_ROWS = 20_000                  # rows of data in one field
 MAX_CELLS = 200_000                # numbers/cells in one field
 
-MAX_UPLOAD_BYTES = 5 * 1024 * 1024         # uploaded file as received
+MAX_UPLOAD_BYTES = 3 * 1024 * 1024         # uploaded file: Vercel takes 4.5 MB bodies and base64 adds a third
 MAX_ZIP_UNCOMPRESSED = 50 * 1024 * 1024    # all members of an .xlsx, uncompressed
 MAX_ZIP_RATIO = 100                        # uncompressed : compressed, per member
 MAX_ZIP_MEMBERS = 1_000                    # parts in an .xlsx (a normal workbook has under ~50)

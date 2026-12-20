@@ -310,6 +310,7 @@ function openFeedback(kind = 'feedback', prefill = '') {
   updateFeedbackPrompt();
   $('#fbModule').textContent = state.current ? state.current.name : 'home page';
   dlg.showModal();
+  dlg.dataset.opened = String(Date.now());
   if (prefill) $('#fbMessage').value = prefill;
   $('#fbMessage').focus();
 }
@@ -341,7 +342,8 @@ async function sendFeedback(e) {
   try {
     const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       kind: $('#feedbackForm input[name=kind]:checked').value, message: msg, name: $('#fbName').value, email: $('#fbEmail').value,
-      module: $('#fbContext').checked && state.current ? state.current.name : '', consent: $('#fbConsent').checked, website: $('#fbWebsite').value }) });
+      module: $('#fbContext').checked && state.current ? state.current.name : '', consent: $('#fbConsent').checked, website: $('#fbWebsite').value,
+      elapsed_ms: Date.now() - Number($('#feedbackDlg').dataset.opened || 0) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>${esc(j.detail || 'Could not send — please try again.')}</div></div>`;
@@ -992,6 +994,8 @@ function hashShare() { return hashParam('s'); }
 
 const LAST_PREFIX = 'opstat-last:';
 const LAST_MAX = 1.5 * 1024 * 1024;
+// Vercel accepts request bodies up to 4.5 MB and the file travels base64-encoded (4/3 larger): about 3 MB of file.
+const UPLOAD_MAX = 3 * 1024 * 1024;
 /** The last result of each analysis lives in sessionStorage (this tab only) and is shown again on return. */
 function saveLast(m, res) {
   try {
@@ -2368,7 +2372,13 @@ function fitTables() {
   all.filter(t => t.offsetParent !== null && !t.closest('.b-tall:not(.expanded)') && t.scrollWidth <= t.clientWidth + 1).forEach(t => t.classList.add('fits'));
 }
 
-const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
+/** Text that Excel would run as a formula (=, +, -, @ at the start and not a number) gets a leading apostrophe,
+ *  so a treatment name such as '=HYPERLINK(...)' stays text when results are pasted or opened in Excel. */
+const cellSafe = v => {
+  const t = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(t) && !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t.trim()) ? "'" + t : t;
+};
+const tableTSV = s => [s.columns, ...s.rows].map(r => r.map(cellSafe).join('\t')).join('\n');
 /** A clean HTML table (inline borders) that Word and Google Docs keep as a real table when pasted. */
 function tableHTML(s, caption = true) {
   const td = 'style="border:1px solid #000;padding:2px 6px;"';
@@ -2401,7 +2411,7 @@ function download(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function downloadCSV() {
-  const q = v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
+  const q = raw => { const v = cellSafe(raw); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
   let csv = q(state.lastResult.title) + '\n\n';
   state.lastResult.sections.forEach(s => {
     if (s.type === 'table') csv += q(s.heading) + '\n' + [s.columns, ...s.rows].map(r => r.map(q).join(',')).join('\n') + '\n\n';
@@ -2503,7 +2513,7 @@ function readAsBase64(file) {
 
 async function startUpload(file, target, sheet = null) {
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { toast('File is larger than 5 MB'); return; }
+  if (file.size > UPLOAD_MAX) { toast('This file is larger than 3 MB. Save only the sheet you need, or as .csv, and try again.'); return; }
   let b64;
   try { b64 = await readAsBase64(file); } catch (e) { toast('Could not read the file'); return; }
   const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },

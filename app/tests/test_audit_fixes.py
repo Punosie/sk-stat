@@ -256,3 +256,15 @@ def test_template_rules_cover_the_new_input_rules(client):
     rules = " ".join(client.get("/api/template/info").json()["rules"])
     for words in ("NA, -, . and ?", "decimal comma", "Cell D7", "3 MB"):
         assert words in rules, words
+# ---------------------------------------------------------------- Vercel Web Analytics
+def test_analytics_is_on_every_page_and_never_sends_the_fragment(client):
+    """Share links carry the data after '#': the beforeSend hook must reduce every URL to origin + path."""
+    for url in ("/", "/privacy", "/analyses", "/faq"):
+        html = client.get(url).text
+        assert '<script src="/static/analytics.js"></script>' in html, url
+        assert '<script defer src="/_vercel/insights/script.js"></script>' in html, url
+    js = client.get("/static/analytics.js").text
+    assert "beforeSend" in js and "u.origin + u.pathname" in js
+    assert client.get("/_vercel/insights/script.js").status_code == 200        # the local stand-in
+    policy = client.get("/privacy").text
+    assert "Vercel Web Analytics" in policy and "no analytics" not in policy

@@ -118,7 +118,7 @@ FAQ = [
      "(for example Yates' oats split plot). As with any software, check important results independently."),
     ("Is my data stored?",
      "No. Data is processed in memory to compute your results and is not stored on the server. Unfinished inputs are "
-     "kept only in your own browser so you can come back to them. There are no cookies and no analytics."),
+     "kept only in your own browser so you can come back to them. There are no cookies; visits are counted anonymously, without the data you analyse."),
     # questions students search for; each answer opens with the direct answer, then the formula or rule
     ("What is the difference between SE(m) and SE(d)?",
      "SE(m) is the standard error of one treatment mean, SE(m) = √(EMS/r); SE(d) is the standard error of the "

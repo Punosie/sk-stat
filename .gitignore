@@ -47,3 +47,6 @@ marketing/**/out/
 marketing/brand/fonts/
 marketing/launch-film/public/brand/
 marketing/launch-film/public/captures/
+
+# SEO crawler exports (Ahrefs etc.), regenerated per audit
+seo-reports/

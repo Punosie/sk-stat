@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SK Stat: how it works and how to demo it</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;800&family=Overpass+Mono&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--sea:light-dark(#bfe3ee,#123441);--ink:light-dark(#13242e,#e6efe9);--mute:light-dark(#4a5a62,#a9bcc2);--brown:light-dark(#a8551b,#e08a4c);--mag:light-dark(#d6127e,#ff5fb0);--line:light-dark(#d9d6c4,#24414d);--card:light-dark(#ffffff,#10252f);--band:light-dark(#f3f3e6,#0f222b);--tint:light-dark(#eef6f8,#133340)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Overpass,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere;font:14.5px/1.5 "Overpass Mono",ui-monospace,monospace}
+html{scroll-padding-top:64px}
+h1,h2,h3{font-weight:800;line-height:1.1;margin:0 0 .5em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.4vw,34px)}h3{font-size:19px;margin-top:1em}
+a{color:var(--mag)}
+.wrap{max-width:1100px;margin:0 auto;padding:0 20px}
+header{background:var(--sea);padding:40px 0 28px}
+.lede{font-size:20px;max-width:60ch}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--line);z-index:5}
+nav .scroll{display:flex;gap:22px;padding:12px 20px;max-width:1100px;margin:0 auto;white-space:nowrap}
+nav a{color:var(--ink);text-decoration:none;font-weight:600;font-size:15px}nav a:hover{color:var(--mag)}
+@media(max-width:900px){nav{position:static}}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+section:nth-of-type(even){background:var(--band)}
+p,li{max-width:70ch}
+.fig{background:var(--card);border:2px solid var(--ink);padding:14px;margin:18px 0}
+.fig svg{display:block;width:100%;height:auto}
+.fig figcaption{font-size:15px;color:var(--mute);margin-top:8px}
+svg text{font-family:Overpass,system-ui,sans-serif;fill:var(--ink)}
+svg .q{fill:var(--mute)}
+svg .bx{fill:var(--card);stroke:var(--ink);stroke-width:1.5}
+svg .ac{fill:color-mix(in srgb,var(--mag) 12%,var(--card));stroke:var(--mag);stroke-width:2.2}
+svg .br{fill:color-mix(in srgb,var(--brown) 14%,var(--card));stroke:var(--brown);stroke-width:2}
+svg .ln{fill:none;stroke:var(--ink);stroke-width:1.6}
+svg .lm{fill:none;stroke:var(--mag);stroke-width:2}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:18px}
+.box{background:var(--card);border:1px solid var(--line);padding:16px 20px}
+.box h3{margin-top:0}
+.box p{margin:.3em 0}
+.box .why{color:var(--mute);font-size:15px}
+.rule{border-left:5px solid var(--mag);padding:12px 18px;background:var(--card);font-size:19px;font-weight:600;max-width:none}
+.note{color:var(--mute);font-size:15px}
+.steps{counter-reset:s;list-style:none;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);padding:16px 18px}
+.steps li::before{content:counter(s);display:block;font-weight:800;font-size:30px;color:var(--mag);line-height:1}
+.steps b{display:block;margin:6px 0 2px}
+.steps .say{display:block;margin-top:8px;font-size:15px;color:var(--mute);font-style:italic}
+.steps .min{float:right;font-size:13px;color:var(--mute);font-weight:600}
+details{background:var(--card);border:1px solid var(--line);padding:12px 18px;margin:10px 0}
+details summary{font-weight:700;cursor:pointer}
+details p{margin:.6em 0 .2em}
+details summary:focus-visible{outline:3px solid var(--mag);outline-offset:2px}
+table{border-collapse:collapse;width:100%;background:var(--card);font-size:15.5px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:var(--tint)}
+.tbl{overflow-x:auto}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+ <h1>SK Stat turns pasted field data into thesis-ready statistics, checked against R</h1>
+ <p class="lede">A one-page guide to how the app works, what it is built with and why, how results are kept accurate, and a step-by-step demo script with answers to the questions people usually ask.</p>
+ <p class="note">Demo guide · version 0.5.7 · 20 December 2026 · live at <a href="https://sk-stat.vercel.app">sk-stat.vercel.app</a></p>
+</div></header>
+<nav><div class="scroll"><a href="#what">What it is</a><a href="#system">How it works</a><a href="#journey">User flow</a><a href="#data">Data in</a><a href="#stack">Tech stack</a><a href="#accuracy">Accuracy</a><a href="#demo">Demo script</a><a href="#qa">Likely questions</a></div></nav>
+
+<section id="what"><div class="wrap">
+ <h2>A free statistics workbench for agricultural research, in the browser</h2>
+ <p>Students, scientists and breeders paste or upload their data, pick an analysis and get the tables a thesis or paper needs: ANOVA, SE(m), SE(d), C.D., C.V., mean comparisons, graphs and a draft write-up. There is no account and no install, and the data is not stored.</p>
+ <div class="cols">
+  <div class="box"><h3>Experimental designs (12)</h3><p>CRD, RBD, Latin square, factorial, split plot, strip plot, split-split plot, pooled RBD, augmented design and missing-plot analyses.</p></div>
+  <div class="box"><h3>Plant breeding and genetics (9)</h3><p>Genetic parameters (GCV, PCV, h², GA), correlations, path analysis, Line × Tester, diallel, stability, D² clustering, generation means, the one-sheet thesis set.</p></div>
+  <div class="box"><h3>Basic, non-parametric, multivariate (16)</h3><p>t-tests, chi-square, correlation, regression, transformations, Mann-Whitney, Wilcoxon, Kruskal-Wallis, Friedman, PCA, partial correlation, probit (LD50).</p></div>
+  <div class="box"><h3>Graphs, planning and 3D (10)</h3><p>One- and two-way ANOVA with graphs, normality tests, outliers, dose-response (EC50), survival curves, response surface with optimum dose, field layout and randomisation, power and replications.</p></div>
+ </div>
+ <p class="note">Counts are the menu groups in the app. Every analysis also has its own explainer page at <code>/analyses/&lt;name&gt;</code>, written for search engines and AI assistants.</p>
+</div></section>
+
+<section id="system"><div class="wrap">
+ <h2>One page talks to one server; the statistics engine does all the maths and nothing is stored</h2>
+ <figure class="fig">
+ <svg viewBox="0 0 900 390" role="img" aria-label="Your browser sends data to the web server, which runs the statistics engine and sends results back; the server also serves pages to search and AI tools, emails feedback, and produces export files">
+  <defs><marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>
+  <marker id="a1m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+  <rect class="bx" x="300" y="20" width="200" height="64" rx="10"/><text x="400" y="48" text-anchor="middle" font-size="16" font-weight="600">Search and AI tools</text><text x="400" y="68" text-anchor="middle" font-size="13" class="q">guides, MCP server</text>
+  <rect class="bx" x="30" y="150" width="200" height="80" rx="10"/><text x="130" y="184" text-anchor="middle" font-size="16" font-weight="600">Your browser</text><text x="130" y="206" text-anchor="middle" font-size="13" class="q">the app page + your data</text>
+  <rect class="bx" x="300" y="150" width="200" height="80" rx="10"/><text x="400" y="184" text-anchor="middle" font-size="16" font-weight="600">Web server</text><text x="400" y="206" text-anchor="middle" font-size="13" class="q">Vercel, Mumbai</text>
+  <rect class="ac" x="580" y="135" width="250" height="110" rx="14"/><text x="705" y="180" text-anchor="middle" font-size="20" font-weight="800">Statistics engine</text><text x="705" y="204" text-anchor="middle" font-size="13" class="q">pure Python, NumPy, SciPy</text><text x="705" y="224" text-anchor="middle" font-size="13" class="q">same maths every time</text>
+  <rect class="bx" x="300" y="300" width="200" height="64" rx="10"/><text x="400" y="328" text-anchor="middle" font-size="16" font-weight="600">Feedback</text><text x="400" y="348" text-anchor="middle" font-size="13" class="q">emailed to you</text>
+  <rect class="bx" x="605" y="300" width="200" height="64" rx="10"/><text x="705" y="328" text-anchor="middle" font-size="16" font-weight="600">Your files</text><text x="705" y="348" text-anchor="middle" font-size="13" class="q">Excel, CSV, PDF, PNG</text>
+  <path class="ln" d="M230 172H300" marker-end="url(#a1)"/><text x="265" y="164" text-anchor="middle" font-size="13" class="q">data</text>
+  <path class="lm" d="M300 210H230" marker-end="url(#a1m)"/><text x="265" y="246" text-anchor="middle" font-size="13" font-weight="600" fill="var(--mag)">results</text>
+  <path class="ln" d="M500 172H580" marker-end="url(#a1)"/>
+  <path class="lm" d="M580 210H500" marker-end="url(#a1m)"/>
+  <path class="ln" d="M400 150V84" marker-end="url(#a1)"/><text x="408" y="122" font-size="13" class="q">pages</text>
+  <path class="ln" d="M400 230V300" marker-end="url(#a1)"/>
+  <path class="ln" d="M705 245V300" marker-end="url(#a1)"/><text x="713" y="278" font-size="13" class="q">export</text>
+ </svg>
+ <figcaption>Black arrows carry your data in; pink arrows carry results back. Data is analysed in memory and thrown away after the answer is sent.</figcaption>
+ </figure>
+ <div class="cols">
+  <div class="box"><h3>The page</h3><p>One web page (HTML, CSS, plain JavaScript) with the menu, forms, upload dialog, results, graphs and exports. Your inputs are kept as a draft in your own browser only.</p></div>
+  <div class="box"><h3>The server</h3><p>A FastAPI app. It answers <code>/api/analyze/&lt;analysis&gt;</code>, reads uploads, builds Excel files, and serves the guides, FAQ, sitemap and the AI-assistant endpoints.</p></div>
+  <div class="box"><h3>The engine</h3><p>The <code>opstat_engine</code> package: designs, genetics, breeding, non-parametric tests and more. Every function returns the same kind of result: titled tables, notes and graph data.</p></div>
+ </div>
+</div></section>
+
+<section id="journey"><div class="wrap">
+ <h2>Five steps from a field book to a thesis table</h2>
+ <figure class="fig">
+ <svg viewBox="0 0 900 290" role="img" aria-label="Choose an analysis, enter data, analyse, read results, export; change data and run again">
+  <defs><marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>
+  <marker id="a2m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+  <rect class="br" x="195" y="20" width="510" height="46" rx="10"/><text x="450" y="50" text-anchor="middle" font-size="16" font-weight="800">Draft kept in your browser</text>
+  <rect class="bx" x="15" y="120" width="150" height="70" rx="10"/><text x="90" y="152" text-anchor="middle" font-size="16" font-weight="600">1. Choose</text><text x="90" y="172" text-anchor="middle" font-size="13" class="q">menu or search</text>
+  <rect class="bx" x="195" y="120" width="150" height="70" rx="10"/><text x="270" y="152" text-anchor="middle" font-size="16" font-weight="600">2. Enter data</text><text x="270" y="172" text-anchor="middle" font-size="13" class="q">paste or upload</text>
+  <rect class="ac" x="375" y="120" width="150" height="70" rx="10"/><text x="450" y="152" text-anchor="middle" font-size="16" font-weight="800">3. Analyse</text><text x="450" y="172" text-anchor="middle" font-size="13" class="q">checks + maths</text>
+  <rect class="bx" x="555" y="120" width="150" height="70" rx="10"/><text x="630" y="152" text-anchor="middle" font-size="16" font-weight="600">4. Read results</text><text x="630" y="172" text-anchor="middle" font-size="13" class="q">tables, graphs</text>
+  <rect class="bx" x="735" y="120" width="150" height="70" rx="10"/><text x="810" y="152" text-anchor="middle" font-size="16" font-weight="600">5. Take it away</text><text x="810" y="172" text-anchor="middle" font-size="13" class="q">Excel, PDF, Word</text>
+  <path class="ln" d="M165 155H195" marker-end="url(#a2)"/><path class="ln" d="M345 155H375" marker-end="url(#a2)"/><path class="ln" d="M525 155H555" marker-end="url(#a2)"/><path class="ln" d="M705 155H735" marker-end="url(#a2)"/>
+  <path class="ln" d="M270 120V66" marker-end="url(#a2)"/><text x="278" y="98" font-size="13" class="q">saved as you type</text>
+  <path class="lm" d="M630 190V240H270V190" marker-end="url(#a2m)"/><text x="450" y="262" text-anchor="middle" font-size="13" font-weight="600" fill="var(--mag)">change the data or settings, run again</text>
+ </svg>
+ <figcaption>Step 3 is where the app checks the input (layout, levels, missing cells) before any maths, and explains problems in plain words.</figcaption>
+ </figure>
+ <div class="cols">
+  <div class="box"><h3>Results include</h3><p>ANOVA with p-values, SE(m), SE(d), C.D. at 5% and 1%, C.V., means with letter groups (LSD, DMRT, Tukey), assumption checks, graphs, and one tab per character.</p></div>
+  <div class="box"><h3>Take-away options</h3><p>Excel (numbers stay numbers, with the input sheet), CSV, Print/PDF, SVG/PNG graphs, Copy into Word, a draft thesis write-up, and a share link (also on WhatsApp).</p></div>
+  <div class="box"><h3>Help along the way</h3><p>Load example on every analysis, field tips, a data template, "Convert data to template", and guides such as "split plot ANOVA step by step".</p></div>
+ </div>
+</div></section>
+
+<section id="data"><div class="wrap">
+ <h2>Three ways in, one reader: every character is analysed exactly as if it were alone</h2>
+ <figure class="fig">
+ <svg viewBox="0 0 900 290" role="img" aria-label="Pasted tables, uploaded files and the data template all go through one data reader, which runs the engine once per character and joins the results into one report with a tab per character">
+  <defs><marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker></defs>
+  <rect class="bx" x="30" y="36" width="210" height="60" rx="10"/><text x="135" y="62" text-anchor="middle" font-size="16" font-weight="600">Paste a table</text><text x="135" y="82" text-anchor="middle" font-size="13" class="q">one table per character</text>
+  <rect class="bx" x="30" y="116" width="210" height="60" rx="10"/><text x="135" y="142" text-anchor="middle" font-size="16" font-weight="600">Upload a file</text><text x="135" y="162" text-anchor="middle" font-size="13" class="q">Excel, CSV or text</text>
+  <rect class="bx" x="30" y="196" width="210" height="60" rx="10"/><text x="135" y="222" text-anchor="middle" font-size="16" font-weight="600">Data template</text><text x="135" y="242" text-anchor="middle" font-size="13" class="q">one row per plot</text>
+  <rect class="ac" x="330" y="80" width="230" height="130" rx="14"/><text x="445" y="130" text-anchor="middle" font-size="20" font-weight="800">Data reader</text><text x="445" y="154" text-anchor="middle" font-size="13" class="q">finds layout, levels, names</text><text x="445" y="174" text-anchor="middle" font-size="13" class="q">splits the characters</text>
+  <rect class="bx" x="650" y="50" width="220" height="64" rx="10"/><text x="760" y="78" text-anchor="middle" font-size="16" font-weight="600">Engine, per character</text><text x="760" y="98" text-anchor="middle" font-size="13" class="q">same code as one alone</text>
+  <rect class="bx" x="650" y="176" width="220" height="64" rx="10"/><text x="760" y="204" text-anchor="middle" font-size="16" font-weight="600">One report</text><text x="760" y="224" text-anchor="middle" font-size="13" class="q">a tab per character</text>
+  <path class="ln" d="M240 66H285V120H330" marker-end="url(#a3)"/><path class="ln" d="M240 146H330" marker-end="url(#a3)"/><path class="ln" d="M240 226H285V172H330" marker-end="url(#a3)"/>
+  <path class="ln" d="M560 110H605V82H650" marker-end="url(#a3)"/>
+  <path class="ln" d="M760 114V176" marker-end="url(#a3)"/>
+ </svg>
+ <figcaption>Since version 0.5.6 a table layout can hold several characters: one table per character, each under its name, with a blank line between them. The one-row-per-plot template has always taken one column per character.</figcaption>
+ </figure>
+ <p class="rule">Never put characters side by side in one table: the extra columns would be read as more replications.</p>
+ <p class="note">This came from real user feedback: a cotton researcher at PAU could analyse plant height or bolls per plant in a 4 × 3 × 3 split-split plot, but not both at once. It now works in 15 analyses.</p>
+</div></section>
+
+<section id="stack"><div class="wrap">
+ <h2>A small, boring stack on purpose: free to run, fast in India, easy to check</h2>
+ <div class="tbl"><table>
+  <thead><tr><th>Part</th><th>What we use</th><th>Why</th></tr></thead>
+  <tbody>
+   <tr><td>Statistics</td><td>Python with NumPy and SciPy (<code>opstat_engine</code>)</td><td>The same numerical libraries scientists already trust. Formulas are written out (no black-box package), so every number can be traced to a textbook step.</td></tr>
+   <tr><td>Web server / API</td><td>FastAPI on Uvicorn</td><td>Fast, typed request handling with automatic input validation. One small app serves the API, the pages, the sitemap and the AI-assistant endpoints.</td></tr>
+   <tr><td>The page</td><td>Plain HTML, CSS and JavaScript, no framework</td><td>Loads quickly on slow phones and campus Wi-Fi, has no build step to break, and keeps the app easy to maintain. Lighthouse mobile performance 99–100, accessibility 100.</td></tr>
+   <tr><td>Files</td><td>openpyxl (Excel), Pillow (share images)</td><td>Read and write real <code>.xlsx</code> files with formats kept; draw the preview picture shown when a link is shared.</td></tr>
+   <tr><td>Hosting</td><td>Vercel, region Mumbai (<code>bom1</code>)</td><td>Free tier, close to users in India, deploys automatically when <code>main</code> changes, and a preview site for every pull request.</td></tr>
+   <tr><td>Data storage</td><td>None</td><td>No database means nothing to leak, no account to manage and no running cost. Feedback is emailed.</td></tr>
+   <tr><td>Quality checks</td><td>pytest, statsmodels, pandas, Playwright, ruff; GitHub Actions</td><td>statsmodels and pandas are used only in tests, as an independent second opinion. Playwright drives a real browser; ruff keeps the code clean.</td></tr>
+   <tr><td>Safety checks</td><td>GitGuardian secret scan, input size limits, Excel zip checks</td><td>No passwords or keys in the code; very large or booby-trapped files are refused politely before any work is done.</td></tr>
+   <tr><td>Search and AI</td><td>Crawlable guide pages, sitemap, structured data, <code>llms.txt</code>, an MCP server</td><td>People find the app from Google, and AI assistants such as Claude or ChatGPT can discover it and run analyses directly.</td></tr>
+  </tbody>
+ </table></div>
+</div></section>
+
+<section id="accuracy"><div class="wrap">
+ <h2>No number ships until it matches an independent reference to 4 decimal places</h2>
+ <figure class="fig">
+ <svg viewBox="0 0 900 300" role="img" aria-label="Every change is checked against published data and independent software, then automatic tests run, then it is merged and deployed; a failure sends it back to be fixed">
+  <defs><marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--ink)"/></marker>
+  <marker id="a4m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="var(--mag)"/></marker></defs>
+  <rect class="br" x="195" y="20" width="330" height="46" rx="10"/><text x="360" y="50" text-anchor="middle" font-size="16" font-weight="800">26 real published data sets</text>
+  <rect class="bx" x="15" y="120" width="150" height="70" rx="10"/><text x="90" y="152" text-anchor="middle" font-size="16" font-weight="600">1. Change</text><text x="90" y="172" text-anchor="middle" font-size="13" class="q">new or fixed stat</text>
+  <rect class="ac" x="195" y="120" width="150" height="70" rx="10"/><text x="270" y="152" text-anchor="middle" font-size="16" font-weight="800">2. Check maths</text><text x="270" y="172" text-anchor="middle" font-size="13" class="q">vs R, statsmodels</text>
+  <rect class="bx" x="375" y="120" width="150" height="70" rx="10"/><text x="450" y="152" text-anchor="middle" font-size="16" font-weight="600">3. Automatic CI</text><text x="450" y="172" text-anchor="middle" font-size="13" class="q">lint + 719 tests</text>
+  <rect class="bx" x="555" y="120" width="150" height="70" rx="10"/><text x="630" y="152" text-anchor="middle" font-size="16" font-weight="600">4. Merge</text><text x="630" y="172" text-anchor="middle" font-size="13" class="q">only when green</text>
+  <rect class="bx" x="735" y="120" width="150" height="70" rx="10"/><text x="810" y="152" text-anchor="middle" font-size="16" font-weight="600">5. Live</text><text x="810" y="172" text-anchor="middle" font-size="13" class="q">Vercel, Mumbai</text>
+  <path class="ln" d="M165 155H195" marker-end="url(#a4)"/><path class="ln" d="M345 155H375" marker-end="url(#a4)"/><path class="ln" d="M525 155H555" marker-end="url(#a4)"/><path class="ln" d="M705 155H735" marker-end="url(#a4)"/>
+  <path class="ln" d="M270 66V120" marker-end="url(#a4)"/><text x="278" y="98" font-size="13" class="q">tested on</text>
+  <path class="lm" d="M450 190V240H90V190" marker-end="url(#a4m)"/><text x="270" y="262" text-anchor="middle" font-size="13" font-weight="600" fill="var(--mag)">a test fails: fix the code, never loosen the test</text>
+ </svg>
+ <figcaption>Step 2 is the rule that matters: tolerance 0.00005 (5e-5) or tighter, against R, statsmodels, SciPy or a published worked example.</figcaption>
+ </figure>
+ <div class="cols">
+  <div class="box"><h3>Independent references</h3><p>Results are compared with R data sets and packages (agricolae, agridat), statsmodels, SciPy and published worked examples such as the Gomez &amp; Gomez rice trials and Yates' oats split plot.</p></div>
+  <div class="box"><h3>Real data, not toy data</h3><p>26 published data sets live in the test suite (for example Gomez split-split rice, OrchardSprays Latin square, agricolae Line × Tester, Kling augmented). Most checks agree to 1e-9 or better, far beyond 4 decimals.</p></div>
+  <div class="box"><h3>Checked on every change</h3><p>719 automated tests and a lint check run on every pull request; nothing merges until they pass, and the live site updates only from the checked <code>main</code> branch.</p></div>
+  <div class="box"><h3>Honest about limits</h3><p>Every results page and export carries "verify before you publish". Input problems give a clear message instead of a silent wrong answer, and a public <a href="https://sk-stat.vercel.app/validation">validation page</a> lists how results are checked.</p></div>
+ </div>
+</div></section>
+
+<section id="demo"><div class="wrap">
+ <h2>A 15-minute demo: one story, from a field book to a thesis table</h2>
+ <p>Before you start: open <a href="https://sk-stat.vercel.app">sk-stat.vercel.app</a> in a fresh tab and reload once, and keep <code>test-data/multi-character/</code> ready (it has a cotton split-split file and published-data files for Latin square, Line × Tester, diallel and augmented). Have the phone handy for the mobile view.</p>
+ <ol class="steps">
+  <li><span class="min">1 min</span><b>The problem</b>Students pay for software or wait for a statistician; spreadsheets give wrong C.D. values. SK Stat is free, in the browser, and built for Indian agricultural theses.<span class="say">"Everything you need for a field-trial thesis, checked against R, free."</span></li>
+  <li><span class="min">1 min</span><b>Home and menu</b>Show the analysis groups and the search box (type "split plot"). Point at the Data template link at the bottom left.</li>
+  <li><span class="min">3 min</span><b>A quick RBD</b>Open RBD (One Factor), click <i>Load example</i>, then <i>Analyse</i>. Walk through ANOVA, SE(m), SE(d), C.D., C.V. and the letter groups; switch the mean comparison to DMRT or Tukey and run again.<span class="say">"These are the exact tables a thesis committee expects."</span></li>
+  <li><span class="min">2 min</span><b>Take it away</b>Click <i>Excel</i> and open the file (numbers stay numbers, the input is included), then <i>Write-up</i> for the draft results text, then <i>Copy all</i> into Word.</li>
+  <li><span class="min">3 min</span><b>Real feedback, real fix</b>Open Split-Split Plot, set 4, 3, 3, upload <code>splitsplit_blocks_per_character.xlsx</code>, keep "First row is a heading" unticked, Insert, Analyse. Show the Plant height and Bolls per plant tabs.<span class="say">"A PAU researcher asked for this on 19 December; it was live the next day."</span></li>
+  <li><span class="min">1 min</span><b>The data template</b>Open Data template: one row per plot, factor columns, Replication, one column per character. Mention <i>Convert data to template</i> for other layouts.</li>
+  <li><span class="min">2 min</span><b>Breeding in one sheet</b>Open Thesis set (one sheet) and Load example: ANOVA, GCV/PCV/heritability, correlations and path analysis from one paste.</li>
+  <li><span class="min">1 min</span><b>Why trust it</b>Open the <a href="https://sk-stat.vercel.app/validation">validation page</a>: published data sets, R and statsmodels comparisons, 4-decimal rule.</li>
+  <li><span class="min">1 min</span><b>Phone, privacy, feedback</b>Show the phone view and dark mode; say "no account, nothing stored, no cookies"; show the Feedback button that comes straight to you.</li>
+ </ol>
+ <p class="note">If the internet is slow: the first request after a quiet spell can take a second or two while the server wakes up; run one analysis before the audience arrives. Backup: the "Load example" button works on every analysis without any files.</p>
+</div></section>
+
+<section id="qa"><div class="wrap">
+ <h2>Questions you are likely to get, with short answers</h2>
+ <h3>Accuracy and methods</h3>
+ <details><summary>How do we know the numbers are right?</summary><p>Every statistic is tested against an independent reference (R, statsmodels, SciPy or a published worked example) to 4 decimal places or better, using 26 real published data sets. 719 automated tests run on every change and nothing goes live unless they pass. Most checks agree to about 1e-9.</p></details>
+ <details><summary>Which methods does it follow?</summary><p>The standard agricultural-statistics textbooks: Gomez &amp; Gomez for designs, Singh &amp; Chaudhary for genetics, Griffing for diallel, Eberhart &amp; Russell for stability, Federer for augmented designs. The analysis pages and guides name the method used.</p></details>
+ <details><summary>What about missing plots, unequal replication or transformed data?</summary><p>There are missing-plot analyses for RBD and Latin square (Yates' method, with reduced error df), CRD with unequal replication, and a transformation tool (square root, log, arcsine). Assumption checks flag non-normal residuals and unequal variances.</p></details>
+ <details><summary>Can it analyse several characters at once?</summary><p>Yes: one-row-per-plot sheets with one column per character, or one table per character in the usual layout. Each character gets its own tab and is analysed exactly as if it were pasted alone.</p></details>
+ <details><summary>Why Python and not R?</summary><p>Python gives a fast web server and the same trusted numerical libraries (NumPy, SciPy). R is still used as a reference: results are compared with R packages such as agricolae and agridat.</p></details>
+ <h3>Data, privacy and safety</h3>
+ <details><summary>Is my data stored or shared?</summary><p>No. Data is analysed in memory and discarded after the result is sent. There is no account, no cookies and no analytics. A draft of your inputs is kept only in your own browser, and "Forget my data" clears it.</p></details>
+ <details><summary>How big can the data be?</summary><p>Up to 20,000 rows or 200,000 cells per box and 5 MB per uploaded file, which is far more than a field trial needs. Larger inputs get a clear message.</p></details>
+ <details><summary>Is it secure?</summary><p>There is nothing stored to steal. Inputs are size-checked, Excel files are checked for zip bombs, secrets are scanned for on every pull request, and the site is HTTPS only.</p></details>
+ <h3>Product and running costs</h3>
+ <details><summary>What does it cost to run, and will it stay free?</summary><p>It runs on Vercel's free tier with no database, so the running cost is close to zero. That is what lets it stay free for students.</p></details>
+ <details><summary>Where is it hosted? Is it fast in India?</summary><p>Vercel's Mumbai region, close to the users. Pages load in about a second on mobile; an analysis usually returns in well under a second once the server is awake.</p></details>
+ <details><summary>Does it work on a phone? Offline?</summary><p>Yes on phones and tablets (it is designed mobile-first and can be added to the home screen). It needs an internet connection because the maths runs on the server.</p></details>
+ <details><summary>How does it compare with SPSS or GraphPad Prism?</summary><p>It covers the agricultural designs and breeding analyses those tools lack or charge for (split-split plot, Line × Tester, diallel, stability, C.D. tables) and is free. There are comparison pages on the site for SPSS and Prism.</p></details>
+ <details><summary>How do users report problems or ask for features?</summary><p>The Feedback button on every page sends a message straight to the team; the split-split multi-character feature came from exactly that.</p></details>
+ <details><summary>Can AI assistants use it?</summary><p>Yes. It publishes an MCP server, an agent skill, API and AI catalogues and markdown versions of its pages, so assistants like Claude can find it and run analyses directly.</p></details>
+ <details><summary>What is not there yet?</summary><p>A custom domain (it runs on <code>vercel.app</code>), user accounts or saved projects, and offline use. Results are provided as is: users should verify before publishing, which every results page says.</p></details>
+</div></section>
+
+</body>
+</html>

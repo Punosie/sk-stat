@@ -550,6 +550,7 @@ def test_article_pages_have_article_schema_and_dates(client, path):
 def test_every_page_has_at_least_two_internal_links_in(client):
     """Ahrefs: 'page has only one dofollow incoming internal link' (footer links aside, count body links)."""
     from collections import Counter
+
     from site_footer import GROUPS
     footer = {h for _, links in GROUPS for h, _ in links}
     paths = set(_sitemap_paths(client))

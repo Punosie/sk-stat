@@ -31,6 +31,15 @@ def _is_num(s: str) -> bool:
         return False
 
 
+def _col_letter(n: int) -> str:
+    """1-based column number -> Excel letters (1 -> 'A', 27 -> 'AA')."""
+    letters = ""
+    while n > 0:
+        n, rem = divmod(n - 1, 26)
+        letters = chr(65 + rem) + letters
+    return letters
+
+
 def _is_rep_heading(h: str) -> bool:
     """'Replication', 'Rep.', 'Block' ... but not 'R1' (a replication's own column in a grid)."""
     if re.search(r"\d", h):
@@ -115,7 +124,9 @@ def _cell(v: float) -> str:
 
 def parse(text: str) -> Plots | None:
     """Return the plots if `text` is a long-format sheet with label columns, else None (a plain grid)."""
-    lines = [l for l in text.replace("\r", "").split("\n") if l.strip()]
+    numbered = [(n + 1, l) for n, l in enumerate(text.replace("\r", "").split("\n")) if l.strip()]
+    lines = [l for _, l in numbered]
+    line_no = [n for n, _ in numbered]          # the sheet row of each kept line (blank lines are skipped)
     if len(lines) < 3:
         return None
     rows = [_split(l) for l in lines]
@@ -149,6 +160,15 @@ def parse(text: str) -> Plots | None:
     else:
         return None
     label_cols = [j for j in used if j <= last_label]
+    # a mostly-numeric column right of the labels is data: a word in it is a typo to name, never a reason to drop the
+    # whole column (it used to be left out silently, analysing fewer replications than were pasted)
+    body0 = 1 if header is not None else 0
+    for j in range(last_label + 1, width):
+        if j in used and not numeric(j) and not wordy(j):
+            i, c = next((i, r[j]) for i, r in enumerate(rows) if r[j].lower() not in MISSING and not _is_num(r[j]))
+            raise ValueError(f"Cell {_col_letter(j + 1)}{line_no[i + body0]} contains '{c}', which is not a number. "
+                             "Every value in the data must be a number: mark a missing plot with * or leave it blank, "
+                             "and keep headings and labels in the first row and the label columns.")
     value_cols = [j for j in range(last_label + 1, width) if numeric(j)]
     if not value_cols:
         return None

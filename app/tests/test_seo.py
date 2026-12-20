@@ -545,3 +545,18 @@ def test_article_pages_have_article_schema_and_dates(client, path):
     assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", art["datePublished"]) and art["dateModified"] >= art["datePublished"]
     assert art["mainEntityOfPage"].endswith(path)
     assert re.search(rf'<time datetime="{art["dateModified"]}">', page)
+
+
+def test_every_page_has_at_least_two_internal_links_in(client):
+    """Ahrefs: 'page has only one dofollow incoming internal link' (footer links aside, count body links)."""
+    from collections import Counter
+    from site_footer import GROUPS
+    footer = {h for _, links in GROUPS for h, _ in links}
+    paths = set(_sitemap_paths(client))
+    inbound = Counter()
+    for path in paths | {"/"}:
+        body = re.sub(r'<footer class="site-foot.*?</footer>', "", client.get(path).text, flags=re.S)
+        for href in set(re.findall(r'href="(/[^"#?]*)', body)) - {path}:
+            inbound[href] += 1
+    thin = sorted(p for p in paths - footer - {"/"} if inbound[p] < 2)
+    assert not thin, thin

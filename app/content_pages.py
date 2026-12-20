@@ -265,7 +265,7 @@ SK Stat puts them in one free browser tool that accepts what you already have (a
 <li><b>Private by design.</b> Data is processed in memory and not stored on the server; there are no cookies and no analytics (<a href="/privacy">Privacy</a>).</li>
 <li><b>Free.</b> No account, no limits, no advertising.</li></ul>
 <h2>Who</h2>
-<p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with GraphPad, IBM or any other tool it mentions.</p>
+<p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with GraphPad, IBM or any other tool it mentions. If you are choosing between tools, see <a href="/compare/graphpad-prism-alternative">SK Stat or GraphPad Prism</a> and <a href="/compare/free-spss-alternative">SK Stat or SPSS</a>.</p>
 <h2>Get in touch</h2>
 <p>Questions, bug reports and feature requests are welcome: see <a href="/contact">Contact</a>.</p>
 <p><a class="btn" href="/">Open SK Stat →</a> <a href="/guides">Read the guides</a></p>"""
@@ -379,7 +379,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
         body = f"""<p class="seo-kicker">Guides</p><h1>Statistics guides for agricultural and life-science research</h1>
 <p class="seo-lead seo-answer">Step-by-step guides with formulas and worked examples whose numbers are computed by the SK Stat engine: critical difference, ANOVA by hand, transformations, heritability, Mann-Whitney, survival curves and more.</p>
 <div class="seo-grid">{cards}</div>
-<h2>See also</h2><ul><li><a href="/analyses">All {self.n} analyses</a></li><li><a href="/glossary">Glossary</a></li><li><a href="/compare/graphpad-prism-alternative">Compare with other tools</a></li><li><a href="/faq">FAQ</a></li></ul>"""
+<h2>See also</h2><ul><li><a href="/analyses">All {self.n} analyses</a></li><li><a href="/glossary">Glossary</a></li><li>Compare: <a href="/compare/graphpad-prism-alternative">SK Stat or GraphPad Prism</a> · <a href="/compare/free-spss-alternative">SK Stat or SPSS</a></li><li><a href="/faq">FAQ</a></li></ul>"""
         return self.p._page("/guides", "Statistics Guides for Agri & Life-Science Research",
                             "Step-by-step statistics guides with formulas and worked examples: critical difference, ANOVA by hand, transformations, heritability, Mann-Whitney, survival.",
                             body, [("Home", "/"), ("Guides", None)], "")
@@ -449,6 +449,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
         parts = [f'<p class="seo-kicker">Use case</p><h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
                  self._open(c["open"], "Open SK Stat"), secs, "<h2>Questions</h2>" + _qa_html(c["qa"]),
                  self._links(c["analyses"], "Start with"),
-                 '<p>See also: <a href="/guides">guides</a> · <a href="/validation">how results are checked</a> · <a href="/cite">how to cite SK Stat</a></p>']
+                 '<p>See also: <a href="/guides">guides</a> · <a href="/validation">how results are checked</a> · <a href="/cite">how to cite SK Stat</a>'
+                 ' · compare with <a href="/compare/graphpad-prism-alternative">GraphPad Prism</a> or <a href="/compare/free-spss-alternative">SPSS</a></p>']
         return self.p._page(f"/use-cases/{c['slug']}", c["title"], c["desc"], "\n".join(parts),
                             [("Home", "/"), (c["h1"], None)], "", extra_ld=[faq_ld(clean_qa(c["qa"]))])

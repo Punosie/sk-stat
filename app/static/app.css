@@ -18,7 +18,7 @@
   --leaf: #5bd16a;
   --blush: #ff5fa2;            /* celebration only */
   --bg: #fdfbe8;
-  --surface: #ffffff;
+  --surface: #fbfaf3;          /* warm off-white: softer than pure white on the cream page (audit theme) */
   --surface-2: #f4f2d6;
   --ink: #14261b;
   --muted: #4a5a4e;
@@ -38,7 +38,7 @@
   --danger-soft: #fdeceb;
   --caution: #b54708;         /* amber: a check worth a look, not an error */
   --sig: #14532d;
-  --sig-bg: color-mix(in srgb, var(--sprout) 45%, transparent);   /* significance chip behind p-value text */
+  --sig-bg: #e3f1d6;          /* significance chip behind p-value text: soft green, not bright lime */
   --chart-bar: #238a49;
   --s1: #238a49; --s2: #2f6fd0; --s3: #b8730a; --s4: #c93d82; --s5: #5b6b7d; --s6: #7552a3;
   --shadow: 0 1px 2px rgba(20, 38, 27, .06), 0 4px 16px rgba(20, 38, 27, .06);
@@ -888,3 +888,7 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 .home-results .empty-state a { display: inline; padding: 0; color: var(--primary); text-decoration: underline; }
 .home-results .empty-state a:hover { background: none; }
 .scroll-cue { margin: 0 0 4px; font-size: .8rem; color: var(--muted); }
+
+/* audit theme: the hard offset shadow stays on primary buttons; cards and small pills rest flat and lift on hover */
+.mod-card, .cat-card, .ex-card, .wiz-opt { box-shadow: var(--shadow); }
+.sec-tag, .toc a, .fb-btn { box-shadow: none; }

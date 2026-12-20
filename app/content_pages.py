@@ -93,6 +93,15 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.7", "20 December 2026", [
+        "Several characters in one go also in the Latin square (with and without missing plots), Line x Tester, "
+        "diallel and augmented block design: one table per character (Line x Tester: one parents table per character "
+        "too), or for the augmented design one observation column per character.",
+        "Upload a file laid out as one table per character and the names are kept; uploads into the augmented design "
+        "and survival curves are no longer trimmed of their first column.",
+        "The data template has a new 'Table layout' sheet with the same example as one table per character, and the "
+        "template page, analysis pages and FAQ explain both ways to give several characters.",
+    ]),
     ("0.5.6", "20 December 2026", [
         "Several characters in one go in the table layout too: paste one table per character (plant height, bolls per "
         "plant, yield ...), each under a line with its name and a blank line between them, and get one tab per "

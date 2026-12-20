@@ -295,7 +295,9 @@ SK Stat is a free web app for statistical analysis of agricultural research data
 Values are pasted as text: one row per line, cells separated by tabs (or commas / spaces). For designs the usual
 layout is one row per treatment and one column per replication (for example field `data` of `rbd`). A heading row
 and a label column of treatment names are allowed. Many designs also accept the long Excel layout: one row per plot
-with factor columns, a Replication column and the value column. Read each field's `info` for the exact layout.
+with factor columns, a Replication column and one value column per character. For several characters in the
+table layout, put one table per character in `data`, each under a line with its name, separated by a blank line;
+the result then has `tabs`, one per character. Read each field's `info` for the exact layout.
 
 ## Choosing an analysis
 

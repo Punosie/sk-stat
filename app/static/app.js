@@ -797,6 +797,15 @@ async function showTemplate() {
         <tbody>${t.rows.slice(0, 7).map(r => `<tr>${r.map((v, j) => `<td class="${kind(j)}">${esc(v)}</td>`).join('')}</tr>`).join('')}
           <tr><td colspan="${t.columns.length}" class="na">… ${t.rows.length - 7} more rows (2 nitrogen levels × 3 varieties × 3 replications)</td></tr></tbody>
       </table></div>
+      ${t.table_layout ? `<h3>Or the usual table, one per character</h3>
+      <p class="desc">Pasting into one analysis? The table layout works too: one table per character under its name,
+        rows = treatment combinations (first factor changing slowest), columns = replications, and a blank line between
+        characters. Do not put characters side by side. The downloaded template has this as its "Table layout" sheet.</p>
+      <div class="tbl tpl-example" tabindex="0" role="region" aria-label="Example in table layout"><table><tbody>
+        ${t.table_layout.map(r => r.length === 0 ? `<tr><td colspan="3" class="na">&nbsp;</td></tr>`
+          : r.length === 1 ? `<tr><th scope="row" colspan="3" class="lab-col">${esc(r[0])}</th></tr>`
+          : `<tr>${r.map(v => `<td class="val-col">${esc(v)}</td>`).join('')}</tr>`).join('')}
+      </tbody></table></div>` : ''}
       <h3>How to fill it</h3>
       <ol class="tpl-rules">${t.rules.map(r => `<li>${esc(r)}</li>`).join('')}</ol>
       <h3>Which columns for which design</h3>
@@ -2487,7 +2496,7 @@ async function startUpload(file, target, sheet = null) {
   }
   const hasNames = state.current.fields.some(f => f.name === 'names');
   state.upload = { file, target, data: j, skipHeader: j.header_guess, skipCol: j.label_col_guess, namesFrom: 'none', hasNames };
-  if (state.current.raw || (state.current.long && j.long_guess)) {
+  if (state.current.raw || state.current.own_headings || (state.current.long && j.long_guess)) {
     // this module reads headings and label columns itself, so import the sheet unchanged
     Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false });
   } else if (hasNames && !isLabelField(state.current.fields.find(f => f.name === target))) {

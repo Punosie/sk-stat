@@ -148,6 +148,21 @@ def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> d
     rest = filled[1:]
     header = bool(rest) and any(c and not _is_number(c) for c in first) and \
         sum(_is_number(c) for r in rest[:5] for c in r if c) >= 0.6 * max(1, sum(1 for r in rest[:5] for c in r if c))
+    # one block per character (blank row between), each under a line with only its name: those lines are names the
+    # analysis reads, not a heading row to leave out
+    blocks, cur = [], []
+    for r in rows:
+        if r:
+            cur.append(r)
+        elif cur:
+            blocks.append(cur)
+            cur = []
+    if cur:
+        blocks.append(cur)
+    named_blocks = len(blocks) > 1 and all(
+        len(b) > 1 and len([c for c in b[0] if c]) == 1 and not _is_number(next(c for c in b[0] if c)) for b in blocks)
+    if named_blocks:
+        header = False
     body = rest if header else filled
     label_col = bool(body) and sum(1 for r in body if r and r[0] and not _is_number(r[0])) >= 0.6 * len(body) \
         and any(len(r) > 1 for r in body)
@@ -393,6 +408,12 @@ TEMPLATE_RULES = [
     "Several characters: add one column per character; the designs, stability and the pooled analysis report each "
     "character in turn, and genetic parameters, correlations, path analysis and D² use all columns together. For "
     "stability and the pooled analysis put an Environment (Location / Year) column after Genotype.",
+    "Prefer the usual table (one row per treatment, one column per replication)? For several characters paste one "
+    "table per character, each under a line with its name, with a blank line between them (see the 'Table layout' "
+    "sheet). Never put characters side by side in one table: the extra columns would be read as replications. This "
+    "also works for the Latin square (one value grid per character, one letter grid), Line x Tester (one crosses "
+    "block, and one parents block, per character) and the diallel.",
+    "Augmented block design: Block, Entry, then one column per character, one row per plot (no Replication column).",
     "Data in another layout (Prism grouped table, characters side by side)? "
     "Use 'Convert data to template' in SK Stat to turn it into this sheet.",
 ]
@@ -407,7 +428,26 @@ TEMPLATE_DESIGNS = [
     ["Genetics (thesis set)", "Genotype", "Block number", "Genetic Parameters, Correlations, Path, D², Thesis set"],
     ["Stability / pooled over environments", "Genotype, Environment (Location / Year)", "Block number",
      "Stability (Eberhart & Russell), Pooled RBD"],
+    ["Augmented block design", "Block, Entry (checks repeat in every block)", "— (no Replication column)",
+     "Augmented Block Design"],
 ]
+
+
+def table_layout_example() -> list[list]:
+    """TEMPLATE_EXAMPLE in the usual table layout: one block per character (rows = treatment combinations, columns =
+    replications) under its name, a blank row between blocks."""
+    cols, rows = TEMPLATE_EXAMPLE
+    rep = cols.index("Replication")
+    combos = list(dict.fromkeys(tuple(r[:rep]) for r in rows))
+    reps = list(dict.fromkeys(r[rep] for r in rows))
+    out = []
+    for k, ch in enumerate(cols[rep + 1:]):
+        if out:
+            out.append([])
+        out.append([ch])
+        for c in combos:
+            out.append([next(r[rep + 1 + k] for r in rows if tuple(r[:rep]) == c and r[rep] == rp) for rp in reps])
+    return out
 
 
 TEMPLATE_BLANK = ["Factor A", "Factor B", "Replication", "Character 1", "Character 2"]
@@ -419,6 +459,7 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
 
+    columns_given = bool(columns)
     columns, rows = (columns, rows) if columns else (TEMPLATE_BLANK, []) if blank else TEMPLATE_EXAMPLE
     rep = next((j for j, c in enumerate(columns) if str(c).strip().lower().startswith(("rep", "block", "replica"))),
                len(columns) - 2)
@@ -444,6 +485,15 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
             if j - 1 <= rep:
                 c.fill = PatternFill("solid", fgColor=BAND)
     ws.freeze_panes = "A2"
+
+    if not columns_given and not blank:
+        # nothing but the tables on this sheet, so it uploads as it is (the rules on 'How to fill' explain it)
+        tl = wb.create_sheet("Table layout")
+        for i, r in enumerate(table_layout_example(), 1):
+            for j, v in enumerate(r, 1):
+                c = tl.cell(row=i, column=j, value=_as_number(v) if not isinstance(v, str) or len(r) > 1 else v)
+                if len(r) == 1:
+                    c.font = Font(bold=True, color=GREEN)
 
     how = wb.create_sheet("How to fill")
     how.sheet_view.showGridLines = False

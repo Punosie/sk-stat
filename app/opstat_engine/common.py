@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import contextvars
 import math
+import re
 from collections.abc import Iterable
 from typing import Any
 
@@ -114,6 +115,38 @@ def sig_mark(p: float) -> str:
     if p is None or (isinstance(p, float) and math.isnan(p)):
         return ""
     return Sig("**" if p < 0.01 else "*" if p < 0.05 else "NS", float(p))
+
+
+_DEC_COMMA = re.compile(r"^\s*-?\d+,\d+\s*$")
+
+
+def normalise_grid(text: str) -> str:
+    """Tidy a pasted table before any analysis reads it:
+    - European Excel: ';' between cells and a decimal comma ('1,5') become a tab and a decimal point;
+    - tab-separated cells with a decimal comma (and no decimal points anywhere) get a decimal point, unless every such
+      cell has exactly three digits after the comma (that is a thousands separator: '1,500');
+    - columns that are empty in every row (a trailing tab on each line copied from Excel) are dropped.
+    Text without line breaks (names, single numbers) is returned unchanged."""
+    if "\n" not in text.strip():
+        return text
+    lines = text.replace("\r", "").split("\n")
+    filled = [ln for ln in lines if ln.strip()]
+    if "\t" not in text and sum(";" in ln for ln in filled) * 2 >= len(filled):
+        lines = ["\t".join(c.strip().replace(",", ".") if _DEC_COMMA.match(c) else c.strip() for c in ln.split(";"))
+                 if ln.strip() else ln for ln in lines]
+    elif "\t" in text:
+        cells = [c for ln in filled for c in ln.split("\t")]
+        commas = [c.strip() for c in cells if _DEC_COMMA.match(c)]
+        dotted = any(re.match(r"^\s*-?\d*\.\d+\s*$", c) for c in cells)
+        if commas and not dotted and not all(len(c.split(",")[1]) == 3 for c in commas):
+            lines = ["\t".join(c.replace(",", ".") if _DEC_COMMA.match(c) else c for c in ln.split("\t"))
+                     for ln in lines]
+    if any("\t" in ln for ln in lines):
+        split = [ln.split("\t") if ln.strip() else None for ln in lines]
+        last = max((max((j for j, c in enumerate(r) if c.strip()), default=-1) for r in split if r), default=-1)
+        lines = ["\t".join(r[:last + 1]) if r is not None and len(r) > last + 1 else ln
+                 for r, ln in zip(split, lines)]
+    return "\n".join(lines)
 
 
 def holm(pvals: list[float | None]) -> list[float | None]:

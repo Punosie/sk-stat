@@ -998,6 +998,7 @@ const LAST_PREFIX = 'opstat-last:';
 const LAST_MAX = 1.5 * 1024 * 1024;
 // Vercel accepts request bodies up to 4.5 MB and the file travels base64-encoded (4/3 larger): about 3 MB of file.
 const UPLOAD_MAX = 3 * 1024 * 1024;
+const BODY_MAX = 4.3 * 1024 * 1024;     // an analysis request, just under Vercel's 4.5 MB body limit
 /** The last result of each analysis lives in sessionStorage (this tab only) and is shown again on return. */
 function saveLast(m, res) {
   try {
@@ -1306,8 +1307,16 @@ async function run() {
   const loaderTimer = setTimeout(() => { err.innerHTML = sproutLoader(verb(state.current)[1]); }, 150);   // quick runs never flash it
   try {
     const values = getValues();
+    const body = JSON.stringify({ fields: values });
+    if (new Blob([body]).size > BODY_MAX) {                  // Vercel refuses bodies over 4.5 MB with a bare 413
+      const msg = 'This data is too large to analyse in one go (more than about 4 MB of text). Split it into parts, '
+        + 'or remove columns you do not need.';
+      state.lastError = { msg, status: 413, requestId: '', action: null, moduleId: state.current.id };
+      err.innerHTML = errorBox(msg, state.lastError);
+      return;
+    }
     const r = await fetch('/api/analyze/' + encodeURIComponent(state.current.id), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: values }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
     });
     let j;
     try { j = await r.json(); } catch (e) { j = {}; }
@@ -1351,7 +1360,7 @@ function errorBox(msg, info = {}) {
 const NET_ERROR = "Couldn't reach SK Stat. Check your connection and try again.";
 /** Plain-words message for a failed request; never the raw status line. */
 function httpErrorMessage(status, j) {
-  if (status === 413) return 'This data or file is too large to send (limit about 3 MB for uploads). Split it into smaller sheets.';
+  if (status === 413) return 'This data or file is too large to send (about 3 MB for a file, 4 MB of pasted text). Split it into smaller parts.';
   if (status === 502 || status === 503 || status === 504) return 'The server took too long. Please try again in a moment.';
   return String((j && j.detail) || 'Something went wrong. Please try again.');
 }

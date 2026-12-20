@@ -172,3 +172,41 @@ def test_chi_square_warns_about_non_counts():
     notes = [s["text"] for s in run("chisq", data="1.5\t2.5\n3.5\t4.5", yates="0")["sections"] if s["type"] == "note"]
     assert any("not whole numbers" in n or "non-whole numbers" in n for n in notes)
     assert not any("whole numbers" in s.get("text", "") for s in run("chisq")["sections"] if s["type"] == "note")
+
+
+# ---------------------------------------------------------------- edge cases
+def test_non_finite_and_nan_cells_are_named(client):
+    """E1: 'nan', 'inf' and 1e308-overflow cells returned HTTP 200 with blank ANOVA and 'nan %'."""
+    for data, cell in (("1\tnan\t3\n4\t5\t6\n7\t8\t9", "B1"), ("1\t2\t3\n4\tinf\t6\n7\t8\t9", "B2"),
+                       ("1\t2\t3\n4\t5\t6\n7\t8\t1e999", "C3")):
+        r = client.post("/api/analyze/rbd", json={"fields": {"data": data}})
+        assert r.status_code == 400 and f"Cell {cell}" in r.json()["detail"], r.text
+
+
+def test_too_few_values_and_empty_tables_are_errors():
+    """E2: n = 1 t-test and an all-zero chi-square table gave blank results."""
+    import pytest
+    for mid, fields, msg in (("t1", {"data": "5", "mu": "5"}, "at least 2 values"),
+                             ("t1", {"data": "5\n5\n5", "mu": "5"}, "All values of the sample are the same"),
+                             ("tpaired", {"data": "1\t2\n2\t3\n3\t4"}, "All values of the differences"),
+                             ("chisq", {"data": "0\t0\n0\t0", "yates": "1"}, "Every count in the table is zero"),
+                             ("chisq", {"data": "3\t0\n5\t0", "yates": "0"}, "A whole row or column"),
+                             ("chisq", {"data": "-3\t5\n2\t4", "yates": "0"}, "negative number")):   # E6
+        with pytest.raises(ValueError, match=msg):
+            run(mid, **fields)
+
+
+def test_european_and_excel_pastes_are_read(client):
+    """E3/E4/E5: ';' with decimal commas, tab-separated decimal commas and a trailing tab on every row."""
+    ref = client.post("/api/analyze/rbd", json={"fields": {"data": "25.5\t26\t24\n28\t27.5\t29\n22\t23\t21.5"}}).json()
+    for data in ("25,5;26;24\n28;27,5;29\n22;23;21,5", "25,5\t26\t24\n28\t27,5\t29\n22\t23\t21,5",
+                 "25.5\t26\t24\t\n28\t27.5\t29\t\n22\t23\t21.5\t"):
+        r = client.post("/api/analyze/rbd", json={"fields": {"data": data}})
+        assert r.status_code == 200, (data, r.text)
+        assert r.json()["sections"][0] == ref["sections"][0]                   # the same ANOVA
+
+
+def test_thousands_separators_are_not_read_as_decimals():
+    from opstat_engine.common import normalise_grid
+    assert normalise_grid("1,500\t2,300\n3,100\t4,200") == "1,500\t2,300\n3,100\t4,200"
+    assert normalise_grid("A, B, C") == "A, B, C"                             # names are left alone

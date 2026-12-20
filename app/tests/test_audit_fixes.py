@@ -136,3 +136,39 @@ def test_home_section_cards_add_up_to_the_total():
     total = int(re.search(r"Browse all (\d+) analyses", html).group(1))
     cards = sum(int(n) for n in re.findall(r'class="cat-more">(\d+) analys[ie]s', html))
     assert cards == total == len(BY_ID)
+
+
+# ---------------------------------------------------------------- maths presentation
+def test_holm_adjustment_matches_statsmodels():
+    """M1: the Holm-adjusted p of every pairwise t-test equals statsmodels' multipletests(method='holm')."""
+    from statsmodels.stats.multitest import multipletests
+    m = BY_ID["multichar"]
+    f = {x["name"]: str(x.get("default", "")) for x in m["fields"]}
+    f["pairwise"] = "1"
+    res = m["run"](f)
+    for ch in ("Grain", "Straw"):
+        rows = res.raw_rows(f"{ch}: pairwise t-tests (pooled error)")
+        raw, adj = [r[4] for r in rows], [r[5] for r in rows]
+        ref = multipletests(raw, method="holm")[1]
+        assert len(rows) == 10 and all(abs(a - b) < 1e-12 for a, b in zip(adj, ref))
+
+
+def test_pairwise_tests_are_hidden_by_default():
+    """M1: ten unadjusted t-tests appeared by default, even after a non-significant F."""
+    assert not any("pairwise t-tests" in (s.get("heading") or "") for s in run("multichar")["sections"])
+
+
+def test_correlation_refuses_two_rows_and_constant_columns():
+    """M2: n = 2 gave r = 1 with 'r at 5% = nan'; a constant column gave blank r."""
+    import pytest
+    with pytest.raises(ValueError, match="at least 3 observations"):
+        run("corr", data="1\t2\n3\t4", names="a, b")
+    with pytest.raises(ValueError, match="b has the same value in every row"):
+        run("corr", data="1\t5\n2\t5\n3\t5\n4\t5", names="a, b")
+
+
+def test_chi_square_warns_about_non_counts():
+    """M3: fractional 'counts' were accepted silently."""
+    notes = [s["text"] for s in run("chisq", data="1.5\t2.5\n3.5\t4.5", yates="0")["sections"] if s["type"] == "note"]
+    assert any("not whole numbers" in n or "non-whole numbers" in n for n in notes)
+    assert not any("whole numbers" in s.get("text", "") for s in run("chisq")["sections"] if s["type"] == "note")

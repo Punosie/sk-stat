@@ -116,6 +116,18 @@ def sig_mark(p: float) -> str:
     return Sig("**" if p < 0.01 else "*" if p < 0.05 else "NS", float(p))
 
 
+def holm(pvals: list[float | None]) -> list[float | None]:
+    """Holm's step-down adjusted p values (family-wise error), in the input order; None entries are skipped."""
+    idx = [i for i, p in enumerate(pvals) if p is not None and not math.isnan(p)]
+    m = len(idx)
+    out: list[float | None] = [None] * len(pvals)
+    running = 0.0
+    for rank, i in enumerate(sorted(idx, key=lambda i: pvals[i])):
+        running = max(running, min(1.0, (m - rank) * pvals[i]))
+        out[i] = running
+    return out
+
+
 def fmt_p(p: Any):
     """p values as read in a thesis: '< 0.0001' below 0.0001, otherwise four decimals."""
     if p is None or isinstance(p, str) or (isinstance(p, float) and (math.isnan(p) or math.isinf(p))):

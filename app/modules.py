@@ -1108,10 +1108,10 @@ MODULES.insert(next(i for i, m in enumerate(MODULES) if m["id"] == "crd"), dict(
             dict(name="chars", label="Character names", type="text", default=""),
             dict(name="names", label="Treatment names", type="text", default=""),
             METHOD_FIELD,
-            dict(name="pairwise", label="Pairwise t-tests", type="select", options=[["1", "Show"], ["0", "Hide"]], default="1")],
+            dict(name="pairwise", label="Pairwise t-tests", type="select", options=[["0", "Hide"], ["1", "Show (with Holm-adjusted p)"]], default="0")],
     run=lambda f: multichar.multi_character(f["data"], *_counts(f), f.get("design", "crd"),
                                             f.get("layout", "auto"), _names(f.get("chars")), _names(f.get("names")),
-                                            f.get("method", "lsd"), f.get("pairwise", "1") == "1")))
+                                            f.get("method", "lsd"), f.get("pairwise", "0") == "1")))
 
 # thesis-set analyses: one row per plot with a Genotype column (Environment too for stability and pooled)
 THESIS_IDS = ("genparam", "gcorr", "path", "d2", "stability", "pooled")

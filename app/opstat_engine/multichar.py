@@ -10,7 +10,7 @@ import numpy as np
 from scipy import stats
 
 from . import longform
-from .common import Result, clean_ss, labels, sig_mark, t_crit
+from .common import Result, clean_ss, holm, labels, sig_mark, t_crit
 from .compare import METHOD_LABEL, compare_means, protect, protect_note
 
 TRT_WORDS = ("treat", "trt", "variety", "varieties", "genotype", "entry", "entries", "line", "cultivar", "hybrid",
@@ -308,21 +308,28 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
     for ch, anova, trows, means, n_i, mse, dfe, vals, (t5, t1, sed) in details:
         res.table(f"{ch}: ANOVA", ["Source of variation", "df", "SS", "MSS", "F cal.", "p-value", "Sig."], anova)
         res.table(f"{ch}: treatment mean, SD and SE", ["Treatment", "n", "Mean", "SD", "SE (SD/√n)", "Min", "Max"], trows)
+        p_trt = anova[-3][5] if isinstance(anova[-3][5], float) and not math.isnan(anova[-3][5]) else None
         if pairwise and t <= 20:
             prs = []
             for i in range(t):
                 for j in range(i + 1, t):
                     se_ij = math.sqrt(mse * (1 / n_i[i] + 1 / n_i[j]))
                     if se_ij == 0:
-                        prs.append([f"{trts[i]} vs {trts[j]}", means[i] - means[j], 0.0, "NA", "NA", ""])
+                        prs.append([f"{trts[i]} vs {trts[j]}", means[i] - means[j], 0.0, "NA", "NA"])
                         continue
                     tv = (means[i] - means[j]) / se_ij
                     pv = float(2 * stats.t.sf(abs(tv), dfe))
-                    prs.append([f"{trts[i]} vs {trts[j]}", means[i] - means[j], se_ij, tv, pv, sig_mark(pv)])
-            res.table(f"{ch}: pairwise t-tests (pooled error)", ["Pair", "Difference", "SE(d)", "t value", "p-value", "Sig."], prs)
+                    prs.append([f"{trts[i]} vs {trts[j]}", means[i] - means[j], se_ij, tv, pv])
+            adj = holm([r[4] if isinstance(r[4], float) else None for r in prs])
+            prs = [r + [a if a is not None else "NA", sig_mark(a) if a is not None else ""] for r, a in zip(prs, adj)]
+            res.table(f"{ch}: pairwise t-tests (pooled error)",
+                      ["Pair", "Difference", "SE(d)", "t value", "p-value", "Holm-adjusted p", "Sig."], prs)
+            res.note(f"{ch}: {len(prs)} pairwise tests. The plain p value of each test does not allow for the number of "
+                     "comparisons; judge significance by the Holm-adjusted p (family-wise 5%)"
+                     + (", and only after a significant treatment F test." if p_trt is None or p_trt >= 0.05
+                        else "."))
         if method and method != "none":
             rows, _ = compare_means(trts, list(means), mse, dfe, t / (1 / n_i).sum(), method, reps=[int(x) for x in n_i])
-            p_trt = anova[-3][5] if isinstance(anova[-3][5], float) and not math.isnan(anova[-3][5]) else None
             rows, ns = protect(rows, p_trt)
             res.table(f"{ch}: mean comparison — {METHOD_LABEL[method]}", ["Treatment", "Mean", "Group"], rows)
             if ns:

@@ -92,6 +92,9 @@ def chi_contingency(table: list[list[float]], yates: bool = True) -> Result:
               [[chi2, dof, p, sig_mark(p), use_yates]])
     if (exp < 5).any():
         res.note("Warning: some expected frequencies are below 5.")
+    if not np.allclose(obs, np.round(obs)):
+        res.note("Warning: the table holds non-whole numbers. The chi-square test is for counts (frequencies); "
+                 "percentages, means or measurements give a meaningless chi-square.")
     res.data("chi2", float(chi2))
     return res
 
@@ -105,6 +108,8 @@ def chi_goodness(observed: list[float], ratio: list[float]) -> Result:
     res.table("Classes", ["Class", "Observed", "Expected", "(O-E)^2/E"],
               [[f"Class {i + 1}", o, e, (o - e) ** 2 / e] for i, (o, e) in enumerate(zip(obs, exp))])
     res.table("Result", ["Chi-square", "df", "p-value", "Sig."], [[chi2, len(obs) - 1, p, sig_mark(p)]])
+    if not np.allclose(obs, np.round(obs)):
+        res.note("Warning: the observed values are not whole numbers. The chi-square test is for counts.")
     return res
 
 
@@ -113,6 +118,13 @@ def correlation(columns: list[list[float]], names: list[str] | None = None) -> R
     names = labels("X", len(columns), names)
     X = np.asarray(columns, float)
     k, n = X.shape
+    if n < 3:
+        raise ValueError(f"Correlation needs at least 3 observations (rows); the data has {n}. With 2 points r is "
+                         "always +1 or -1 and cannot be tested.")
+    flat = [names[i] for i in range(k) if np.ptp(X[i]) == 0]
+    if flat:
+        raise ValueError(f"{', '.join(flat)} {'has' if len(flat) == 1 else 'have'} the same value in every row, so "
+                         "no correlation can be calculated with it. Remove that column or check the data.")
     R = np.corrcoef(X)
     res = Result("Correlation matrix (Pearson)")
     rows, prows = [], []

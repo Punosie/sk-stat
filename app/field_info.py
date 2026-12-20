@@ -94,7 +94,8 @@ MODULE_FIELD_INFO = {
                         "columns of the sheet.",
     ("multichar", "names"): "Optional treatment names, separated by commas. Leave blank to take them from the "
                             "treatment column.",
-    ("multichar", "pairwise"): "Also show a t-test for every pair of treatments, using the pooled error.",
+    ("multichar", "pairwise"): "Also show a t-test for every pair of treatments, using the pooled error, with Holm-adjusted "
+                               "p values that allow for the number of comparisons.",
     ("factorial", "names"): "Names of the factors in the order they change in the data, e.g. Nitrogen, Variety. "
                             "Taken from the headings when one row per plot is pasted.",
     ("factorial", "design"): "CRD: combinations allotted at random. RBD: the replications are blocks, each "

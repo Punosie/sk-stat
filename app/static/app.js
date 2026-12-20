@@ -2185,6 +2185,7 @@ function framedSVG(i) {
   <text x="${pad}" y="52" font-size="12.5" fill="#56665a">${esc(state.lastResult.title)}</text>
   <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#1d7a3f" stroke-width="1.5"/>
   ${inner}
+  <text x="${pad}" y="${H - 11}" font-size="10" fill="#8a958c">Verify before you publish</text>
   <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)} · ${esc(location.host)}</text>
 </svg>` };
 }
@@ -2486,7 +2487,7 @@ function download(blob, name) {
 }
 function downloadCSV() {
   const q = raw => { const v = cellSafe(raw); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  let csv = q(state.lastResult.title) + '\n\n';
+  let csv = q(state.lastResult.title) + '\n' + q(resultNotice(false)) + '\n\n';
   state.lastResult.sections.forEach(s => {
     if (s.type === 'table') csv += q(s.heading) + '\n' + [s.columns, ...s.rows].map(r => r.map(q).join(',')).join('\n') + '\n\n';
     else if (s.type === 'note') csv += q(s.text) + '\n\n';
@@ -2917,8 +2918,8 @@ function bind() {
     const res = state.lastResult;
     const act = b.dataset.act;
     if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
-    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
-      `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
+    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n') + '\n\n' + resultNotice(false), 'All results',
+      `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join('') + `<p><small>${resultNotice(false)}</small></p>`);
     else if (act === 'share') confirmShareOnce(shareLink);
     else if (act === 'whatsapp') confirmShareOnce(() => shareWhatsApp(window.open('', '_blank')));
     else if (act === 'fix-transform') assumptionFix('transform');

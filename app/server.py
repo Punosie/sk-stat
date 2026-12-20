@@ -726,7 +726,7 @@ LEGAL_DESC = {
     "licenses": "Open-source software behind SK Stat (FastAPI, NumPy, SciPy, Starlette, Uvicorn, fonts and more), with "
                 "each project's licence and what it is used for.",
 }
-LEGAL_UPDATED = "20 December 2026"
+LEGAL_UPDATED = "21 December 2026"
 CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
 
 

@@ -96,7 +96,7 @@ def home_html() -> str:
     return f"""
     <div class="hero">
       <div class="hero-text">
-        <p class="eyebrow">Free · No login · Nothing stored</p>
+        <p class="eyebrow">Free · No login · Nothing stored on our servers</p>
         <h1>Statistics for agricultural research</h1>
         <p class="lead">ANOVA, C.D. and thesis-ready tables for every common field design — in seconds.</p>
         <div class="hero-search">

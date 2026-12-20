@@ -135,7 +135,7 @@ class Pages:
                   '<path d="M53 20l1.3 3.2 3.2 1.3-3.2 1.3L53 29l-1.3-3.2-3.2-1.3 3.2-1.3z" fill="#b6f24a" stroke="#14532d" stroke-width="1"/>'
                   '</svg>')
         return (f'<aside class="seo-cta" aria-label="Try SK Stat">{mascot}'
-                '<p>Ready to run it on your own data? Free, no login, nothing stored.</p>'
+                '<p>Ready to run it on your own data? Free, no login, nothing stored on our servers.</p>'
                 f'<a class="btn" href="{href}">{label}</a></aside>')
 
     def _page(self, path: str, title: str, description: str, body: str, crumbs: list[tuple[str, str]], current: str,
@@ -167,7 +167,7 @@ class Pages:
     def index(self) -> str:
         body = ['<h1>All analyses</h1>',
                 f'<p class="seo-lead">{self.n_analyses} free statistical analyses for agricultural research, grouped by '
-                'section. Each opens in SK Stat in your browser — no login, nothing stored.</p>']
+                'section. Each opens in SK Stat in your browser — no login, nothing stored on our servers.</p>']
         for g in self.groups:
             mods = [m for m in self.mods if m["group"] == g]
             body.append(f'<h2><a href="/analyses/section/{group_slug(g)}">{escape(g)}</a></h2>'
@@ -203,7 +203,7 @@ class Pages:
         out = ["# SK Stat\n\n> Free web application for statistical analysis of agricultural research data: "
                "experimental designs (CRD, RBD, Latin square, factorial, split plot, strip plot), ANOVA with SE(m), "
                "SE(d), critical difference (C.D.) and C.V., plant breeding and genetics, non-parametric tests, "
-               "multivariate methods and publication graphs. No login, nothing stored. A personal, non-commercial "
+               "multivariate methods and publication graphs. No login, nothing stored on our servers. A personal, non-commercial "
                "project by Shubhankar Kaushik and Shashank Kaushik; not intended for professional use.\n",
                f"App: {self.site}/ (each analysis opens at {self.site}/#<id>)\n",
                "## Key pages\n",
@@ -288,7 +288,7 @@ class Pages:
                 (f'<p class="seo-aka"><b>Also called / searched as:</b> {escape(", ".join(ALSO_CALLED[mid]))}</p>'
                  if mid in ALSO_CALLED else ""),
                 f'<p><a class="btn" href="/#{escape(mid)}">Open {escape(m["name"])} in SK Stat →</a> '
-                f'<span class="seo-free">Free · no login · nothing stored</span></p>']
+                f'<span class="seo-free">Free · no login · nothing stored on our servers</span></p>']
         if any(f.get("default") for f in m["fields"]) and m["group"] != "Data Sheet & Template":
             body.append(f'<p><a class="btn ghost seo-example" href="/#{escape(mid)}?example=1">'
                         'Open this example in SK Stat →</a> <span class="seo-free">Runs the built-in example '

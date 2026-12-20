@@ -48,7 +48,7 @@ def site_footer(version: str, extra_class: str = "", share_url: str = "https://s
   <div class="sf-top">
     <div class="sf-about">
       <a class="sf-brand" href="/"><img src="/static/logo.svg?v={version}" width="22" height="22" alt="">SK Stat</a>
-      <p>Free statistics for agricultural research. No login, nothing stored.</p>
+      <p>Free statistics for agricultural research. No login, nothing stored on our servers.</p>
       {share_link(share_url)}
     </div>
     <nav class="sf-cols" aria-label="Site">{cols}</nav>

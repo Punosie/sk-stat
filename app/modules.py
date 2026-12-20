@@ -1096,9 +1096,12 @@ for m_ in MODULES:
     if m_["id"] in LONG_IDS:
         m_["long"] = True
         m_["help"] = (m_.get("help") or m_["desc"]) + (
+            " Several characters (e.g. plant height and yield) in one go: paste one table per character, each "
+            "under a line with its name, with a blank line between the tables. Do not put them side by side — "
+            "extra columns are read as more replications."
             " Or paste the sheet as it is in Excel with one row per plot — factor columns, a replication column and "
-            "the value column, headings included (labels written only on the first row of each group are fine); "
-            "levels and names are then taken from the sheet.")
+            "one value column per character, headings included (labels written only on the first row of each group "
+            "are fine); levels and names are then taken from the sheet.")
 
 # Nitrogen x Variety in RBD, labels written once per group as in many field books (SAMPLE_FACT values)
 SAMPLE_CONVERT = ("Nitrogen\tVariety\tReplication\tYield\tPlant height\n"
@@ -1175,10 +1178,68 @@ def _is_label_field(fd):
     return fd["type"] == "textarea" and "label" in fd["label"].lower() and "number" not in fd["label"].lower()
 
 
+def _text_blocks(text):
+    """Pasted text split at blank lines: a list of blocks, each a list of its lines."""
+    blocks, cur = [], []
+    for line in str(text or "").replace("\r", "").split("\n"):
+        if line.strip():
+            cur.append(line)
+        elif cur:
+            blocks.append(cur)
+            cur = []
+    if cur:
+        blocks.append(cur)
+    return blocks
+
+
+def _character_name(lines):
+    """A block's own name: a first line holding one word or phrase and no numbers (e.g. 'Plant height')."""
+    cells = [c.strip() for c in re.split(r"\t|,", lines[0]) if c.strip()]
+    if len(cells) == 1 and len(lines) > 1:
+        try:
+            float(cells[0])
+        except ValueError:
+            return cells[0]
+    return None
+
+
+def _per_character(m, run_one, f, blocks):
+    """Grid layout with one block per character (blank line between): each block is analysed as it would be on
+    its own, and the reports are joined with one tab per character."""
+    names, parts = [], []
+    for k, lines in enumerate(blocks, 1):
+        name = _character_name(lines)
+        body = lines[1:] if name else lines
+        name = name or f"Character {k}"
+        if name in names:
+            name = f"{name} ({k})"
+        names.append(name)
+        try:
+            parts.append(run_one(dict(f, data="\n".join(body))))
+        except ValueError as e:
+            raise ValueError(f"{name} (block {k} of {len(blocks)}): {e}") from e
+    res = thesis.combine(parts, names, f"{parts[0].title} — {len(parts)} characters")
+    res.sections.insert(0, {"type": "note", "heading": "Data", "text": (
+        f"Read as {len(parts)} characters, one block each, separated by blank lines: {', '.join(names)}. "
+        "Each character is analysed on its own, exactly as if pasted alone.")})
+    return res
+
+
 def _accept_headings(m, run):
     defaults_ = {fd["name"]: str(fd.get("default", "")) for fd in m["fields"]}
 
     def wrapped(f):
+        if m.get("long") and not m.get("sheet"):
+            try:
+                sheet = longform.parse(f.get("data", ""))
+            except ValueError:
+                sheet = True
+            blocks = _text_blocks(f.get("data", "")) if sheet is None else []
+            if len(blocks) > 1:
+                return _per_character(m, one, f, blocks)
+        return one(f)
+
+    def one(f):
         if m.get("sheet"):
             if thesis.is_sheet(f.get("data", "")) is not None:
                 return run(f)

@@ -844,7 +844,7 @@ function startHero() {
   let colors = null, frame = 0, visible = true, raf = 0, W = 0, H = 0;
   const readColors = () => {
     const c = name => hexRgb(css(name));
-    colors = { low: c('--s6'), mid: c('--s1'), high: c('--s2'), ink: c('--ink'), muted: c('--muted') };
+    colors = { low: c('--mesh-low'), mid: c('--s1'), high: c('--mesh-high'), ink: c('--ink'), muted: c('--muted') };
   };
   const size = r => {                         // r: the ResizeObserver's content box, so no forced layout read
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -1002,7 +1002,7 @@ function select(id, { push = true, restore = true } = {}) {
       <p class="drafts-note">Your inputs are saved as a draft in this browser only. On a shared or lab computer, use
         <button type="button" class="link-btn" data-forget>Forget my data</button> when you finish.</p>
     </form>
-    <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.tab,.dat,.xlsx,.xlsm,text/csv,text/plain" hidden>`;
+    <input type="file" id="fileInput" aria-label="Upload data file" accept=".csv,.tsv,.txt,.tab,.dat,.xlsx,.xlsm,text/csv,text/plain" hidden>`;
   setValues(draft || defaults(m));
   if (draft) showDraftPill();
   $$('textarea', $('#formCard')).forEach(updateStatus);
@@ -1312,9 +1312,9 @@ function updateStatus(ta) {
     lineNo += b.length + 1;
   }
   const lo = Math.min(...shapes), hi = Math.max(...shapes), n = shapes.length;
-  const shape = lo === hi ? `${n} rows × ${hi} columns` : `${n} rows, ${lo}–${hi} values per row`;
+  const shape = lo === hi ? `${n} rows × ${hi} columns of values` : `${n} rows, ${lo}–${hi} values per row`;
   st.textContent = (blocks.length > 1 ? `${blocks.length} blocks · ${shape} in total` : shape) +
-    (named && !isLabelField(f) && !state.current.raw ? ' · headings / labels used as names' : '');
+    (named && !isLabelField(f) && !state.current.raw ? ' · headings / labels used as names (not counted)' : '');
 }
 
 const colLetter = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -1332,6 +1332,16 @@ function helpBox(help) {
   const rest = first === help ? '' : help.slice(first.length).trim();
   return `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(first)}${rest
     ? ` <details class="help-more"><summary>More layouts</summary>${esc(rest)}</details>` : ''}</div></div>`;
+}
+
+/** A results table wider than its card gets a "swipe for more columns" line (the edge shade alone is easy to miss). */
+function markScrollTables(root) {
+  requestAnimationFrame(() => $$('.tbl', root).forEach(t => {
+    const more = t.scrollWidth > t.clientWidth + 4;
+    const cue = t.previousElementSibling && t.previousElementSibling.classList.contains('scroll-cue') ? t.previousElementSibling : null;
+    if (more && !cue) t.insertAdjacentHTML('beforebegin', '<p class="scroll-cue">Swipe the table sideways for more columns →</p>');
+    else if (!more && cue) cue.remove();
+  }));
 }
 
 /** Results that no longer match the inputs are dimmed with a note, until the next run replaces them. */
@@ -2337,6 +2347,7 @@ function render(res, { scroll = true } = {}) {
   out.hidden = false;
   if (tabs) setupCharTabs(out);
   layoutBento();
+  markScrollTables(out);
   enter(out);
   $$('.sec', out).forEach((sec, k) => sec.style.setProperty('--si', String(Math.min(k, 12))));
   animateCharts(out);
@@ -2616,7 +2627,7 @@ function uploadRows() {
 function renderUpload() {
   const u = state.upload;
   const d = u.data;
-  $('#uploadInfo').textContent = `${u.file.name} — ${d.n_rows} rows × ${d.n_cols} columns${d.sheet ? ` (sheet “${d.sheet}”)` : ''}.`;
+  $('#uploadInfo').textContent = `${u.file.name} — ${d.n_rows} rows × ${d.n_cols} columns in the file, headings included${d.sheet ? ` (sheet “${d.sheet}”)` : ''}.`;
   const opts = [];
   if (d.sheets && d.sheets.length > 1) {
     opts.push(`<label>Sheet <select id="upSheet">${d.sheets.map(s => `<option ${s === d.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`);
@@ -2757,6 +2768,8 @@ function bind() {
     const id = hashId();
     if (hashShare() || hashParam('example') || (id ? !state.current || id !== state.current.id : !document.body.classList.contains('home'))) route();
   });
+  const hs = $('#homeSearch');
+  if (hs && matchMedia('(max-width: 560px)').matches) hs.placeholder = 'Search, e.g. heritability';
   $('#home').addEventListener('input', e => { if (e.target.id === 'homeSearch') homeSearch(e.target.value); });
   $('#home').addEventListener('keydown', e => {
     if (e.target.id === 'homeSearch' && e.key === 'Enter') { const first = $('#homeResults a'); if (first) location.hash = first.getAttribute('href'); }
@@ -2976,7 +2989,7 @@ function bind() {
   window.addEventListener('beforeprint', beforePrint);
   window.addEventListener('afterprint', afterPrint);
   let resizeTimer;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutBento(); drawCharts(); }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutBento(); drawCharts(); markScrollTables($('#out')); }, 150); });
 
   $('#uploadDlg').addEventListener('close', () => { if ($('#uploadDlg').returnValue === 'ok' && state.upload) insertUpload(); });
 

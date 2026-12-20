@@ -76,7 +76,7 @@ def test_group_names_are_left_aligned(app_page):
 # ------------------------------------------------------------------ data entry feedback
 def test_live_status_and_clear_error_message(app_page):
     open_module(app_page, "rbd")
-    expect(app_page.locator("#f_data_st")).to_contain_text("5 rows × 3 columns")
+    expect(app_page.locator("#f_data_st")).to_contain_text("5 rows × 3 columns of values")
     # a heading row and a label column are fine; text among the numbers is not
     app_page.locator("#f_data").fill("Trt\tR1\tR2\nA\t25\t26\nB\t27\t29\nC\t20\t22")
     expect(app_page.locator("#f_data_st")).not_to_have_class(re.compile("bad"))
@@ -175,7 +175,7 @@ def test_upload_csv_detects_heading_and_labels(app_page, tmp_path):
     expect(dlg).to_be_hidden()
     expect(app_page.locator("#f_data")).to_have_value("25.1\t26.0\t24.8\n28.4\t27.9\t29.1\n22.0\t23.5\t21.8\n30.2\t31.0\t29.6")
     expect(app_page.locator("#f_names")).to_have_value("Control, Urea, DAP, NPK")
-    expect(app_page.locator("#f_data_st")).to_contain_text("4 rows × 3 columns")
+    expect(app_page.locator("#f_data_st")).to_contain_text("4 rows × 3 columns of values")
     analyse(app_page)
     expect(app_page.locator("#out")).to_contain_text("Urea")
 

@@ -26,7 +26,16 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
-from fileio import TEMPLATE_BLANK, TEMPLATE_DESIGNS, TEMPLATE_EXAMPLE, TEMPLATE_RULES, data_sheet_xlsx, export_xlsx, parse_upload
+from fileio import (
+    TEMPLATE_BLANK,
+    TEMPLATE_DESIGNS,
+    TEMPLATE_EXAMPLE,
+    TEMPLATE_RULES,
+    data_sheet_xlsx,
+    export_xlsx,
+    parse_upload,
+    table_layout_example,
+)
 from home_page import home_html
 from modules import BY_ID, catalog, explain_error_action
 from og_image import render as render_og
@@ -589,7 +598,7 @@ def template_info():
     """What the template page shows: the example sheet, the filling rules and the columns each design needs."""
     cols, rows = TEMPLATE_EXAMPLE
     return {"columns": cols, "rows": rows, "rules": TEMPLATE_RULES, "designs": TEMPLATE_DESIGNS,
-            "blank": TEMPLATE_BLANK}
+            "blank": TEMPLATE_BLANK, "table_layout": table_layout_example()}
 
 
 @app.post("/api/template")

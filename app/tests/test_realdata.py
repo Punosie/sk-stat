@@ -699,3 +699,82 @@ def test_split_plot_two_characters_yates_oats(analyze):
     for lab, term in [("Replications", "C(Block)"), ("Main plot", "C(Variety)"), ("Error (a)", "C(Block):C(Variety)"),
                       ("Sub plot", "C(nitro)"), ("Variety x", "C(Variety):C(nitro)"), ("Error (b)", "Residual")]:
         assert cell(res, "Root yield: ANOVA", lab, "SS") == approx(a.loc[term, "sum_sq"], rel=1e-9), lab
+
+
+def test_latin_square_two_characters_orchard_sprays(analyze):
+    """OrchardSprays decrease and its log (as pasted, 4 dp) in one go; one shared treatment-letter grid."""
+    o = load("OrchardSprays")
+    o["logd"] = np.log(o["decrease"]).round(4)
+    trt = o.pivot(index="rowpos", columns="colpos", values="treatment").values
+    grid = lambda c: tsv(o.pivot(index="rowpos", columns="colpos", values=c).values)
+    res = analyze("lsd", data="Decrease\n" + grid("decrease") + "\n\nLog decrease\n"
+                  + grid("logd"), trt=tsv(trt), method="lsd")
+    assert res["title"].endswith("2 characters")
+    for name, y in (("Decrease", "decrease"), ("Log decrease", "logd")):
+        a = anova(f"{y} ~ C(rowpos) + C(colpos) + C(treatment)", o)
+        for lab, k in (("Rows", 0), ("Columns", 1), ("Treat", 2), ("Error", 3)):
+            assert cell(res, f"{name}: ANOVA", lab, "SS") == approx(a.sum_sq.iloc[k], rel=1e-9), (name, lab)
+        assert cell(res, f"{name}: ANOVA", "Error", "MSS") == approx(a.mean_sq.iloc[3], rel=1e-9)
+
+
+def test_line_x_tester_two_characters_agricolae(analyze):
+    """agricolae LxT yield and its square root (4 dp): crosses and parents boxes each with one block per character."""
+    d, crosses, lines, testers = _lxt_frames()
+    for f in (d, crosses, lines, testers):
+        f["sq"] = np.sqrt(f["yield"]).round(4)
+    C = lambda c: tsv([g[c].tolist() for _, g in crosses.groupby(["line", "tester"])])
+    P = lambda c: tsv([g[c].tolist() for _, g in lines.groupby("line")] + [g[c].tolist() for _, g in testers.groupby("tester")])
+    res = analyze("lxt", data=f"Yield\n{C('yield')}\n\nRoot yield\n{C('sq')}",
+                  parents=f"Yield\n{P('yield')}\n\nRoot yield\n{P('sq')}", l=5, t=3)
+    d = d.assign(geno=d.line.fillna(0).astype(int).astype(str) + "x" + d.tester.fillna(0).astype(int).astype(str))
+    for name, y in (("Yield", "yield"), ("Root yield", "sq")):
+        full = anova(f"Q('{y}') ~ C(replication) + C(geno)", d)
+        within = anova(f"Q('{y}') ~ C(replication) + C(line) * C(tester)", crosses)
+        rows = {str(r[0]).strip(): r for r in table(res, f"{name}: ANOVA")["rows"]}
+        assert rows["Genotypes"][2] == approx(full.loc["C(geno)", "sum_sq"], rel=1e-9), name
+        assert rows["Error"][2] == approx(full.loc["Residual", "sum_sq"], rel=1e-9), name
+        assert rows["Lines"][2] == approx(within.loc["C(line)", "sum_sq"], rel=1e-9), name
+        assert rows["Testers"][2] == approx(within.loc["C(tester)", "sum_sq"], rel=1e-9), name
+        assert rows["Lines x Testers"][2] == approx(within.loc["C(line):C(tester)", "sum_sq"], rel=1e-9), name
+        gm = crosses[y].mean()
+        for li, m in crosses.groupby("line")[y].mean().items():
+            assert cell(res, f"{name}: GCA effects of lines", f"L{int(li)}", "GCA effect") == approx(m - gm)
+
+
+def test_diallel_two_characters_grover(analyze):
+    """Grover diallel yield and its log (4 dp), Griffing method 2: GCA and SCA SS by least squares per character."""
+    W, keep = _diallel_entries(2)
+    L = np.log(W).round(4)
+    text = lambda M: "\n".join(f"{i}\t{j}\t" + "\t".join(f"{v:g}" for v in M.loc[(i, j)]) for i, j in keep)
+    res = analyze("diallel", data=f"Yield\n{text(W)}\n\nLog yield\n{text(L)}", p=6, method=2)
+    one = np.ones((len(keep), 1))
+    G = np.zeros((len(keep), 6))
+    for n, (i, j) in enumerate(keep):
+        G[n, i - 1] += 1
+        G[n, j - 1] += 1
+    for name, M in (("Yield", W), ("Log yield", L)):
+        y = np.array([M.loc[c].mean() for c in keep])
+        gca = _proj_ss(y, np.hstack([one, G])) - _proj_ss(y, one)
+        long = M.loc[keep].stack().rename("y").reset_index()
+        long["entry"] = long.i.astype(str) + "x" + long.j.astype(str)
+        a = anova("y ~ C(rep) + C(entry)", long)
+        assert cell(res, f"{name}: ANOVA (RBD", "Error", "MSS") == approx(a.loc["Residual", "mean_sq"], rel=1e-9)
+        ca = {str(r[0]): r for r in table(res, f"{name}: Combining ability ANOVA")["rows"]}
+        assert ca["GCA"][2] == approx(gca, rel=1e-6), name
+
+
+def test_augmented_two_characters_kling(analyze):
+    """Kling augmented design: thousand-seed weight and its log (4 dp) as two value columns, headings naming them."""
+    k = load("kling.augmented")
+    k["logtsw"] = np.log(k["tsw"]).round(4)
+    text = "Block\tEntry\tTSW\tLog TSW\n" + "\n".join(f"{b}\t{g}\t{v:g}\t{w:g}" for b, g, v, w in
+                                                      zip(k.block, k.gen, k.tsw, k.logtsw))
+    res = analyze("augmented", data=text)
+    assert res["title"].endswith("2 characters")
+    from modules import BY_ID
+    raw = BY_ID["augmented"]["run"]({"data": text})
+    for name, y in (("TSW", "tsw"), ("Log TSW", "logtsw")):
+        a = anova(f"{y} ~ C(block) + C(gen)", k)
+        ss = raw.raw(f"{name}:ss")
+        assert ss["blk"] == approx(a.loc["C(block)", "sum_sq"], rel=1e-9), name
+        assert ss["ent_adj"] == approx(a.loc["C(gen)", "sum_sq"], rel=1e-9), name

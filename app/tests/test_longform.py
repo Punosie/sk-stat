@@ -163,7 +163,7 @@ def test_convert_keeps_missing_plots():
 
 def test_template_workbook_uploads_as_a_sheet(client):
     up = parse_upload("t.xlsx", base64.b64encode(data_sheet_xlsx()).decode())
-    assert up["sheets"] == ["Data", "How to fill"] and up["long_guess"]
+    assert up["sheets"] == ["Data", "Table layout", "How to fill"] and up["long_guess"]
     p = longform.parse("\n".join("\t".join(r) for r in up["rows"]))
     assert p.factor_names == ["Nitrogen", "Variety"] and p.value_names == ["Yield", "Plant height"]
     r = client.get("/api/template")

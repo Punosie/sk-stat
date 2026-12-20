@@ -94,7 +94,8 @@ class Plots:
         """Combinations x replications of the (single) value column."""
         if len(self.value_names) > 1:
             raise ValueError(f"{what}: the sheet has {len(self.value_names)} value columns "
-                             f"({', '.join(self.value_names)}); paste one character at a time, or use "
+                             f"({', '.join(self.value_names)}); this analysis takes one at a time here. "
+                             "Paste one table per character (each under its name, a blank line between them) or use "
                              "'CRD / RBD — many characters' for several characters.")
         M = self.Y[0]
         if complete and np.isnan(M).any():

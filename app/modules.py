@@ -187,23 +187,58 @@ def _two_way_grid(p):
     return p.grid(complete=False).reshape(a, b * len(p.rep_names))
 
 
-def _records(text):
-    """Augmented design: one plot per row as block, entry, value. A heading row is skipped."""
-    out = []
+def _records_multi(text):
+    """Augmented design: one plot per row as block, entry, then one value per character. A heading row names the
+    characters. Returns the character names and, for each character, its (block, entry, value) records; a blank or
+    missing value leaves that plot out of that character only."""
+    out, head, ncol = [], None, None
     for i, line in enumerate([l for l in text.strip().splitlines() if l.strip()], 1):
         cells = [c.strip() for c in _split(line.strip())]
-        if len(cells) != 3 or not cells[0] or not cells[1]:
-            raise ValueError(f"Row {i}: each row needs exactly three values: block, entry name, observation.")
-        try:
-            v = float(cells[2])
-        except ValueError:
-            if i == 1 and not out:
-                continue        # heading row such as "Block, Entry, Yield"
-            raise ValueError(f"Row {i}: '{cells[2]}' is not a number (the third column is the observation).") from None
-        out.append((cells[0], cells[1], v))
+        if len(cells) < 3 or not cells[0] or not cells[1]:
+            raise ValueError(f"Row {i}: each row needs block, entry name and at least one observation "
+                             "(one column per character).")
+        if i == 1:
+            try:
+                [float(c) for c in cells[2:] if c]
+            except ValueError:
+                head = cells[2:]            # heading row such as "Block, Entry, Yield, Height"
+                continue
+        ncol = ncol or len(cells) - 2
+        if len(cells) - 2 > ncol:
+            raise ValueError(f"Row {i} has {len(cells) - 2} observations, but the rows above have {ncol}. Give every "
+                             "row the same columns: block, entry, then one value per character.")
+        vals = []
+        for j, c in enumerate(cells[2:], 3):
+            if c == "" or c.lower() in ("*", "na"):
+                vals.append(None)
+                continue
+            try:
+                vals.append(float(c))
+            except ValueError:
+                raise ValueError(f"Row {i}: '{c}' is not a number (column {j} is an observation).") from None
+        out.append((cells[0], cells[1], vals + [None] * (ncol - len(vals))))
     if not out:
         raise ValueError("No numbers found in the data box. Paste the table from Excel, or use Upload file.")
-    return out
+    names = [h or f"Character {k}" for k, h in enumerate((head or [])[:ncol] + [""] * (ncol - len(head or [])), 1)]
+    sets = [[(b, e, v[k]) for b, e, v in out if v[k] is not None] for k in range(ncol)]
+    return names, sets
+
+
+def _augmented(f):
+    names, sets = _records_multi(f["data"])
+    if len(sets) == 1:
+        return designs.augmented_rbd(sets[0])
+    parts = []
+    for name, recs in zip(names, sets):
+        try:
+            parts.append(designs.augmented_rbd(recs))
+        except ValueError as e:
+            raise ValueError(f"{name}: {e}") from e
+    res = thesis.combine(parts, names, f"{parts[0].title} — {len(parts)} characters")
+    res.sections.insert(0, {"type": "note", "heading": "Data", "text": (
+        f"Read as {len(parts)} characters, one value column each: {', '.join(names)}. Each character is analysed "
+        "on its own, exactly as if pasted alone.")})
+    return res
 
 
 def _survival_records(text):
@@ -734,10 +769,11 @@ MODULES = [
     dict(id="augmented", group="Experimental Designs", name="Augmented Block Design (Federer)",
          desc="Checks repeated in every block, new (test) entries once each: ANOVA, adjusted means, SE and C.D.",
          help="Paste one row per plot: block, entry name, observation (e.g. B1, G08, 9.25). Checks are recognised "
-              "automatically as the entries that occur in every block.",
+              "automatically as the entries that occur in every block. Several characters in one go: add one "
+              "observation column per character, with a heading row naming them (e.g. Block, Entry, Yield, Height).",
          fields=[dict(name="data", label="Block, Entry, Value (one plot per row)", type="textarea",
                       default=SAMPLE_AUGMENTED)],
-         run=lambda f: designs.augmented_rbd(_records(f["data"]))),
+         run=_augmented),
     dict(id="missrbd", group="Experimental Designs", name="RBD with Missing Plots",
          desc="Yates' missing plot technique: estimates of missing values (iterative for several), ANOVA with "
               "reduced error df and bias-corrected treatment SS.",
@@ -1092,13 +1128,26 @@ for m_ in MODULES:
 
 # modules that also read a sheet with one row per plot (factor / replication label columns, headings included)
 LONG_IDS = ("crd", "rbd", "factorial", "split", "strip", "splitsplit", "missrbd", "oneway", "kruskal", "twoway", "friedman")
+SEVERAL_CHARACTERS = (" Several characters (e.g. plant height and yield) in one go: paste one table per character, each "
+                      "under a line with its name, with a blank line between the tables.")
+SIDE_BY_SIDE = " Do not put the characters side by side — extra columns are read as more replications."
+# analyses without the one-row-per-plot sheet that still take one block per character in the data box
+BLOCK_HELP = {
+    "lsd": SEVERAL_CHARACTERS + " The treatment letters box stays one grid, used for every character.",
+    "misslsd": SEVERAL_CHARACTERS + " The treatment letters box stays one grid, used for every character.",
+    "lxt": SEVERAL_CHARACTERS + " If you give the parents, paste one parents block per character in that box too, "
+                                "in the same order." + SIDE_BY_SIDE,
+    "diallel": SEVERAL_CHARACTERS + SIDE_BY_SIDE,
+}
+BLOCK_FIELDS = {"lxt": ("parents",)}
 for m_ in MODULES:
+    if m_["id"] in BLOCK_HELP:
+        m_["blocks"] = True
+        m_["block_fields"] = BLOCK_FIELDS.get(m_["id"], ())
+        m_["help"] = (m_.get("help") or m_["desc"]) + BLOCK_HELP[m_["id"]]
     if m_["id"] in LONG_IDS:
         m_["long"] = True
-        m_["help"] = (m_.get("help") or m_["desc"]) + (
-            " Several characters (e.g. plant height and yield) in one go: paste one table per character, each "
-            "under a line with its name, with a blank line between the tables. Do not put them side by side — "
-            "extra columns are read as more replications."
+        m_["help"] = (m_.get("help") or m_["desc"]) + SEVERAL_CHARACTERS + SIDE_BY_SIDE + (
             " Or paste the sheet as it is in Excel with one row per plot — factor columns, a replication column and "
             "one value column per character, headings included (labels written only on the first row of each group "
             "are fine); levels and names are then taken from the sheet.")
@@ -1206,6 +1255,17 @@ def _character_name(lines):
 def _per_character(m, run_one, f, blocks):
     """Grid layout with one block per character (blank line between): each block is analysed as it would be on
     its own, and the reports are joined with one tab per character."""
+    # other boxes that take one block per character too (Line x Tester parents), paired with the data blocks in order
+    paired = {}
+    for fd in m.get("block_fields", ()):
+        if str(f.get(fd, "")).strip():
+            other = _text_blocks(f[fd])
+            if len(other) != len(blocks):
+                label = next(x["label"] for x in m["fields"] if x["name"] == fd)
+                raise ValueError(f"The data box has {len(blocks)} characters (blocks), but the '{label}' box has "
+                                 f"{len(other)}. Paste one block per character there too, in the same order, or "
+                                 "leave it empty.")
+            paired[fd] = other
     names, parts = [], []
     for k, lines in enumerate(blocks, 1):
         name = _character_name(lines)
@@ -1214,8 +1274,12 @@ def _per_character(m, run_one, f, blocks):
         if name in names:
             name = f"{name} ({k})"
         names.append(name)
+        fk = dict(f, data="\n".join(body))
+        for fd, other in paired.items():
+            ol = other[k - 1]
+            fk[fd] = "\n".join(ol[1:] if _character_name(ol) else ol)
         try:
-            parts.append(run_one(dict(f, data="\n".join(body))))
+            parts.append(run_one(fk))
         except ValueError as e:
             raise ValueError(f"{name} (block {k} of {len(blocks)}): {e}") from e
     res = thesis.combine(parts, names, f"{parts[0].title} — {len(parts)} characters")
@@ -1229,11 +1293,13 @@ def _accept_headings(m, run):
     defaults_ = {fd["name"]: str(fd.get("default", "")) for fd in m["fields"]}
 
     def wrapped(f):
-        if m.get("long") and not m.get("sheet"):
-            try:
-                sheet = longform.parse(f.get("data", ""))
-            except ValueError:
-                sheet = True
+        if m.get("blocks") or (m.get("long") and not m.get("sheet")):
+            sheet = None
+            if m.get("long"):
+                try:
+                    sheet = longform.parse(f.get("data", ""))
+                except ValueError:
+                    sheet = True
             blocks = _text_blocks(f.get("data", "")) if sheet is None else []
             if len(blocks) > 1:
                 return _per_character(m, one, f, blocks)
@@ -1280,6 +1346,8 @@ def _accept_headings(m, run):
 
 
 for m_ in MODULES:
+    if m_["id"] in OWN_HEADINGS:
+        m_["own_headings"] = True   # the page imports an uploaded file unchanged (no heading/label column cut)
     if not m_.get("raw") and m_["id"] not in OWN_HEADINGS and any(fd["type"] == "textarea" for fd in m_["fields"]):
         m_["run"] = _accept_headings(m_, m_["run"])
 

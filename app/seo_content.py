@@ -84,8 +84,11 @@ FAQ = [
     ("Can I analyse several characters (traits) at once?",
      "Yes. 'CRD / RBD — many characters (quick paste)' takes a whole Excel sheet with treatment and replication "
      "columns and one column per character, and gives the ANOVA, means, SE(m), SE(d), C.D. and C.V. for every "
-     "character in one go, with a summary table across characters. The design analyses also run every character column "
-     "of a one-row-per-plot sheet, and 'Thesis set (one sheet)' runs ANOVA, genetic parameters, correlations and path "
+     "character in one go, with a summary table across characters. Every design analysis (CRD, RBD, factorial, split "
+     "plot, strip plot, split-split plot, Latin square, missing plots) and Line x Tester, diallel and augmented "
+     "design also take several characters: either a one-row-per-plot sheet with one column per character, or the "
+     "usual table pasted once per character, each under a line with its name and a blank line between them. Each "
+     "character gets its own tab. 'Thesis set (one sheet)' runs ANOVA, genetic parameters, correlations and path "
      "analysis from one sheet."),
     ("Which mean comparison tests are available?",
      "LSD (critical difference), Duncan's multiple range test (DMRT) and Tukey's HSD with letter groupings for the "

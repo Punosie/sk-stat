@@ -719,8 +719,8 @@ LEGAL = {"terms": "Terms of Use", "privacy": "Privacy Policy", "disclaimer": "Di
 LEGAL_DESC = {
     "terms": "Terms of Use for SK Stat, the free statistics app for agricultural research: fair use, no warranty, your "
              "responsibility for results and changes to the terms.",
-    "privacy": "SK Stat's privacy policy: your data is analysed in memory and never stored, with no account, no cookies "
-               "and no analytics. What the feedback form keeps, and why.",
+    "privacy": "SK Stat's privacy policy: data analysed in memory and never stored, no account, no cookies, anonymous visit "
+               "counts. What the feedback form keeps, and why.",
     "disclaimer": "SK Stat is a free, personal, non-commercial project. Results are provided as is: check important ones "
                   "independently before publishing them in a thesis or paper.",
     "licenses": "Open-source software behind SK Stat (FastAPI, NumPy, SciPy, Starlette, Uvicorn, fonts and more), with "
@@ -761,6 +761,14 @@ def _run_for_agents(module_id: str, fields: dict[str, str]) -> tuple[int, dict]:
 # ---- AI agents: Link headers, markdown pages, API / AI catalogues, agent skill, MCP server (agent_discovery.py)
 AGENTS = agent_discovery.install(app, site=SITE_URL, version=__version__, catalog=catalog, run=_run_for_agents,
                                  home_markdown=lambda: SEO.llms(extra=CONTENT.llms_lines()))
+
+if os.environ.get("VERCEL") != "1":
+    # Vercel serves /_vercel/insights/script.js itself (Web Analytics); off Vercel the pages get an empty stand-in, so
+    # local runs and tests have no 404 in the console and send nothing anywhere
+    @app.get("/_vercel/insights/script.js", include_in_schema=False)
+    def _analytics_stub():
+        return Response("", media_type="application/javascript", headers={"Cache-Control": "no-store"})
+
 
 @app.get("/static/legal/{name}.html", include_in_schema=False)
 def legal_fragment(name: str):

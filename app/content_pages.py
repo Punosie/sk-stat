@@ -288,7 +288,7 @@ SK Stat puts them in one free browser tool that accepts what you already have (a
 <h2>Principles</h2>
 <ul><li><b>Accuracy first.</b> Every analysis is cross-checked against R, statsmodels, SciPy and published examples; see <a href="/validation">how results are checked</a>. Worked-example numbers on this site are produced by the engine itself.</li>
 <li><b>Honest about limits.</b> SK Stat does not do repeated-measures or mixed models, logistic regression or Cox regression, and says so on its pages. It is not intended for professional use; results are provided as is, so verify them before publishing (see the <a href="/disclaimer">Disclaimer</a>).</li>
-<li><b>Private by design.</b> Data is processed in memory and not stored on the server; there are no cookies and no analytics (<a href="/privacy">Privacy</a>).</li>
+<li><b>Private by design.</b> Data is processed in memory and not stored on the server; there are no cookies, and visits are counted without cookies or personal identifiers (<a href="/privacy">Privacy</a>).</li>
 <li><b>Free.</b> No account, no limits, no advertising.</li></ul>
 <h2>Who</h2>
 <p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with GraphPad, IBM or any other tool it mentions. If you are choosing between tools, see <a href="/compare/graphpad-prism-alternative">SK Stat or GraphPad Prism</a> and <a href="/compare/free-spss-alternative">SK Stat or SPSS</a>.</p>

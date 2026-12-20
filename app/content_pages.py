@@ -7,7 +7,7 @@ import re
 from html import escape
 from pathlib import Path
 
-from content_compare import COMPARE, NOT_AFFILIATED, USE_CASES
+from content_compare import COMPARE, COMPARED_AS_OF, NOT_AFFILIATED, USE_CASES
 from content_glossary import GLOSSARY
 from content_guides import GUIDES
 from seo_guides import CONTENT_UPDATED, CONTENT_UPDATED_TEXT
@@ -259,7 +259,7 @@ class Content:
     def _open(self, mid: str, label: str | None = None) -> str:
         m = self.p.by_id[mid]
         return (f'<p><a class="btn" href="/#{escape(mid)}">{escape(label or "Open " + m["name"] + " in SK Stat")} →</a> '
-                '<span class="seo-free">Free · no login · nothing stored</span></p>')
+                '<span class="seo-free">Free · no login · nothing stored on our servers</span></p>')
 
     def _links(self, ids: list[str], heading: str = "Related analyses") -> str:
         items = [f'<a href="/analyses/{i}">{escape(self.p.by_id[i]["name"])}</a>' for i in ids if i in self.p.by_id]
@@ -459,7 +459,8 @@ on every change. This lowers the chance of errors but is not a guarantee; result
         parts = [f'<p class="seo-kicker">Compare</p><h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
                  self._open(c["open"], "Try SK Stat"), f'<p class="seo-meta">{escape(NOT_AFFILIATED.format(who=c["who"]))}</p>',
                  f"<h2>About {escape(c['other'])}</h2><p>{escape(c['about_other'])}</p>",
-                 f'<h2>Feature comparison</h2><div class="seo-table"><table><thead><tr><th></th><th>SK Stat</th><th>{escape(c["other"])}</th></tr></thead><tbody>{rows}</tbody></table></div>',
+                 f'<h2>Feature comparison</h2><div class="seo-table"><table><thead><tr><th></th><th>SK Stat</th><th>{escape(c["other"])}</th></tr></thead><tbody>{rows}</tbody></table></div>'
+                 f'<p class="seo-meta">Compared as of {COMPARED_AS_OF}, from each product\'s public information.</p>',
                  f"<h2>What {escape(c['other'])} offers that SK Stat does not</h2>" + _list([escape(x) for x in c["other_does"]]),
                  "<h2>Which to choose</h2>" + _list([escape(x) for x in c["choose"]]),
                  f"<h2>Moving your data</h2><p>{escape(c['move'])}</p>", "<h2>Questions</h2>" + _qa_html(c["qa"]),

@@ -1108,10 +1108,10 @@ MODULES.insert(next(i for i, m in enumerate(MODULES) if m["id"] == "crd"), dict(
             dict(name="chars", label="Character names", type="text", default=""),
             dict(name="names", label="Treatment names", type="text", default=""),
             METHOD_FIELD,
-            dict(name="pairwise", label="Pairwise t-tests", type="select", options=[["1", "Show"], ["0", "Hide"]], default="1")],
+            dict(name="pairwise", label="Pairwise t-tests", type="select", options=[["0", "Hide"], ["1", "Show (with Holm-adjusted p)"]], default="0")],
     run=lambda f: multichar.multi_character(f["data"], *_counts(f), f.get("design", "crd"),
                                             f.get("layout", "auto"), _names(f.get("chars")), _names(f.get("names")),
-                                            f.get("method", "lsd"), f.get("pairwise", "1") == "1")))
+                                            f.get("method", "lsd"), f.get("pairwise", "0") == "1")))
 
 # thesis-set analyses: one row per plot with a Genotype column (Environment too for stability and pooled)
 THESIS_IDS = ("genparam", "gcorr", "path", "d2", "stability", "pooled")
@@ -1405,12 +1405,48 @@ def _explain(m, fields: dict, e: Exception) -> str:
     return msg
 
 
+# Words people search with that are not in an analysis's name or description (audit U1). Search also matches the id.
+_DESIGN_WORDS = "anova cd critical difference lsd dmrt duncan tukey sem sed cv"
+KEYWORDS = {
+    "convert": "convert reshape prism grouped table template wide long",
+    "thesis": "thesis one sheet all analyses anova genetic parameters correlation path",
+    "descriptive": "summary mean median sd standard deviation variance cv skewness kurtosis",
+    "t1": "ttest t test student one sample", "t2": "ttest t test student independent unpaired welch",
+    "tpaired": "ttest t test student paired before after", "chisq": "chi square chi2 contingency independence",
+    "chigof": "chi square goodness of fit mendelian ratio segregation 9:3:3:1 3:1",
+    "corr": "correlation pearson r coefficient", "regression": "regression linear slope intercept r2 prediction",
+    "transform": "transformation arcsine angular square root log percentage",
+    "multichar": _DESIGN_WORDS + " many characters crd rbd quick paste",
+    "crd": _DESIGN_WORDS + " completely randomized", "rbd": _DESIGN_WORDS + " randomized block",
+    "lsd": _DESIGN_WORDS + " latin square", "factorial": _DESIGN_WORDS + " factorial two factor three factor interaction",
+    "split": _DESIGN_WORDS + " split plot main plot sub plot", "strip": _DESIGN_WORDS + " strip plot",
+    "splitsplit": _DESIGN_WORDS + " split split plot", "pooled": _DESIGN_WORDS + " pooled years locations seasons",
+    "augmented": _DESIGN_WORDS + " augmented checks", "missrbd": _DESIGN_WORDS + " missing plot",
+    "misslsd": _DESIGN_WORDS + " missing plot latin",
+    "genparam": "heritability h2 gcv pcv genetic advance variability genetic parameters",
+    "gcorr": "genotypic correlation phenotypic correlation",
+    "path": "path coefficient direct indirect effects", "lxt": "line x tester lxt gca sca combining ability",
+    "diallel": "diallel griffing gca sca combining ability", "stability": "stability eberhart russell gxe",
+    "d2": "d2 mahalanobis tocher divergence cluster", "gma": "generation mean scaling test gene action",
+    "mannwhitney": "mann whitney u test wilcoxon rank sum nonparametric",
+    "wilcoxon": "wilcoxon signed rank nonparametric paired", "kruskal": "kruskal wallis h test nonparametric",
+    "friedman": "friedman nonparametric blocks ranks", "pcorr": "partial correlation",
+    "pca": "pca principal component analysis", "probit": "probit ld50 lc50 bioassay toxicity",
+    "oneway": "anova one way tukey bonferroni post hoc", "twoway": "anova two way interaction post hoc",
+    "colstats": "column statistics normality descriptive", "grubbs": "outlier grubbs",
+    "fisher": "fisher exact 2x2", "doseresp": "dose response ec50 ic50 logistic 4pl",
+    "survival": "survival kaplan meier log rank", "rsm": "response surface optimum dose 3d",
+    "layout": "field layout randomization randomisation plan", "power": "power sample size replications",
+}
+
+
 @functools.cache
 def catalog():
     """Built once per process. Callers must treat the result as read-only."""
     out = []
     for m in MODULES:
         entry = {k: v for k, v in m.items() if k != "run"}
+        entry["keywords"] = KEYWORDS.get(m["id"], "")
         entry["fields"] = [dict(fd, info=fd.get("info") or info_for(m, fd, NAMES_FROM.get(m["id"])),
                                 **({"option_info": options_for(fd)} if fd["type"] == "select" else {}))
                            for fd in m["fields"]]

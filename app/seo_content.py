@@ -252,7 +252,7 @@ META = {
                "ratio. Observed vs expected, chi-square, df and p."),
     "corr": ("Correlation Matrix Calculator with p Values (Free)",
              "Free Pearson correlation matrix online with p values for every pair of columns pasted from Excel. "
-             "No login, nothing stored."),
+             "No login, nothing stored on our servers."),
     "regression": ("Linear & Multiple Regression Calculator Online (Free)",
                    "Free simple and multiple linear regression online: coefficients, standard errors, t, p values, "
                    "R-squared and ANOVA. Paste from Excel."),

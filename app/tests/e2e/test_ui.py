@@ -76,7 +76,7 @@ def test_group_names_are_left_aligned(app_page):
 # ------------------------------------------------------------------ data entry feedback
 def test_live_status_and_clear_error_message(app_page):
     open_module(app_page, "rbd")
-    expect(app_page.locator("#f_data_st")).to_contain_text("5 rows × 3 columns")
+    expect(app_page.locator("#f_data_st")).to_contain_text("5 rows × 3 columns of values")
     # a heading row and a label column are fine; text among the numbers is not
     app_page.locator("#f_data").fill("Trt\tR1\tR2\nA\t25\t26\nB\t27\t29\nC\t20\t22")
     expect(app_page.locator("#f_data_st")).not_to_have_class(re.compile("bad"))
@@ -175,7 +175,7 @@ def test_upload_csv_detects_heading_and_labels(app_page, tmp_path):
     expect(dlg).to_be_hidden()
     expect(app_page.locator("#f_data")).to_have_value("25.1\t26.0\t24.8\n28.4\t27.9\t29.1\n22.0\t23.5\t21.8\n30.2\t31.0\t29.6")
     expect(app_page.locator("#f_names")).to_have_value("Control, Urea, DAP, NPK")
-    expect(app_page.locator("#f_data_st")).to_contain_text("4 rows × 3 columns")
+    expect(app_page.locator("#f_data_st")).to_contain_text("4 rows × 3 columns of values")
     analyse(app_page)
     expect(app_page.locator("#out")).to_contain_text("Urea")
 
@@ -436,8 +436,10 @@ def test_multichar_identifies_raw_sheet(app_page, tmp_path):
                              for r in range(1, 4) for t in range(1, 5)), encoding="utf-8")
     open_module(app_page, "multichar")
     app_page.locator("#fileInput").set_input_files(str(f))
-    expect(app_page.locator("#upHeader")).not_to_be_checked()           # headings are kept for this module
-    expect(app_page.locator("#upCol")).not_to_be_checked()
+    # headings are kept for this module, so the dialog says so instead of offering to leave them out
+    expect(app_page.locator("#uploadOpts .up-note")).to_contain_text("Headings and label columns are kept")
+    expect(app_page.locator("#upHeader")).to_have_count(0)
+    expect(app_page.locator("#upCol")).to_have_count(0)
     app_page.locator("#uploadOk").click()
     expect(app_page.locator("#f_data_st")).not_to_have_class(re.compile("bad"))
     app_page.locator("#f_t").fill("4")
@@ -447,7 +449,7 @@ def test_multichar_identifies_raw_sheet(app_page, tmp_path):
     out = app_page.locator("#out")
     expect(out).to_contain_text("Identified layout: one row per plot")
     expect(out).to_contain_text("Plant height: treatment mean, SD and SE")
-    expect(out).to_contain_text("t value")
+    expect(out).to_contain_text("Summary across characters")             # pairwise t tests are opt-in (Holm)
 
 
 # ------------------------------------------------------------------ 3D views and planning simulations

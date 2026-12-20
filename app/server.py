@@ -40,6 +40,7 @@ from home_page import home_html
 from modules import BY_ID, catalog, explain_error_action
 from og_image import render as render_og
 from opstat_engine import __version__, writeup
+from opstat_engine.common import CELL_OFFSET, normalise_grid
 from opstat_engine.limits import check_text_size
 from pydantic import BaseModel
 from seo_guides import CONTENT_UPDATED, GUIDE
@@ -67,7 +68,8 @@ _load_env(ROOT / ".env.local")        # e.g. written by `vercel env pull`; read 
 _load_env(ROOT / ".env")
 mimetypes.add_type("font/woff2", ".woff2")      # not in every platform's mime table (Windows); the CSP and nosniff want the right type
 
-app = FastAPI(title="SK Stat", version=__version__)
+app = FastAPI(title="SK Stat", version=__version__, docs_url=None, redoc_url=None)   # /openapi.json stays; the
+# Swagger and ReDoc pages load scripts from a CDN that the Content-Security-Policy (rightly) blocks, so they were blank
 log = logging.getLogger("uvicorn.error")
 SLOW_MS = 1000
 
@@ -405,6 +407,7 @@ class FeedbackRequest(BaseModel):
     module: str = ""
     consent: bool = False            # the "I agree" checkbox in the feedback form
     website: str = ""                # honeypot: people never see or fill it, simple bots do
+    elapsed_ms: int | None = None    # time from opening the form to sending it; people take seconds, scripts do not
 
 
 FEEDBACK_FILE = ROOT / "data" / "feedback.jsonl"
@@ -419,6 +422,10 @@ FEEDBACK_KINDS = {"feature": "Feature request", "feedback": "Feedback", "bug": "
 # Together with the honeypot field and the length checks it stops casual repeat sends. A hard, shared cap needs a
 # Vercel Firewall rate-limit rule (Pro plan) or a shared store; neither is used on the current Hobby plan.
 _feedback_times: dict[str, list[float]] = {}
+_feedback_all: list[float] = []      # every message this instance accepted in the last hour, whoever sent it
+FEEDBACK_PER_IP_HOUR = 10
+FEEDBACK_PER_INSTANCE_HOUR = 60      # a ceiling on the mailbox and the email quota even when IPs rotate
+FEEDBACK_MIN_MS = 2500               # faster than this from opening the form is a script, not a person
 
 
 def client_ip(request: Request) -> str:
@@ -461,6 +468,8 @@ def feedback(req: FeedbackRequest, request: Request):
     """Store a feature request / feedback / bug report as one JSON line."""
     if req.website:                                   # bot filled the hidden field: accept silently, store nothing
         return {"ok": True}
+    if req.elapsed_ms is not None and 0 <= req.elapsed_ms < FEEDBACK_MIN_MS:    # sent too fast: same
+        return {"ok": True}
     if not req.consent:
         raise HTTPException(400, "Please tick the consent box to send feedback.")
     kind = req.kind if req.kind in FEEDBACK_KINDS else "feedback"
@@ -475,9 +484,13 @@ def feedback(req: FeedbackRequest, request: Request):
     ip = client_ip(request)
     now = time.time()
     recent = [t for t in _feedback_times.get(ip, []) if now - t < 3600]
-    if len(recent) >= 10:
+    _feedback_all[:] = [t for t in _feedback_all if now - t < 3600]
+    if len(recent) >= FEEDBACK_PER_IP_HOUR or len(_feedback_all) >= FEEDBACK_PER_INSTANCE_HOUR:
         raise HTTPException(429, "Thanks — you have sent a lot of messages in the last hour. Please try again later.")
     _feedback_times[ip] = recent + [now]
+    _feedback_all.append(now)
+    for key in [k for k, ts in _feedback_times.items() if not ts or now - ts[-1] >= 3600]:
+        del _feedback_times[key]                      # keep the per-IP table from growing without bound
     entry = {"time": datetime.now(UTC).isoformat(timespec="seconds"), "kind": kind, "message": message,
              "name": req.name.strip(), "email": email, "module": req.module.strip(), "version": __version__,
              "consent": True, "policy": LEGAL_UPDATED}
@@ -616,6 +629,8 @@ def analyze(module_id: str, req: AnalyzeRequest):
     mod = BY_ID.get(module_id)
     if not mod:
         raise HTTPException(404, f"Unknown module {module_id}")
+    CELL_OFFSET.set((0, 0))                    # cell names in messages count from the top-left of this request's data
+    req.fields = {k: normalise_grid(v) for k, v in req.fields.items()}   # decimal commas, ';' and empty columns
     for value in req.fields.values():
         try:
             check_text_size(value)
@@ -711,7 +726,7 @@ LEGAL_DESC = {
     "licenses": "Open-source software behind SK Stat (FastAPI, NumPy, SciPy, Starlette, Uvicorn, fonts and more), with "
                 "each project's licence and what it is used for.",
 }
-LEGAL_UPDATED = "20 December 2026"
+LEGAL_UPDATED = "21 December 2026"
 CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
 
 
@@ -746,6 +761,13 @@ def _run_for_agents(module_id: str, fields: dict[str, str]) -> tuple[int, dict]:
 # ---- AI agents: Link headers, markdown pages, API / AI catalogues, agent skill, MCP server (agent_discovery.py)
 AGENTS = agent_discovery.install(app, site=SITE_URL, version=__version__, catalog=catalog, run=_run_for_agents,
                                  home_markdown=lambda: SEO.llms(extra=CONTENT.llms_lines()))
+
+@app.get("/static/legal/{name}.html", include_in_schema=False)
+def legal_fragment(name: str):
+    """The legal page bodies are fragments the shell fills in ({{email}}, {{updated}}): only /terms, /privacy ...
+    are pages."""
+    raise HTTPException(404)
+
 
 app.mount("/static", StaticFiles(directory=ROOT / "static"), name="static")
 

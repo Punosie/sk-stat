@@ -273,7 +273,7 @@ description: Run agricultural-research statistics on SK Stat ({s}) - experimenta
 
 # SK Stat analyses
 
-SK Stat is a free web app for statistical analysis of agricultural research data. No login, no key, nothing stored.
+SK Stat is a free web app for statistical analysis of agricultural research data. No login, no key, nothing stored on our servers.
 {DISCLAIMER}
 
 ## Three ways in

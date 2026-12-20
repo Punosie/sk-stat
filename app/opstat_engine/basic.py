@@ -34,8 +34,21 @@ def descriptive(columns: list[list[float]], names: list[str] | None = None) -> R
 
 
 # ---------------------------------------------------------------- t-tests
+def _need(x, n_min: int, what: str):
+    if len(x) < n_min:
+        raise ValueError(f"{what} needs at least {n_min} values; it has {len(x)}.")
+
+
+def _not_constant(x, what: str):
+    if len(x) and np.ptp(x) == 0:
+        raise ValueError(f"All values of {what} are the same ({x[0]:g}), so there is no variation and t cannot be "
+                         "calculated. Check the data.")
+
+
 def t_one_sample(x: list[float], mu: float = 0.0) -> Result:
     x = np.asarray(x, float)
+    _need(x, 2, "The one-sample t-test")
+    _not_constant(x, "the sample")
     t, p = stats.ttest_1samp(x, mu)
     res = Result("One-sample t-test")
     res.table("Result", ["N", "Mean", "SD", "SE", "Hypothesised mean", "t", "df", "p-value", "Sig."],
@@ -46,6 +59,11 @@ def t_one_sample(x: list[float], mu: float = 0.0) -> Result:
 
 def t_two_sample(x: list[float], y: list[float]) -> Result:
     x, y = np.asarray(x, float), np.asarray(y, float)
+    _need(x, 2, "Group 1")
+    _need(y, 2, "Group 2")
+    if np.ptp(x) == 0 and np.ptp(y) == 0:
+        raise ValueError("Both groups have no variation (every value within each group is the same), so the t-test "
+                         "cannot be calculated. Check the data.")
     res = Result("Two-sample (independent) t-test")
     res.table("Groups", ["Group", "N", "Mean", "Variance", "SD"],
               [["Group 1", len(x), x.mean(), x.var(ddof=1), x.std(ddof=1)],
@@ -72,6 +90,8 @@ def t_two_sample(x: list[float], y: list[float]) -> Result:
 def t_paired(x: list[float], y: list[float]) -> Result:
     x, y = np.asarray(x, float), np.asarray(y, float)
     d = x - y
+    _need(d, 2, "The paired t-test")
+    _not_constant(d, "the differences")
     t, p = stats.ttest_rel(x, y)
     res = Result("Paired t-test")
     res.table("Result", ["Pairs", "Mean diff.", "SD of diff.", "SE of diff.", "t", "df", "p-value", "Sig."],
@@ -80,8 +100,20 @@ def t_paired(x: list[float], y: list[float]) -> Result:
 
 
 # ---------------------------------------------------------------- chi-square
+def _check_counts(obs):
+    if (obs < 0).any():
+        raise ValueError("The table holds a negative number. Chi-square works on counts (frequencies), which cannot "
+                         "be negative; check the data.")
+    if obs.sum() == 0:
+        raise ValueError("Every count in the table is zero, so there is nothing to test.")
+
+
 def chi_contingency(table: list[list[float]], yates: bool = True) -> Result:
     obs = np.asarray(table, float)
+    _check_counts(obs)
+    if (obs.sum(axis=1) == 0).any() or (obs.sum(axis=0) == 0).any():
+        raise ValueError("A whole row or column of the table is zero, so its expected frequencies are zero and "
+                         "chi-square cannot be calculated. Remove that row or column.")
     use_yates = yates and obs.shape == (2, 2)
     chi2, p, dof, exp = stats.chi2_contingency(obs, correction=use_yates)
     res = Result("Chi-square test of independence (r x c contingency table)")
@@ -92,12 +124,16 @@ def chi_contingency(table: list[list[float]], yates: bool = True) -> Result:
               [[chi2, dof, p, sig_mark(p), use_yates]])
     if (exp < 5).any():
         res.note("Warning: some expected frequencies are below 5.")
+    if not np.allclose(obs, np.round(obs)):
+        res.note("Warning: the table holds non-whole numbers. The chi-square test is for counts (frequencies); "
+                 "percentages, means or measurements give a meaningless chi-square.")
     res.data("chi2", float(chi2))
     return res
 
 
 def chi_goodness(observed: list[float], ratio: list[float]) -> Result:
     obs = np.asarray(observed, float)
+    _check_counts(obs)
     ratio = np.asarray(ratio, float)
     exp = ratio / ratio.sum() * obs.sum()
     chi2, p = stats.chisquare(obs, exp)
@@ -105,6 +141,8 @@ def chi_goodness(observed: list[float], ratio: list[float]) -> Result:
     res.table("Classes", ["Class", "Observed", "Expected", "(O-E)^2/E"],
               [[f"Class {i + 1}", o, e, (o - e) ** 2 / e] for i, (o, e) in enumerate(zip(obs, exp))])
     res.table("Result", ["Chi-square", "df", "p-value", "Sig."], [[chi2, len(obs) - 1, p, sig_mark(p)]])
+    if not np.allclose(obs, np.round(obs)):
+        res.note("Warning: the observed values are not whole numbers. The chi-square test is for counts.")
     return res
 
 
@@ -113,6 +151,13 @@ def correlation(columns: list[list[float]], names: list[str] | None = None) -> R
     names = labels("X", len(columns), names)
     X = np.asarray(columns, float)
     k, n = X.shape
+    if n < 3:
+        raise ValueError(f"Correlation needs at least 3 observations (rows); the data has {n}. With 2 points r is "
+                         "always +1 or -1 and cannot be tested.")
+    flat = [names[i] for i in range(k) if np.ptp(X[i]) == 0]
+    if flat:
+        raise ValueError(f"{', '.join(flat)} {'has' if len(flat) == 1 else 'have'} the same value in every row, so "
+                         "no correlation can be calculated with it. Remove that column or check the data.")
     R = np.corrcoef(X)
     res = Result("Correlation matrix (Pearson)")
     rows, prows = [], []

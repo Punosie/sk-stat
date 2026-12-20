@@ -7,7 +7,9 @@ from __future__ import annotations
 
 NOT_AFFILIATED = ("SK Stat is an independent project. It is not affiliated with, endorsed by or sponsored by {who}; "
                   "product names are used only to describe compatibility and to help you compare tools. Features of other "
-                  "products change, so check their own sites for their current features.")
+                  "products change, so check their own sites for their current features. Product names are trademarks or "
+                  "registered trademarks of their owners.")
+COMPARED_AS_OF = "December 2026"     # when the feature tables were last checked (audit G7): update with the tables
 
 COMPARE: list[dict] = [
     dict(slug="graphpad-prism-alternative", title="Free GraphPad Prism Alternative for ANOVA and Curves",
@@ -112,7 +114,7 @@ USE_CASES: list[dict] = [
          h1="SK Stat for plant breeding",
          intro="Plant breeders can run variability parameters (GCV, PCV, heritability, genetic advance), genotypic and phenotypic correlation, path analysis, "
                "line x tester, diallel, Eberhart-Russell stability, Mahalanobis D² and generation means in one free web app. Paste replicated data from Excel; "
-               "no login, nothing stored.",
+               "no login, nothing stored on our servers.",
          sections=[("Variability and association", ["<a href=\"/analyses/genparam\">GCV, PCV, heritability and genetic advance</a> (<a href=\"/guides/heritability-gcv-pcv\">guide</a>).",
                                                    "<a href=\"/analyses/gcorr\">Genotypic and phenotypic correlation</a> (<a href=\"/guides/genotypic-phenotypic-correlation\">guide</a>) and <a href=\"/analyses/path\">path analysis</a>."]),
                    ("Combining ability and gene action", ["<a href=\"/analyses/lxt\">Line x tester</a> (<a href=\"/guides/line-x-tester-analysis\">guide</a>) and <a href=\"/analyses/diallel\">diallel (Griffing methods 1 to 4)</a>.",

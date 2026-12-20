@@ -194,8 +194,7 @@ function buildNav(filter = '') {
   const groups = new Map();
   state.modules.forEach(m => {
     if (m.group === TEMPLATE_GROUP) return;                    // pinned at the bottom of the menu instead
-    const hay = `${m.name} ${m.group} ${m.desc}`.toLowerCase();
-    if (q && !hay.includes(q)) return;
+    if (q && !searchScore(m, q)) return;
     if (!groups.has(m.group)) groups.set(m.group, []);
     groups.get(m.group).push(m);
   });
@@ -308,8 +307,11 @@ function openFeedback(kind = 'feedback', prefill = '') {
   const radio = $(`#feedbackForm input[name=kind][value="${kind}"]`) || $('#feedbackForm input[name=kind][value=feedback]');
   radio.checked = true;
   updateFeedbackPrompt();
-  $('#fbModule').textContent = state.current ? state.current.name : 'home page';
+  // only an open analysis is sent as context; elsewhere (home, the test chooser) the option is hidden, not mislabelled
+  $('#fbModule').textContent = state.current ? state.current.name : '';
+  $('#fbContext').closest('.fb-ctx').hidden = !state.current;
   dlg.showModal();
+  dlg.dataset.opened = String(Date.now());
   if (prefill) $('#fbMessage').value = prefill;
   $('#fbMessage').focus();
 }
@@ -341,7 +343,8 @@ async function sendFeedback(e) {
   try {
     const r = await fetch('/api/feedback', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({
       kind: $('#feedbackForm input[name=kind]:checked').value, message: msg, name: $('#fbName').value, email: $('#fbEmail').value,
-      module: $('#fbContext').checked && state.current ? state.current.name : '', consent: $('#fbConsent').checked, website: $('#fbWebsite').value }) });
+      module: $('#fbContext').checked && state.current ? state.current.name : '', consent: $('#fbConsent').checked, website: $('#fbWebsite').value,
+      elapsed_ms: Date.now() - Number($('#feedbackDlg').dataset.opened || 0) }) });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       err.innerHTML = `<div class="alert" role="alert">${ICON.alert}<div>${esc(j.detail || 'Could not send — please try again.')}</div></div>`;
@@ -841,7 +844,7 @@ function startHero() {
   let colors = null, frame = 0, visible = true, raf = 0, W = 0, H = 0;
   const readColors = () => {
     const c = name => hexRgb(css(name));
-    colors = { low: c('--s6'), mid: c('--s1'), high: c('--s2'), ink: c('--ink'), muted: c('--muted') };
+    colors = { low: c('--mesh-low'), mid: c('--s1'), high: c('--mesh-high'), ink: c('--ink'), muted: c('--muted') };
   };
   const size = r => {                         // r: the ResizeObserver's content box, so no forced layout read
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -921,11 +924,47 @@ function startHero() {
   else window.addEventListener('load', () => idle(go), { once: true });
 }
 
+/* ------------------------------------------------------------------ search
+ * One matcher for the home search and the menu: name, section, description, id and keywords (heritability, d2,
+ * DMRT ...). Spelling variants are folded ('t-test' = 't test' = 'ttest', 'C.D.' = 'cd', 'D²' = 'd2'), every word of
+ * the query must match, and a word of 5+ letters may be one letter off ('corelation'). */
+const foldText = s => String(s).toLowerCase().replace(/²/g, '2').replace(/[×]/g, 'x').replace(/[.'’()]/g, '')
+  .replace(/[-–—_/,:;]+/g, ' ').replace(/\s+/g, ' ').trim();
+function editWithin(a, b, k) {
+  if (Math.abs(a.length - b.length) > k) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (Math.min(...cur) > k) return false;
+    prev = cur;
+  }
+  return prev[b.length] <= k;
+}
+function searchScore(m, q) {
+  const fq = foldText(q);
+  if (!fq) return 1;
+  const hay = m._hay || (m._hay = foldText(`${m.name} ${m.group} ${m.desc} ${m.id} ${m.keywords || ''}`));
+  const compactHay = m._compact || (m._compact = hay.replace(/ /g, ''));
+  const words = m._words || (m._words = hay.split(' '));
+  if (foldText(m.name).includes(fq)) return 4;
+  if (hay.includes(fq) || compactHay.includes(fq.replace(/ /g, ''))) return 3;
+  const toks = fq.split(' ').filter(t => t.length > 1 || fq.length === 1);
+  if (toks.length && toks.every(t => hay.includes(t))) return 2;
+  if (toks.length && toks.every(t => hay.includes(t) || (t.length >= 5 && words.some(w => editWithin(t, w, t.length >= 8 ? 2 : 1))))) return 1;
+  return 0;
+}
+/** Modules matching q, best first (stable within a score). */
+function searchModules(q, mods = state.modules) {
+  return mods.map((m, i) => [m, searchScore(m, q), i]).filter(x => x[1] > 0)
+    .sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+}
+
 function homeSearch(q) {
   const box = $('#homeResults');
   q = q.trim().toLowerCase();
   if (!q) { box.hidden = true; return; }
-  const hits = state.modules.filter(m => `${m.name} ${m.group} ${m.desc}`.toLowerCase().includes(q)).slice(0, 8);
+  const hits = searchModules(q).slice(0, 8);
   box.innerHTML = hits.length
     ? hits.map(m => `<a href="#${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.group)}</small></a>`).join('')
     : `<div class="empty-state sm">${mascot('worried')}<p>No analysis matches. Try another word, or <a href="#which-test">ask which test to use</a>.</p></div>`;
@@ -950,22 +989,20 @@ function select(id, { push = true, restore = true } = {}) {
     <p class="crumb">${esc(m.group)}</p>
     <h2>${esc(m.name)}</h2>
     <p class="desc">${esc(m.desc)}</p>
-    ${m.help ? `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(m.help)}</div></div>` : ''}
+    ${m.help ? helpBox(m.help) : ''}
     <div id="draftSlot"></div>
     <form id="modForm" novalidate>
       ${big.map(fieldHTML).join('')}
       ${small.length ? `<div class="row">${small.map(fieldHTML).join('')}</div>` : ''}
       <div class="actions">
         <button type="submit" class="btn" id="runBtn">${ICON.play}<span>${esc(verb(m)[0])}</span></button>
-        <button type="button" class="btn ghost" data-act="example-all">${ICON.example}Load example</button>
-        <button type="button" class="btn ghost" data-act="clear-all">${ICON.clear}Clear all</button>
         <span class="hint kbd-hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
       </div>
       <div id="err"></div>
       <p class="drafts-note">Your inputs are saved as a draft in this browser only. On a shared or lab computer, use
         <button type="button" class="link-btn" data-forget>Forget my data</button> when you finish.</p>
     </form>
-    <input type="file" id="fileInput" accept=".csv,.tsv,.txt,.tab,.dat,.xlsx,.xlsm,text/csv,text/plain" hidden>`;
+    <input type="file" id="fileInput" aria-label="Upload data file" accept=".csv,.tsv,.txt,.tab,.dat,.xlsx,.xlsm,text/csv,text/plain" hidden>`;
   setValues(draft || defaults(m));
   if (draft) showDraftPill();
   $$('textarea', $('#formCard')).forEach(updateStatus);
@@ -992,6 +1029,9 @@ function hashShare() { return hashParam('s'); }
 
 const LAST_PREFIX = 'opstat-last:';
 const LAST_MAX = 1.5 * 1024 * 1024;
+// Vercel accepts request bodies up to 4.5 MB and the file travels base64-encoded (4/3 larger): about 3 MB of file.
+const UPLOAD_MAX = 3 * 1024 * 1024;
+const BODY_MAX = 4.3 * 1024 * 1024;     // an analysis request, just under Vercel's 4.5 MB body limit
 /** The last result of each analysis lives in sessionStorage (this tab only) and is shown again on return. */
 function saveLast(m, res) {
   try {
@@ -1225,7 +1265,7 @@ function updateStatus(ta) {
   const f = state.current.fields.find(x => 'f_' + x.name === ta.id);
   const text = ta.value.replace(/\r/g, '');
   st.classList.remove('bad');
-  if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here.'; return; }
+  if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here. Typing? Separate values with Tab, a space or a comma (Esc, then Tab, leaves the box).'; return; }
   const lines = text.replace(/^\n+|\n+$/g, '').split('\n');
   const blocks = [];
   let cur = [];
@@ -1272,9 +1312,9 @@ function updateStatus(ta) {
     lineNo += b.length + 1;
   }
   const lo = Math.min(...shapes), hi = Math.max(...shapes), n = shapes.length;
-  const shape = lo === hi ? `${n} rows × ${hi} columns` : `${n} rows, ${lo}–${hi} values per row`;
+  const shape = lo === hi ? `${n} rows × ${hi} columns of values` : `${n} rows, ${lo}–${hi} values per row`;
   st.textContent = (blocks.length > 1 ? `${blocks.length} blocks · ${shape} in total` : shape) +
-    (named && !isLabelField(f) && !state.current.raw ? ' · headings / labels used as names' : '');
+    (named && !isLabelField(f) && !state.current.raw ? ' · headings / labels used as names (not counted)' : '');
 }
 
 const colLetter = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -1283,6 +1323,34 @@ const colLetter = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s =
 function alignColumns(ta, rows) {
   const longest = Math.max(0, ...rows.flat().map(c => c.trim().length));
   ta.style.tabSize = String(Math.min(30, Math.max(8, longest + 2)));
+}
+
+/** "How to arrange your data": the first sentence always shows, the rest opens on request. */
+function helpBox(help) {
+  const cut = help.search(/[.:](\s|$)/);
+  const first = cut > 0 && cut < help.length - 2 ? help.slice(0, cut + 1) : help;
+  const rest = first === help ? '' : help.slice(first.length).trim();
+  return `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(first)}${rest
+    ? ` <details class="help-more"><summary>More layouts</summary>${esc(rest)}</details>` : ''}</div></div>`;
+}
+
+/** A results table wider than its card gets a "swipe for more columns" line (the edge shade alone is easy to miss). */
+function markScrollTables(root) {
+  requestAnimationFrame(() => $$('.tbl', root).forEach(t => {
+    const more = t.scrollWidth > t.clientWidth + 4;
+    const cue = t.previousElementSibling && t.previousElementSibling.classList.contains('scroll-cue') ? t.previousElementSibling : null;
+    if (more && !cue) t.insertAdjacentHTML('beforebegin', '<p class="scroll-cue">Swipe the table sideways for more columns →</p>');
+    else if (!more && cue) cue.remove();
+  }));
+}
+
+/** Results that no longer match the inputs are dimmed with a note, until the next run replaces them. */
+function markStale() {
+  const out = $('#out');
+  if (!out || out.hidden || !state.lastResult || out.classList.contains('stale')) return;
+  out.classList.add('stale');
+  out.insertAdjacentHTML('afterbegin', `<div class="stale-banner" role="status">${ICON.info}<span>The inputs have
+    changed since these results were made. Press <b>${esc(verb(state.current)[0])}</b> to update them.</span></div>`);
 }
 
 /* ------------------------------------------------------------------ run */
@@ -1300,8 +1368,16 @@ async function run() {
   const loaderTimer = setTimeout(() => { err.innerHTML = sproutLoader(verb(state.current)[1]); }, 150);   // quick runs never flash it
   try {
     const values = getValues();
+    const body = JSON.stringify({ fields: values });
+    if (new Blob([body]).size > BODY_MAX) {                  // Vercel refuses bodies over 4.5 MB with a bare 413
+      const msg = 'This data is too large to analyse in one go (more than about 4 MB of text). Split it into parts, '
+        + 'or remove columns you do not need.';
+      state.lastError = { msg, status: 413, requestId: '', action: null, moduleId: state.current.id };
+      err.innerHTML = errorBox(msg, state.lastError);
+      return;
+    }
     const r = await fetch('/api/analyze/' + encodeURIComponent(state.current.id), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: values }),
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body,
     });
     let j;
     try { j = await r.json(); } catch (e) { j = {}; }
@@ -1345,14 +1421,14 @@ function errorBox(msg, info = {}) {
 const NET_ERROR = "Couldn't reach SK Stat. Check your connection and try again.";
 /** Plain-words message for a failed request; never the raw status line. */
 function httpErrorMessage(status, j) {
-  if (status === 413) return 'This data or file is too large to send (limit about 3 MB for uploads). Split it into smaller sheets.';
+  if (status === 413) return 'This data or file is too large to send (about 3 MB for a file, 4 MB of pasted text). Split it into smaller parts.';
   if (status === 502 || status === 503 || status === 504) return 'The server took too long. Please try again in a moment.';
   return String((j && j.detail) || 'Something went wrong. Please try again.');
 }
 
 /** Buttons under an error: re-run, the follow-up analysis the server suggested, and report. */
 function errorButtons(info) {
-  let b = '<button type="button" class="mini" data-err="retry">Retry</button>';
+  let b = !info.status || info.status >= 500 ? '<button type="button" class="mini" data-err="retry">Retry</button>' : '';
   if (info.action && info.action.module) b += `<button type="button" class="mini" data-err="action">${esc(info.action.label || 'Open')}</button>`;
   if (!info.status || info.status >= 500) b += '<button type="button" class="mini" data-err="report">Report this</button>';
   return b;
@@ -2109,6 +2185,7 @@ function framedSVG(i) {
   <text x="${pad}" y="52" font-size="12.5" fill="#56665a">${esc(state.lastResult.title)}</text>
   <line x1="${pad}" x2="${W - pad}" y1="${top - 6}" y2="${top - 6}" stroke="#1d7a3f" stroke-width="1.5"/>
   ${inner}
+  <text x="${pad}" y="${H - 11}" font-size="10" fill="#8a958c">Verify before you publish</text>
   <text x="${W - pad}" y="${H - 11}" font-size="10" fill="#8a958c" text-anchor="end">SK Stat · ${esc(date)} · ${esc(location.host)}</text>
 </svg>` };
 }
@@ -2267,9 +2344,11 @@ function render(res, { scroll = true } = {}) {
   html += '</div>';
   html += `<p class="cite-chip"><a class="mini" href="/cite" target="_blank" rel="noopener">How to cite SK Stat</a></p>`;
   out.innerHTML = html;
+  out.classList.remove('stale');
   out.hidden = false;
   if (tabs) setupCharTabs(out);
   layoutBento();
+  markScrollTables(out);
   enter(out);
   $$('.sec', out).forEach((sec, k) => sec.style.setProperty('--si', String(Math.min(k, 12))));
   animateCharts(out);
@@ -2368,7 +2447,13 @@ function fitTables() {
   all.filter(t => t.offsetParent !== null && !t.closest('.b-tall:not(.expanded)') && t.scrollWidth <= t.clientWidth + 1).forEach(t => t.classList.add('fits'));
 }
 
-const tableTSV = s => [s.columns, ...s.rows].map(r => r.join('\t')).join('\n');
+/** Text that Excel would run as a formula (=, +, -, @ at the start and not a number) gets a leading apostrophe,
+ *  so a treatment name such as '=HYPERLINK(...)' stays text when results are pasted or opened in Excel. */
+const cellSafe = v => {
+  const t = String(v ?? '');
+  return /^[=+\-@\t\r]/.test(t) && !/^[+-]?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i.test(t.trim()) ? "'" + t : t;
+};
+const tableTSV = s => [s.columns, ...s.rows].map(r => r.map(cellSafe).join('\t')).join('\n');
 /** A clean HTML table (inline borders) that Word and Google Docs keep as a real table when pasted. */
 function tableHTML(s, caption = true) {
   const td = 'style="border:1px solid #000;padding:2px 6px;"';
@@ -2401,8 +2486,8 @@ function download(blob, name) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
 }
 function downloadCSV() {
-  const q = v => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v);
-  let csv = q(state.lastResult.title) + '\n\n';
+  const q = raw => { const v = cellSafe(raw); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  let csv = q(state.lastResult.title) + '\n' + q(resultNotice(false)) + '\n\n';
   state.lastResult.sections.forEach(s => {
     if (s.type === 'table') csv += q(s.heading) + '\n' + [s.columns, ...s.rows].map(r => r.map(q).join(',')).join('\n') + '\n\n';
     else if (s.type === 'note') csv += q(s.text) + '\n\n';
@@ -2503,7 +2588,7 @@ function readAsBase64(file) {
 
 async function startUpload(file, target, sheet = null) {
   if (!file) return;
-  if (file.size > 5 * 1024 * 1024) { toast('File is larger than 5 MB'); return; }
+  if (file.size > UPLOAD_MAX) { toast('This file is larger than 3 MB. Save only the sheet you need, or as .csv, and try again.'); return; }
   let b64;
   try { b64 = await readAsBase64(file); } catch (e) { toast('Could not read the file'); return; }
   const r = await fetch('/api/upload', { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2518,7 +2603,7 @@ async function startUpload(file, target, sheet = null) {
   state.upload = { file, target, data: j, skipHeader: j.header_guess, skipCol: j.label_col_guess, namesFrom: 'none', hasNames };
   if (state.current.raw || state.current.own_headings || (state.current.long && j.long_guess)) {
     // this module reads headings and label columns itself, so import the sheet unchanged
-    Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false });
+    Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false, keepAll: true });
   } else if (hasNames && !isLabelField(state.current.fields.find(f => f.name === target))) {
     state.upload.namesFrom = j.label_col_guess ? 'col' : j.header_guess ? 'header' : 'none';
   }
@@ -2526,6 +2611,8 @@ async function startUpload(file, target, sheet = null) {
   const dlg = $('#uploadDlg');
   if (!dlg.open) dlg.showModal();
 }
+
+const AUTO_COUNTS = ['t', 'r', 'k'];    // quick-paste counts: left blank, they are read from the sheet
 
 function uploadRows() {
   const u = state.upload;
@@ -2541,13 +2628,18 @@ function uploadRows() {
 function renderUpload() {
   const u = state.upload;
   const d = u.data;
-  $('#uploadInfo').textContent = `${u.file.name} — ${d.n_rows} rows × ${d.n_cols} columns${d.sheet ? ` (sheet “${d.sheet}”)` : ''}.`;
+  $('#uploadInfo').textContent = `${u.file.name} — ${d.n_rows} rows × ${d.n_cols} columns in the file, headings included${d.sheet ? ` (sheet “${d.sheet}”)` : ''}.`;
   const opts = [];
   if (d.sheets && d.sheets.length > 1) {
     opts.push(`<label>Sheet <select id="upSheet">${d.sheets.map(s => `<option ${s === d.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`);
   }
-  opts.push(`<label><input type="checkbox" id="upHeader" ${u.skipHeader ? 'checked' : ''}> First row is a heading — leave it out</label>`);
-  opts.push(`<label><input type="checkbox" id="upCol" ${u.skipCol ? 'checked' : ''}> First column holds labels — leave it out</label>`);
+  if (u.keepAll) {
+    // this analysis reads the heading row and label columns itself: nothing to leave out
+    opts.push('<p class="up-note">Headings and label columns are kept: this analysis reads names, levels and replications from them.</p>');
+  } else {
+    opts.push(`<label><input type="checkbox" id="upHeader" ${u.skipHeader ? 'checked' : ''}> First row is a heading — leave it out</label>`);
+    opts.push(`<label><input type="checkbox" id="upCol" ${u.skipCol ? 'checked' : ''}> First column holds labels — leave it out</label>`);
+  }
   if (u.hasNames) {
     opts.push(`<label>Use as names <select id="upNames">
       <option value="none" ${u.namesFrom === 'none' ? 'selected' : ''}>Don't change names</option>
@@ -2564,8 +2656,8 @@ function renderUpload() {
     ${d.rows.length > 14 ? `<tr><td colspan="${ncol}" class="na">… ${d.rows.length - 14} more rows</td></tr>` : ''}</tbody></table>`;
   const sheetSel = $('#upSheet');
   if (sheetSel) sheetSel.onchange = () => startUpload(u.file, u.target, sheetSel.value);
-  $('#upHeader').onchange = e => { u.skipHeader = e.target.checked; renderUpload(); };
-  $('#upCol').onchange = e => { u.skipCol = e.target.checked; renderUpload(); };
+  if ($('#upHeader')) $('#upHeader').onchange = e => { u.skipHeader = e.target.checked; renderUpload(); };
+  if ($('#upCol')) $('#upCol').onchange = e => { u.skipCol = e.target.checked; renderUpload(); };
   const ns = $('#upNames');
   if (ns) ns.onchange = e => { u.namesFrom = e.target.value; };
 }
@@ -2585,10 +2677,15 @@ function insertUpload() {
     names = [...new Set(names)];
     if (names.length) $('#f_names').value = names.join(', ');
   }
+  // counts typed for the previous data (or the example) would not fit the new sheet; blank means "read from the sheet"
+  const counts = u.keepAll ? AUTO_COUNTS.filter(k => $('#f_' + k) && $('#f_' + k).value) : [];
+  counts.forEach(k => { $('#f_' + k).value = ''; });
   updateStatus(ta);
   saveDraft();
+  markStale();
   const n = body.filter(r => !r.blank).length;
-  toast(`Imported ${n} rows into “${state.current.fields.find(f => f.name === u.target).label}”`);
+  toast(`Imported ${n} rows into “${state.current.fields.find(f => f.name === u.target).label}”`
+    + (counts.length ? ' — treatments, replications and characters will be read from the sheet' : ''));
   ta.focus();
 }
 
@@ -2672,6 +2769,8 @@ function bind() {
     const id = hashId();
     if (hashShare() || hashParam('example') || (id ? !state.current || id !== state.current.id : !document.body.classList.contains('home'))) route();
   });
+  const hs = $('#homeSearch');
+  if (hs && matchMedia('(max-width: 560px)').matches) hs.placeholder = 'Search, e.g. heritability';
   $('#home').addEventListener('input', e => { if (e.target.id === 'homeSearch') homeSearch(e.target.value); });
   $('#home').addEventListener('keydown', e => {
     if (e.target.id === 'homeSearch' && e.key === 'Enter') { const first = $('#homeResults a'); if (first) location.hash = first.getAttribute('href'); }
@@ -2690,8 +2789,19 @@ function bind() {
   $('#shareDlg').addEventListener('close', () => { pendingShare = null; });
   const card = $('#formCard');
   card.addEventListener('submit', e => { e.preventDefault(); run(); });
-  card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); queueRowPreview(); saveDraft(); });
-  card.addEventListener('change', saveDraft);
+  card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); queueRowPreview(); saveDraft(); markStale(); });
+  card.addEventListener('change', () => { saveDraft(); markStale(); });
+  // Tab types a tab inside a data box (the column separator Excel uses); Esc and then Tab moves on as usual
+  card.addEventListener('keydown', e => {
+    const ta = e.target;
+    if (!ta.matches || !ta.matches('textarea')) return;
+    if (e.key === 'Escape') { ta.dataset.tabOut = '1'; return; }
+    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) { delete ta.dataset.tabOut; return; }
+    if (ta.dataset.tabOut) { delete ta.dataset.tabOut; return; }
+    e.preventDefault();
+    ta.setRangeText('\t', ta.selectionStart, ta.selectionEnd, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   card.addEventListener('click', e => {
     const li = e.target.closest('.pick-list [role=option]');
     if (li) { choosePick(li); return; }
@@ -2714,6 +2824,7 @@ function bind() {
     } else if (act === 'clear-all') {
       const prev = getValues();
       clearAll(m);
+      markStale();
       toast('Cleared.', { label: 'Undo', run: () => {
         if (state.current !== m) return;
         setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft(); toast('Restored');
@@ -2807,8 +2918,8 @@ function bind() {
     const res = state.lastResult;
     const act = b.dataset.act;
     if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
-    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
-      `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
+    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n') + '\n\n' + resultNotice(false), 'All results',
+      `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join('') + `<p><small>${resultNotice(false)}</small></p>`);
     else if (act === 'share') confirmShareOnce(shareLink);
     else if (act === 'whatsapp') confirmShareOnce(() => shareWhatsApp(window.open('', '_blank')));
     else if (act === 'fix-transform') assumptionFix('transform');
@@ -2879,7 +2990,7 @@ function bind() {
   window.addEventListener('beforeprint', beforePrint);
   window.addEventListener('afterprint', afterPrint);
   let resizeTimer;
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutBento(); drawCharts(); }, 150); });
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { layoutBento(); drawCharts(); markScrollTables($('#out')); }, 150); });
 
   $('#uploadDlg').addEventListener('close', () => { if ($('#uploadDlg').returnValue === 'ok' && state.upload) insertUpload(); });
 

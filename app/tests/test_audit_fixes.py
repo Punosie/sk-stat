@@ -210,3 +210,49 @@ def test_thousands_separators_are_not_read_as_decimals():
     from opstat_engine.common import normalise_grid
     assert normalise_grid("1,500\t2,300\n3,100\t4,200") == "1,500\t2,300\n3,100\t4,200"
     assert normalise_grid("A, B, C") == "A, B, C"                             # names are left alone
+
+
+# ---------------------------------------------------------------- follow-ups (stray text, examples, template)
+def test_stray_word_in_a_headed_sheet_is_named_not_dropped(client):
+    """A word in one value column of a sheet with headings used to drop that whole column silently (2 of 3
+    replications analysed, HTTP 200) or fall through to the generic layout message."""
+    for mid, data, cell in (("rbd", "Trt\tR1\tR2\tR3\nA\t25\t26\t24\nB\t28\tx\t29\nC\t22\t23\t21", "C3"),
+                            ("rbd", "Trt\tR1\tR2\nA\t25\t26\nB\t27\toops\nC\t20\t22\nD\t21\t23", "C3"),
+                            ("rbd", "Trt\tR1\tR2\nA\t25\t26\n\nB\t27\toops\nC\t20\t22\nD\t21\t23", "C4"),   # blank line
+                            ("crd", "Trt\tR1\tR2\tR3\nA\t25\t26\t24\nB\t28\t2a7\t29\nC\t22\t23\t21", "C3"),
+                            ("factorial", "N\tV\tRep\tYield\nN0\tV1\t1\t20\nN0\tV1\t2\t21\nN0\tV2\t1\t24\nN0\tV2\t2\tdead\n"
+                                          "N1\tV1\t1\t22\nN1\tV1\t2\t23\nN1\tV2\t1\t29\nN1\tV2\t2\t30", "D5")):
+        r = client.post(f"/api/analyze/{mid}", json={"fields": {"data": data}})
+        assert r.status_code == 400 and f"Cell {cell} contains" in r.json()["detail"], (mid, r.text)
+    # a missing mark is still a missing plot, and a column of names right of the labels is still a label
+    ok = client.post("/api/analyze/rbd", json={"fields": {"data": "Trt\tR1\tR2\tR3\nA\t25\t26\t24\nB\t28\t27\t29\nC\t22\t23\t21"}})
+    assert ok.status_code == 200
+    names = [s for s in ok.json()["sections"] if s["type"] == "note" and s.get("heading") == "Data"][0]["text"]
+    assert "3 replications" in names
+
+
+def test_every_example_runs_cleanly(client):
+    """Each analysis's example (the field defaults, also used by the gallery) runs, raises no warning, and shows
+    separated means: the only unseparated character is multichar's Grain, kept to show the protected rule."""
+    from modules import MODULES
+    for m in MODULES:
+        fields = {f["name"]: str(f.get("default", "")) for f in m["fields"]}
+        r = client.post(f"/api/analyze/{m['id']}", json={"fields": fields})
+        assert r.status_code == 200, (m["id"], r.text[:200])
+        for s in r.json()["sections"]:
+            if s["type"] != "note":
+                continue
+            assert "Warning" not in (s.get("heading") or ""), (m["id"], s["text"][:150])
+            if "not separated" in s["text"]:
+                assert m["id"] == "multichar" and s["text"].startswith("Grain"), (m["id"], s["text"][:150])
+
+
+def test_example_traits_have_genotypic_correlations_below_one():
+    rows = next(s for s in run("gcorr")["sections"] if s.get("heading") == "Pairwise coefficients")["rows"]
+    assert all(abs(r[1]) < 1 for r in rows), rows
+
+
+def test_template_rules_cover_the_new_input_rules(client):
+    rules = " ".join(client.get("/api/template/info").json()["rules"])
+    for words in ("NA, -, . and ?", "decimal comma", "Cell D7", "3 MB"):
+        assert words in rules, words

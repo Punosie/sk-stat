@@ -416,7 +416,11 @@ TEMPLATE_RULES = [
     "appear in the sheet.",
     "A label may be written only on the first row of its group (or in merged cells): the blank cells below it take "
     "the label above.",
-    "Missing plot: leave the character cell blank or type *.",
+    "Missing plot: leave the character cell blank or type * (NA, -, . and ? are read as missing too).",
+    "Numbers only in the character columns. A word or note there (such as 'dead' or '12 approx') is reported with its "
+    "cell, for example 'Cell D7', so you can fix it: no column is left out.",
+    "Decimals: a point (25.5) or a decimal comma (25,5) both work, and ';'-separated text from Excel set to a European "
+    "language is read too. Do not type thousands separators (1,500).",
     "Keep the heading row: the headings become the factor and character names in the results.",
     "Split plot designs: main-plot factor first, then sub-plot factor, then sub-sub-plot factor.",
     "Several characters: add one column per character; the designs, stability and the pooled analysis report each "
@@ -430,6 +434,8 @@ TEMPLATE_RULES = [
     "Augmented block design: Block, Entry, then one column per character, one row per plot (no Replication column).",
     "Data in another layout (Prism grouped table, characters side by side)? "
     "Use 'Convert data to template' in SK Stat to turn it into this sheet.",
+    "Upload the file as .xlsx, .csv or .txt, up to 3 MB. For a bigger workbook, save only this sheet (or save it as "
+    ".csv) first.",
 ]
 TEMPLATE_DESIGNS = [
     ["CRD (one factor)", "Treatment", "Repeat number 1, 2, 3 ...", "CRD, One-way ANOVA, Kruskal-Wallis, quick paste"],

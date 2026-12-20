@@ -483,7 +483,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_agent_discovery",
-      "community": 86,
+      "community": 80,
       "community_name": "agent_discovery.py",
       "norm_label": "agent_discovery.py"
     },
@@ -495,7 +495,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_q_values",
       "community": 86,
-      "community_name": "agent_discovery.py",
+      "community_name": "prefers_markdown",
       "norm_label": "_q_values()"
     },
     {
@@ -506,7 +506,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_prefers_markdown",
       "community": 86,
-      "community_name": "agent_discovery.py",
+      "community_name": "prefers_markdown",
       "norm_label": "prefers_markdown()"
     },
     {
@@ -605,7 +605,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_add_vary",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "_add_vary()"
     },
     {
@@ -616,7 +616,7 @@
       "_origin": "ast",
       "id": "response",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "response"
     },
     {
@@ -693,7 +693,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_agentdocs_server_card",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": ".server_card()"
     },
     {
@@ -748,7 +748,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_rpc_error",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "_rpc_error()"
     },
     {
@@ -759,7 +759,7 @@
       "_origin": "ast",
       "id": "jsonresponse",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "jsonresponse"
     },
     {
@@ -770,7 +770,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_text",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "_text()"
     },
     {
@@ -781,7 +781,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_describe",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "_describe()"
     },
     {
@@ -792,7 +792,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_mcpserver",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "mcpserver"
     },
     {
@@ -814,7 +814,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_mcpserver_modules",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": "._modules()"
     },
     {
@@ -825,7 +825,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_mcpserver_call_tool",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": ".call_tool()"
     },
     {
@@ -836,7 +836,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_mcpserver_handle",
       "community": 80,
-      "community_name": "McpServer",
+      "community_name": "agent_discovery.py",
       "norm_label": ".handle()"
     },
     {
@@ -846,7 +846,7 @@
       "source_location": "L443",
       "_origin": "ast",
       "id": "app_agent_discovery_install",
-      "community": 86,
+      "community": 80,
       "community_name": "agent_discovery.py",
       "norm_label": "install()"
     },
@@ -857,7 +857,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "fastapi",
-      "community": 86,
+      "community": 80,
       "community_name": "agent_discovery.py",
       "norm_label": "fastapi"
     },
@@ -868,7 +868,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_agent_discovery_rationale_1",
-      "community": 86,
+      "community": 80,
       "community_name": "agent_discovery.py",
       "norm_label": "machine-readable doors into sk stat for ai agents.  - link headers on the home"
     },
@@ -880,7 +880,7 @@
       "_origin": "ast",
       "id": "app_agent_discovery_rationale_50",
       "community": 86,
-      "community_name": "agent_discovery.py",
+      "community_name": "prefers_markdown",
       "norm_label": "true when the client names text/markdown and ranks it at least as high as text/h"
     },
     {
@@ -1242,8 +1242,8 @@
       "source_location": "L210",
       "_origin": "ast",
       "id": "app_content_pages_content_init",
-      "community": 6,
-      "community_name": "Content",
+      "community": 73,
+      "community_name": "sitemap",
       "norm_label": ".__init__()"
     },
     {
@@ -1253,8 +1253,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_content_pages_py_path",
-      "community": 6,
-      "community_name": "Content",
+      "community": 73,
+      "community_name": "sitemap",
       "norm_label": "path"
     },
     {
@@ -1264,8 +1264,8 @@
       "source_location": "L222",
       "_origin": "ast",
       "id": "app_content_pages_content_entries",
-      "community": 6,
-      "community_name": "Content",
+      "community": 73,
+      "community_name": "sitemap",
       "norm_label": ".entries()"
     },
     {
@@ -1496,7 +1496,7 @@
       "_origin": "ast",
       "id": "app_field_info",
       "community": 76,
-      "community_name": "catalog",
+      "community_name": "field_info.py",
       "norm_label": "field_info.py"
     },
     {
@@ -1507,7 +1507,7 @@
       "_origin": "ast",
       "id": "app_field_info_options_for",
       "community": 76,
-      "community_name": "catalog",
+      "community_name": "field_info.py",
       "norm_label": "options_for()"
     },
     {
@@ -1518,7 +1518,7 @@
       "_origin": "ast",
       "id": "app_field_info_info_for",
       "community": 76,
-      "community_name": "catalog",
+      "community_name": "field_info.py",
       "norm_label": "info_for()"
     },
     {
@@ -1529,7 +1529,7 @@
       "_origin": "ast",
       "id": "app_field_info_rationale_1",
       "community": 76,
-      "community_name": "catalog",
+      "community_name": "field_info.py",
       "norm_label": "text behind the i button of every input field: what the field means and what to"
     },
     {
@@ -1540,7 +1540,7 @@
       "_origin": "ast",
       "id": "app_field_info_rationale_248",
       "community": 76,
-      "community_name": "catalog",
+      "community_name": "field_info.py",
       "norm_label": "{value: {\"desc\": ..., \"example\": ...}} for a drop-down."
     },
     {
@@ -1679,7 +1679,7 @@
       "label": "table_layout_example()",
       "file_type": "code",
       "source_file": "app/fileio.py",
-      "source_location": "L450",
+      "source_location": "L456",
       "_origin": "ast",
       "id": "app_fileio_table_layout_example",
       "community": 7,
@@ -1690,7 +1690,7 @@
       "label": "data_sheet_xlsx()",
       "file_type": "code",
       "source_file": "app/fileio.py",
-      "source_location": "L470",
+      "source_location": "L476",
       "_origin": "ast",
       "id": "app_fileio_data_sheet_xlsx",
       "community": 7,
@@ -1778,9 +1778,9 @@
       "label": "TEMPLATE_EXAMPLE in the usual table layout: one block per character (rows = trea",
       "file_type": "rationale",
       "source_file": "app/fileio.py",
-      "source_location": "L451",
+      "source_location": "L457",
       "_origin": "ast",
-      "id": "app_fileio_rationale_451",
+      "id": "app_fileio_rationale_457",
       "community": 7,
       "community_name": "server.py",
       "norm_label": "template_example in the usual table layout: one block per character (rows = trea"
@@ -1789,9 +1789,9 @@
       "label": "The standard data sheet as a workbook: 'Data' (ready to upload) and 'How to fill",
       "file_type": "rationale",
       "source_file": "app/fileio.py",
-      "source_location": "L471",
+      "source_location": "L477",
       "_origin": "ast",
-      "id": "app_fileio_rationale_471",
+      "id": "app_fileio_rationale_477",
       "community": 7,
       "community_name": "server.py",
       "norm_label": "the standard data sheet as a workbook: 'data' (ready to upload) and 'how to fill"
@@ -1803,8 +1803,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_home_page",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "home_page.py"
     },
     {
@@ -1814,8 +1814,8 @@
       "source_location": "L64",
       "_origin": "ast",
       "id": "app_home_page_esc",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "esc()"
     },
     {
@@ -1825,8 +1825,8 @@
       "source_location": "L68",
       "_origin": "ast",
       "id": "app_home_page_group_slug",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "group_slug()"
     },
     {
@@ -1836,8 +1836,8 @@
       "source_location": "L72",
       "_origin": "ast",
       "id": "app_home_page_icon",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "_icon()"
     },
     {
@@ -1847,8 +1847,8 @@
       "source_location": "L76",
       "_origin": "ast",
       "id": "app_home_page_module_card",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "module_card()"
     },
     {
@@ -1858,8 +1858,8 @@
       "source_location": "L82",
       "_origin": "ast",
       "id": "app_home_page_count",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "_count()"
     },
     {
@@ -1869,8 +1869,8 @@
       "source_location": "L86",
       "_origin": "ast",
       "id": "app_home_page_home_html",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "home_html()"
     },
     {
@@ -1880,8 +1880,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_home_page_rationale_1",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 68,
+      "community_name": "home_page.py",
       "norm_label": "the landing page on '/', rendered on the server so the first paint is the final"
     },
     {
@@ -1924,7 +1924,7 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "app_modules_cols",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "_cols()"
     },
@@ -1935,7 +1935,7 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "app_modules_ragged_cols",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "_ragged_cols()"
     },
@@ -2111,8 +2111,8 @@
       "source_location": "L227",
       "_origin": "ast",
       "id": "app_modules_augmented",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "_augmented()"
     },
     {
@@ -2177,7 +2177,7 @@
       "source_location": "L575",
       "_origin": "ast",
       "id": "app_modules_diallel_entries",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "_diallel_entries()"
     },
@@ -2185,7 +2185,7 @@
       "label": "_is_label_field()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1226",
+      "source_location": "L1223",
       "_origin": "ast",
       "id": "app_modules_is_label_field",
       "community": 9,
@@ -2196,51 +2196,51 @@
       "label": "_text_blocks()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1230",
+      "source_location": "L1227",
       "_origin": "ast",
       "id": "app_modules_text_blocks",
-      "community": 83,
-      "community_name": "_per_character",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "_text_blocks()"
     },
     {
       "label": "_character_name()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1244",
+      "source_location": "L1241",
       "_origin": "ast",
       "id": "app_modules_character_name",
-      "community": 83,
-      "community_name": "_per_character",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "_character_name()"
     },
     {
       "label": "_per_character()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1255",
+      "source_location": "L1252",
       "_origin": "ast",
       "id": "app_modules_per_character",
-      "community": 83,
-      "community_name": "_per_character",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "_per_character()"
     },
     {
       "label": "_accept_headings()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1292",
+      "source_location": "L1289",
       "_origin": "ast",
       "id": "app_modules_accept_headings",
-      "community": 53,
-      "community_name": "test_inputs.py",
+      "community": 55,
+      "community_name": "strip_headings",
       "norm_label": "_accept_headings()"
     },
     {
       "label": "explain_error()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1367",
+      "source_location": "L1364",
       "_origin": "ast",
       "id": "app_modules_explain_error",
       "community": 53,
@@ -2262,7 +2262,7 @@
       "label": "explain_error_action()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1372",
+      "source_location": "L1369",
       "_origin": "ast",
       "id": "app_modules_explain_error_action",
       "community": 53,
@@ -2273,7 +2273,7 @@
       "label": "_explain()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1382",
+      "source_location": "L1379",
       "_origin": "ast",
       "id": "app_modules_explain",
       "community": 53,
@@ -2284,11 +2284,11 @@
       "label": "catalog()",
       "file_type": "code",
       "source_file": "app/modules.py",
-      "source_location": "L1444",
+      "source_location": "L1441",
       "_origin": "ast",
       "id": "app_modules_catalog",
-      "community": 76,
-      "community_name": "catalog",
+      "community": 15,
+      "community_name": "test_agent_ready.py",
       "norm_label": "catalog()"
     },
     {
@@ -2320,7 +2320,7 @@
       "source_location": "L46",
       "_origin": "ast",
       "id": "app_modules_rationale_46",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "matrix pasted with variables in columns -> list of columns."
     },
@@ -2331,7 +2331,7 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "app_modules_rationale_52",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "columns that may have different lengths (blank cells at the bottom)."
     },
@@ -2474,7 +2474,7 @@
       "source_location": "L576",
       "_origin": "ast",
       "id": "app_modules_rationale_576",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "rows: female, male, replication values ... -> [(f, m, [values])]."
     },
@@ -2482,42 +2482,42 @@
       "label": "Pasted text split at blank lines: a list of blocks, each a list of its lines.",
       "file_type": "rationale",
       "source_file": "app/modules.py",
-      "source_location": "L1231",
+      "source_location": "L1228",
       "_origin": "ast",
-      "id": "app_modules_rationale_1231",
-      "community": 83,
-      "community_name": "_per_character",
+      "id": "app_modules_rationale_1228",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "pasted text split at blank lines: a list of blocks, each a list of its lines."
     },
     {
       "label": "A block's own name: a first line holding one word or phrase and no numbers (e.g.",
       "file_type": "rationale",
       "source_file": "app/modules.py",
-      "source_location": "L1245",
+      "source_location": "L1242",
       "_origin": "ast",
-      "id": "app_modules_rationale_1245",
-      "community": 83,
-      "community_name": "_per_character",
+      "id": "app_modules_rationale_1242",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "a block's own name: a first line holding one word or phrase and no numbers (e.g."
     },
     {
       "label": "Grid layout with one block per character (blank line between): each block is ana",
       "file_type": "rationale",
       "source_file": "app/modules.py",
-      "source_location": "L1256",
+      "source_location": "L1253",
       "_origin": "ast",
-      "id": "app_modules_rationale_1256",
-      "community": 83,
-      "community_name": "_per_character",
+      "id": "app_modules_rationale_1253",
+      "community": 9,
+      "community_name": "modules.py",
       "norm_label": "grid layout with one block per character (blank line between): each block is ana"
     },
     {
       "label": "The message shown to the user for a failed analysis.",
       "file_type": "rationale",
       "source_file": "app/modules.py",
-      "source_location": "L1368",
+      "source_location": "L1365",
       "_origin": "ast",
-      "id": "app_modules_rationale_1368",
+      "id": "app_modules_rationale_1365",
       "community": 53,
       "community_name": "test_inputs.py",
       "norm_label": "the message shown to the user for a failed analysis."
@@ -2526,9 +2526,9 @@
       "label": "The message for a failed analysis plus an optional follow-up action, e.g. open t",
       "file_type": "rationale",
       "source_file": "app/modules.py",
-      "source_location": "L1373",
+      "source_location": "L1370",
       "_origin": "ast",
-      "id": "app_modules_rationale_1373",
+      "id": "app_modules_rationale_1370",
       "community": 53,
       "community_name": "test_inputs.py",
       "norm_label": "the message for a failed analysis plus an optional follow-up action, e.g. open t"
@@ -2537,11 +2537,11 @@
       "label": "Built once per process. Callers must treat the result as read-only.",
       "file_type": "rationale",
       "source_file": "app/modules.py",
-      "source_location": "L1445",
+      "source_location": "L1442",
       "_origin": "ast",
-      "id": "app_modules_rationale_1445",
-      "community": 76,
-      "community_name": "catalog",
+      "id": "app_modules_rationale_1442",
+      "community": 15,
+      "community_name": "test_agent_ready.py",
       "norm_label": "built once per process. callers must treat the result as read-only."
     },
     {
@@ -2914,8 +2914,8 @@
       "source_location": "L150",
       "_origin": "ast",
       "id": "app_opstat_engine_basic_correlation",
-      "community": 10,
-      "community_name": "Result",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "correlation()"
     },
     {
@@ -2991,8 +2991,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_breeding",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "breeding.py"
     },
     {
@@ -3002,8 +3002,8 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "app_opstat_engine_breeding_eberhart_russell",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "eberhart_russell()"
     },
     {
@@ -3013,8 +3013,8 @@
       "source_location": "L162",
       "_origin": "ast",
       "id": "app_opstat_engine_breeding_z_row",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "_z_row()"
     },
     {
@@ -3024,8 +3024,8 @@
       "source_location": "L169",
       "_origin": "ast",
       "id": "app_opstat_engine_breeding_generation_mean",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "generation_mean()"
     },
     {
@@ -3035,8 +3035,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_breeding_rationale_1",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "more plant-breeding analyses.  - stability analysis: eberhart & russell (1966)"
     },
     {
@@ -3046,8 +3046,8 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "app_opstat_engine_breeding_rationale_22",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "envs: either one t x r block per environment (replicated data), or a single geno"
     },
     {
@@ -3057,8 +3057,8 @@
       "source_location": "L170",
       "_origin": "ast",
       "id": "app_opstat_engine_breeding_rationale_170",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "rows: six generations p1, p2, f1, f2, bc1 (f1 x p1), bc2 (f1 x p2), each: mean,"
     },
     {
@@ -3101,8 +3101,8 @@
       "source_location": "L25",
       "_origin": "ast",
       "id": "app_opstat_engine_common_result_table",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": ".table()"
     },
     {
@@ -3112,8 +3112,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_opstat_engine_common_py_any",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "any"
     },
     {
@@ -3156,8 +3156,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "app_opstat_engine_common_result_data",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 10,
+      "community_name": "Result",
       "norm_label": ".data()"
     },
     {
@@ -3189,8 +3189,8 @@
       "source_location": "L77",
       "_origin": "ast",
       "id": "app_opstat_engine_common_fmt",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "fmt()"
     },
     {
@@ -3211,8 +3211,8 @@
       "source_location": "L104",
       "_origin": "ast",
       "id": "app_opstat_engine_common_sig",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "sig"
     },
     {
@@ -3222,8 +3222,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "str",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "str"
     },
     {
@@ -3233,8 +3233,8 @@
       "source_location": "L108",
       "_origin": "ast",
       "id": "app_opstat_engine_common_sig_new",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": ".__new__()"
     },
     {
@@ -3244,8 +3244,8 @@
       "source_location": "L114",
       "_origin": "ast",
       "id": "app_opstat_engine_common_sig_mark",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 10,
+      "community_name": "Result",
       "norm_label": "sig_mark()"
     },
     {
@@ -3266,8 +3266,8 @@
       "source_location": "L152",
       "_origin": "ast",
       "id": "app_opstat_engine_common_holm",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "holm()"
     },
     {
@@ -3277,8 +3277,8 @@
       "source_location": "L164",
       "_origin": "ast",
       "id": "app_opstat_engine_common_fmt_p",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "fmt_p()"
     },
     {
@@ -3288,8 +3288,8 @@
       "source_location": "L172",
       "_origin": "ast",
       "id": "app_opstat_engine_common_p_text",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "p_text()"
     },
     {
@@ -3299,8 +3299,8 @@
       "source_location": "L178",
       "_origin": "ast",
       "id": "app_opstat_engine_common_is_p_column",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "is_p_column()"
     },
     {
@@ -3310,8 +3310,8 @@
       "source_location": "L183",
       "_origin": "ast",
       "id": "app_opstat_engine_common_is_sig_column",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "_is_sig_column()"
     },
     {
@@ -3321,8 +3321,8 @@
       "source_location": "L188",
       "_origin": "ast",
       "id": "app_opstat_engine_common_show_p_values",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "_show_p_values()"
     },
     {
@@ -3332,8 +3332,8 @@
       "source_location": "L229",
       "_origin": "ast",
       "id": "app_opstat_engine_common_f_test",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 20,
+      "community_name": "designs.py",
       "norm_label": "f_test()"
     },
     {
@@ -3354,7 +3354,7 @@
       "source_location": "L246",
       "_origin": "ast",
       "id": "app_opstat_engine_common_cell_ref",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "cell_ref()"
     },
@@ -3365,7 +3365,7 @@
       "source_location": "L257",
       "_origin": "ast",
       "id": "app_opstat_engine_common_to_number",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "to_number()"
     },
@@ -3376,7 +3376,7 @@
       "source_location": "L270",
       "_origin": "ast",
       "id": "app_opstat_engine_common_parse_matrix",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "parse_matrix()"
     },
@@ -3409,8 +3409,8 @@
       "source_location": "L355",
       "_origin": "ast",
       "id": "app_opstat_engine_common_numeric_cell",
-      "community": 53,
-      "community_name": "test_inputs.py",
+      "community": 55,
+      "community_name": "strip_headings",
       "norm_label": "_numeric_cell()"
     },
     {
@@ -3420,8 +3420,8 @@
       "source_location": "L366",
       "_origin": "ast",
       "id": "app_opstat_engine_common_strip_headings",
-      "community": 53,
-      "community_name": "test_inputs.py",
+      "community": 55,
+      "community_name": "strip_headings",
       "norm_label": "strip_headings()"
     },
     {
@@ -3475,8 +3475,8 @@
       "source_location": "L55",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_55",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 10,
+      "community_name": "Result",
       "norm_label": "attach raw (unformatted) numbers for tests / downstream use."
     },
     {
@@ -3497,8 +3497,8 @@
       "source_location": "L105",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_105",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "a significance mark ('**', '*', 'ns', ...) that remembers its p value, so the re"
     },
     {
@@ -3519,8 +3519,8 @@
       "source_location": "L153",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_153",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "holm's step-down adjusted p values (family-wise error), in the input order; none"
     },
     {
@@ -3530,8 +3530,8 @@
       "source_location": "L165",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_165",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "p values as read in a thesis: '< 0.0001' below 0.0001, otherwise four decimals."
     },
     {
@@ -3541,8 +3541,8 @@
       "source_location": "L173",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_173",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "a p value inside running text: four decimals, or \"< 0.0001\" below that (same rul"
     },
     {
@@ -3552,8 +3552,8 @@
       "source_location": "L189",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_189",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "displayed table: p-value columns as '< 0.0001' / 0.0123; a significance-mark col"
     },
     {
@@ -3563,7 +3563,7 @@
       "source_location": "L247",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_247",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "excel-style cell name for a 1-based row and column of the pasted data: (3, 2) ->"
     },
@@ -3574,7 +3574,7 @@
       "source_location": "L271",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_271",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "parse text pasted from excel (tabs, commas, or spaces). blank cells allowed"
     },
@@ -3607,8 +3607,8 @@
       "source_location": "L367",
       "_origin": "ast",
       "id": "app_opstat_engine_common_rationale_367",
-      "community": 53,
-      "community_name": "test_inputs.py",
+      "community": 55,
+      "community_name": "strip_headings",
       "norm_label": "remove a heading row and a label column from pasted data, block by block (blocks"
     },
     {
@@ -3673,8 +3673,8 @@
       "source_location": "L73",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_dunnett_cdf",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 69,
+      "community_name": "dunnett_cdf",
       "norm_label": "dunnett_cdf()"
     },
     {
@@ -3684,8 +3684,8 @@
       "source_location": "L84",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_dunnett_pvalue",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 69,
+      "community_name": "dunnett_cdf",
       "norm_label": "dunnett_pvalue()"
     },
     {
@@ -3695,8 +3695,8 @@
       "source_location": "L90",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_dunnett_crit",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 69,
+      "community_name": "dunnett_cdf",
       "norm_label": "_dunnett_crit()"
     },
     {
@@ -3783,8 +3783,8 @@
       "source_location": "L266",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_protect",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "protect()"
     },
     {
@@ -3794,8 +3794,8 @@
       "source_location": "L274",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_protect_note",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "protect_note()"
     },
     {
@@ -3838,8 +3838,8 @@
       "source_location": "L74",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_rationale_74",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 69,
+      "community_name": "dunnett_cdf",
       "norm_label": "p(max_i |t_i| < d) for treatment/control sample-size ratios r_i = n_i / n_0 and"
     },
     {
@@ -3849,8 +3849,8 @@
       "source_location": "L85",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_rationale_85",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 69,
+      "community_name": "dunnett_cdf",
       "norm_label": "two-sided adjusted p-value for an observed |t| statistic."
     },
     {
@@ -3860,8 +3860,8 @@
       "source_location": "L99",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_rationale_99",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 69,
+      "community_name": "dunnett_cdf",
       "norm_label": "two-sided dunnett critical value d with p(max|t_i| < d) = conf."
     },
     {
@@ -3937,8 +3937,8 @@
       "source_location": "L267",
       "_origin": "ast",
       "id": "app_opstat_engine_compare_rationale_267",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "protected comparison: when the treatment f test is not significant at 5% the mea"
     },
     {
@@ -3949,7 +3949,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "convert.py"
     },
     {
@@ -3960,7 +3960,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_blocks",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_blocks()"
     },
     {
@@ -3971,7 +3971,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_numeric_block",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_numeric_block()"
     },
     {
@@ -3982,7 +3982,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_ints",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_ints()"
     },
     {
@@ -3993,7 +3993,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_names",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_names()"
     },
     {
@@ -4004,7 +4004,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_level_names",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_level_names()"
     },
     {
@@ -4015,7 +4015,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_factor_names",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_factor_names()"
     },
     {
@@ -4026,7 +4026,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_char_names",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_char_names()"
     },
     {
@@ -4037,7 +4037,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_to_plots",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "to_plots()"
     },
     {
@@ -4059,7 +4059,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_rationale_1",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "convert data in any of the usual layouts into the standard data sheet (one row p"
     },
     {
@@ -4070,7 +4070,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_rationale_40",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "strip a heading row and leading label columns; return (values, row labels, headi"
     },
     {
@@ -4081,7 +4081,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_rationale_80",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "n0, n40, n80; v1, v2' (factors separated by ';'), or labels from the sheet, or a"
     },
     {
@@ -4092,7 +4092,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_convert_rationale_110",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "the plots and the layout they were read in."
     },
     {
@@ -4751,8 +4751,8 @@
       "source_location": "L50",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_genetic_parameters",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "genetic_parameters()"
     },
     {
@@ -4773,8 +4773,8 @@
       "source_location": "L142",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_path_analysis",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "path_analysis()"
     },
     {
@@ -4784,8 +4784,8 @@
       "source_location": "L190",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_line_tester",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 63,
+      "community_name": "test_reference_genetics.py",
       "norm_label": "line_tester()"
     },
     {
@@ -4861,8 +4861,8 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_rationale_52",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "traits: list of t x r matrices (genotypes x replications), one per character."
     },
     {
@@ -4872,8 +4872,8 @@
       "source_location": "L143",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_rationale_143",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "r: full correlation matrix of k variables; the last variable is the dependent (e"
     },
     {
@@ -4883,8 +4883,8 @@
       "source_location": "L192",
       "_origin": "ast",
       "id": "app_opstat_engine_genetics_rationale_192",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 63,
+      "community_name": "test_reference_genetics.py",
       "norm_label": "line x tester analysis in rbd.     crosses: (l*t) x r matrix, rows ordered l1xt"
     },
     {
@@ -4938,8 +4938,8 @@
       "source_location": "L16",
       "_origin": "ast",
       "id": "app_opstat_engine_limits_check_text_size",
-      "community": 17,
-      "community_name": "parse_matrix",
+      "community": 36,
+      "community_name": "analyze",
       "norm_label": "check_text_size()"
     },
     {
@@ -4971,8 +4971,8 @@
       "source_location": "L17",
       "_origin": "ast",
       "id": "app_opstat_engine_limits_rationale_17",
-      "community": 17,
-      "community_name": "parse_matrix",
+      "community": 36,
+      "community_name": "analyze",
       "norm_label": "raise a user-facing valueerror when pasted text is larger than sk stat handles."
     },
     {
@@ -4983,7 +4983,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_longform",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "longform.py"
     },
     {
@@ -4994,7 +4994,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_longform_split",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_split()"
     },
     {
@@ -5005,106 +5005,117 @@
       "_origin": "ast",
       "id": "app_opstat_engine_longform_is_num",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_is_num()"
+    },
+    {
+      "label": "_col_letter()",
+      "file_type": "code",
+      "source_file": "app/opstat_engine/longform.py",
+      "source_location": "L34",
+      "_origin": "ast",
+      "id": "app_opstat_engine_longform_col_letter",
+      "community": 1,
+      "community_name": "longform.py",
+      "norm_label": "_col_letter()"
     },
     {
       "label": "_is_rep_heading()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L34",
+      "source_location": "L43",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_is_rep_heading",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_is_rep_heading()"
     },
     {
       "label": "_natural()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L42",
+      "source_location": "L51",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_natural",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_natural()"
     },
     {
       "label": "Plots",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L47",
+      "source_location": "L56",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_plots",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "plots"
     },
     {
       "label": ".combos()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L57",
+      "source_location": "L66",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_plots_combos",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": ".combos()"
     },
     {
       "label": ".single()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L60",
+      "source_location": "L69",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_plots_single",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": ".single()"
     },
     {
       "label": ".sheet()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L65",
+      "source_location": "L74",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_plots_sheet",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": ".sheet()"
     },
     {
       "label": ".prism()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L76",
+      "source_location": "L85",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_plots_prism",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": ".prism()"
     },
     {
       "label": ".describe()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L84",
+      "source_location": "L93",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_plots_describe",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": ".describe()"
     },
     {
       "label": ".grid()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L93",
+      "source_location": "L102",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_plots_grid",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": ".grid()"
     },
     {
@@ -5115,36 +5126,36 @@
       "_origin": "ast",
       "id": "app_opstat_engine_longform_py_ndarray",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "ndarray"
     },
     {
       "label": "_fmt()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L108",
+      "source_location": "L117",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_fmt",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_fmt()"
     },
     {
       "label": "_cell()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L112",
+      "source_location": "L121",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_cell",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_cell()"
     },
     {
       "label": "parse()",
       "file_type": "code",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L116",
+      "source_location": "L125",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_parse",
       "community": 3,
@@ -5159,71 +5170,82 @@
       "_origin": "ast",
       "id": "app_opstat_engine_longform_rationale_1",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "the standard data sheet: one row per plot \u2014 factor columns, a replication column"
     },
     {
-      "label": "Replication', 'Rep.', 'Block' ... but not 'R1' (a replication's own column in a",
+      "label": "1-based column number -> Excel letters (1 -> 'A', 27 -> 'AA').",
       "file_type": "rationale",
       "source_file": "app/opstat_engine/longform.py",
       "source_location": "L35",
       "_origin": "ast",
       "id": "app_opstat_engine_longform_rationale_35",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
+      "norm_label": "1-based column number -> excel letters (1 -> 'a', 27 -> 'aa')."
+    },
+    {
+      "label": "Replication', 'Rep.', 'Block' ... but not 'R1' (a replication's own column in a",
+      "file_type": "rationale",
+      "source_file": "app/opstat_engine/longform.py",
+      "source_location": "L44",
+      "_origin": "ast",
+      "id": "app_opstat_engine_longform_rationale_44",
+      "community": 1,
+      "community_name": "longform.py",
       "norm_label": "replication', 'rep.', 'block' ... but not 'r1' (a replication's own column in a"
     },
     {
       "label": "The same plots with only value column i.",
       "file_type": "rationale",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L61",
+      "source_location": "L70",
       "_origin": "ast",
-      "id": "app_opstat_engine_longform_rationale_61",
+      "id": "app_opstat_engine_longform_rationale_70",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "the same plots with only value column i."
     },
     {
       "label": "Columns and rows of the standard data sheet (every label written out; blank = mi",
       "file_type": "rationale",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L66",
+      "source_location": "L75",
       "_origin": "ast",
-      "id": "app_opstat_engine_longform_rationale_66",
+      "id": "app_opstat_engine_longform_rationale_75",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "columns and rows of the standard data sheet (every label written out; blank = mi"
     },
     {
       "label": "Prism grouped table for two factors: rows = first factor, columns = second facto",
       "file_type": "rationale",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L77",
+      "source_location": "L86",
       "_origin": "ast",
-      "id": "app_opstat_engine_longform_rationale_77",
+      "id": "app_opstat_engine_longform_rationale_86",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "prism grouped table for two factors: rows = first factor, columns = second facto"
     },
     {
       "label": "Combinations x replications of the (single) value column.",
       "file_type": "rationale",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L94",
+      "source_location": "L103",
       "_origin": "ast",
-      "id": "app_opstat_engine_longform_rationale_94",
+      "id": "app_opstat_engine_longform_rationale_103",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "combinations x replications of the (single) value column."
     },
     {
       "label": "Return the plots if `text` is a long-format sheet with label columns, else None",
       "file_type": "rationale",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L117",
+      "source_location": "L126",
       "_origin": "ast",
-      "id": "app_opstat_engine_longform_rationale_117",
+      "id": "app_opstat_engine_longform_rationale_126",
       "community": 3,
       "community_name": "test_realdata.py",
       "norm_label": "return the plots if `text` is a long-format sheet with label columns, else none"
@@ -5235,8 +5257,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "multichar.py"
     },
     {
@@ -5246,8 +5268,8 @@
       "source_location": "L27",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_num",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "_num()"
     },
     {
@@ -5257,8 +5279,8 @@
       "source_location": "L37",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_split",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "_split()"
     },
     {
@@ -5268,8 +5290,8 @@
       "source_location": "L45",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_role",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "_role()"
     },
     {
@@ -5279,8 +5301,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_natural",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "_natural()"
     },
     {
@@ -5290,8 +5312,8 @@
       "source_location": "L58",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_identify",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "identify()"
     },
     {
@@ -5301,8 +5323,8 @@
       "source_location": "L232",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_multi_character",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "multi_character()"
     },
     {
@@ -5312,8 +5334,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_rationale_1",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "quick-paste analysis of several characters at once. the user states the design a"
     },
     {
@@ -5323,8 +5345,8 @@
       "source_location": "L59",
       "_origin": "ast",
       "id": "app_opstat_engine_multichar_rationale_59",
-      "community": 50,
-      "community_name": "multichar.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "return (y with shape k x t x r, character names, treatment names, description)."
     },
     {
@@ -5378,8 +5400,8 @@
       "source_location": "L75",
       "_origin": "ast",
       "id": "app_opstat_engine_multivariate_pca",
-      "community": 25,
-      "community_name": "test_new_modules.py",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "pca()"
     },
     {
@@ -5444,8 +5466,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_nonparametric",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 75,
+      "community_name": "test_reference_basic.py",
       "norm_label": "nonparametric.py"
     },
     {
@@ -5543,8 +5565,8 @@
       "source_location": "L151",
       "_origin": "ast",
       "id": "app_opstat_engine_nonparametric_kruskal_wallis",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 75,
+      "community_name": "test_reference_basic.py",
       "norm_label": "kruskal_wallis()"
     },
     {
@@ -5565,8 +5587,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_nonparametric_rationale_1",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 75,
+      "community_name": "test_reference_basic.py",
       "norm_label": "non-parametric (distribution-free) tests.  - mann-whitney u test (two independ"
     },
     {
@@ -5708,8 +5730,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_prism",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "prism.py"
     },
     {
@@ -5719,8 +5741,8 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_stars",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "stars()"
     },
     {
@@ -5730,8 +5752,8 @@
       "source_location": "L29",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_clean_groups",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "_clean_groups()"
     },
     {
@@ -5741,8 +5763,8 @@
       "source_location": "L38",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_err",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "_err()"
     },
     {
@@ -5752,8 +5774,8 @@
       "source_location": "L52",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_bars_chart",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "_bars_chart()"
     },
     {
@@ -5763,8 +5785,8 @@
       "source_location": "L60",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_anderson_darling",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "_anderson_darling()"
     },
     {
@@ -5774,8 +5796,8 @@
       "source_location": "L79",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_column_stats",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "column_stats()"
     },
     {
@@ -5785,8 +5807,8 @@
       "source_location": "L120",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_grubbs",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "grubbs()"
     },
     {
@@ -5796,8 +5818,8 @@
       "source_location": "L160",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_pairwise",
-      "community": 72,
-      "community_name": "test_engine.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "_pairwise()"
     },
     {
@@ -5808,7 +5830,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_prism_one_way_anova",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "one_way_anova()"
     },
     {
@@ -5818,8 +5840,8 @@
       "source_location": "L285",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_effect_coding",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "_effect_coding()"
     },
     {
@@ -5829,8 +5851,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_py_ndarray",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "ndarray"
     },
     {
@@ -5840,8 +5862,8 @@
       "source_location": "L292",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_sse",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "_sse()"
     },
     {
@@ -5851,8 +5873,8 @@
       "source_location": "L298",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_two_way_anova",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "two_way_anova()"
     },
     {
@@ -5862,7 +5884,7 @@
       "source_location": "L392",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_fisher_exact",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "fisher_exact()"
     },
@@ -5873,8 +5895,8 @@
       "source_location": "L422",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_4pl",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 70,
+      "community_name": "dose_response",
       "norm_label": "_4pl()"
     },
     {
@@ -5884,8 +5906,8 @@
       "source_location": "L433",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_dose_response",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 70,
+      "community_name": "dose_response",
       "norm_label": "dose_response()"
     },
     {
@@ -5895,8 +5917,8 @@
       "source_location": "L489",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_km",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "_km()"
     },
     {
@@ -5906,8 +5928,8 @@
       "source_location": "L515",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_survival",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "survival()"
     },
     {
@@ -5917,8 +5939,8 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_1",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "advanced analyses with publication graphs: column statistics and normality, outl"
     },
     {
@@ -5928,8 +5950,8 @@
       "source_location": "L22",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_22",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "significance summary: ns, *, **, ***, ****."
     },
     {
@@ -5939,8 +5961,8 @@
       "source_location": "L39",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_39",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "half-width of the error bar for a sample."
     },
     {
@@ -5950,8 +5972,8 @@
       "source_location": "L61",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_61",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "a2 for normality with estimated mean/sd and its p-value (d'agostino & stephens 1"
     },
     {
@@ -5961,8 +5983,8 @@
       "source_location": "L121",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_121",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "iterative two-sided grubbs' test (extreme studentized deviate)."
     },
     {
@@ -5972,8 +5994,8 @@
       "source_location": "L161",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_161",
-      "community": 72,
-      "community_name": "test_engine.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "all-pairs multiple comparisons with pooled variance. returns (rows, number of co"
     },
     {
@@ -5983,8 +6005,8 @@
       "source_location": "L301",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_301",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "grouped table: rows = levels of factor a; columns = levels of factor b, each wit"
     },
     {
@@ -5994,8 +6016,8 @@
       "source_location": "L423",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_423",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 70,
+      "community_name": "dose_response",
       "norm_label": "x = log10(concentration); -inf (zero dose) takes the model's limit: bottom if hi"
     },
     {
@@ -6005,8 +6027,8 @@
       "source_location": "L434",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_434",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 70,
+      "community_name": "dose_response",
       "norm_label": "four-parameter logistic: y = bottom + (top \u2212 bottom)/(1 + 10^((logec50 \u2212 x)\u00b7hill"
     },
     {
@@ -6016,8 +6038,8 @@
       "source_location": "L516",
       "_origin": "ast",
       "id": "app_opstat_engine_prism_rationale_516",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "records: (time, event 1/0, group). kaplan-meier per group; log-rank (mantel-cox)"
     },
     {
@@ -6038,7 +6060,7 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "app_opstat_engine_probit_fit",
-      "community": 37,
+      "community": 59,
       "community_name": "probit",
       "norm_label": "_fit()"
     },
@@ -6049,7 +6071,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_opstat_engine_probit_py_ndarray",
-      "community": 37,
+      "community": 59,
       "community_name": "probit",
       "norm_label": "ndarray"
     },
@@ -6060,7 +6082,7 @@
       "source_location": "L50",
       "_origin": "ast",
       "id": "app_opstat_engine_probit_fieller",
-      "community": 37,
+      "community": 59,
       "community_name": "probit",
       "norm_label": "_fieller()"
     },
@@ -6071,7 +6093,7 @@
       "source_location": "L64",
       "_origin": "ast",
       "id": "app_opstat_engine_probit_probit",
-      "community": 37,
+      "community": 59,
       "community_name": "probit",
       "norm_label": "probit()"
     },
@@ -6093,7 +6115,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "app_opstat_engine_probit_rationale_20",
-      "community": 37,
+      "community": 59,
       "community_name": "probit",
       "norm_label": "ml probit fit of r/n on x. returns (a, b) on the normal-equivalent-deviate scale"
     },
@@ -6104,7 +6126,7 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "app_opstat_engine_probit_rationale_51",
-      "community": 37,
+      "community": 59,
       "community_name": "probit",
       "norm_label": "fiducial limits of x where a + b\u00b7x = z: roots of (a + b\u00b7x \u2212 z)2 = t2\u00b7var(a + b\u00b7x"
     },
@@ -6115,7 +6137,7 @@
       "source_location": "L65",
       "_origin": "ast",
       "id": "app_opstat_engine_probit_rationale_65",
-      "community": 37,
+      "community": 59,
       "community_name": "probit",
       "norm_label": "rows: dose, number exposed, number responding. control: (exposed, responding) at"
     },
@@ -6192,7 +6214,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis",
-      "community": 1,
+      "community": 2,
       "community_name": "thesis.py",
       "norm_label": "thesis.py"
     },
@@ -6203,7 +6225,7 @@
       "source_location": "L20",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_is_sheet",
-      "community": 1,
+      "community": 2,
       "community_name": "thesis.py",
       "norm_label": "is_sheet()"
     },
@@ -6215,7 +6237,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_complete",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_complete()"
     },
     {
@@ -6226,7 +6248,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_character_blocks",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "character_blocks()"
     },
     {
@@ -6237,7 +6259,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_words",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_words()"
     },
     {
@@ -6248,7 +6270,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_env_axis",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "_env_axis()"
     },
     {
@@ -6259,7 +6281,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_environment_blocks",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "environment_blocks()"
     },
     {
@@ -6270,7 +6292,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_pick_names",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "pick_names()"
     },
     {
@@ -6280,8 +6302,8 @@
       "source_location": "L88",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_combine",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "combine()"
     },
     {
@@ -6291,7 +6313,7 @@
       "source_location": "L107",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_append",
-      "community": 1,
+      "community": 2,
       "community_name": "thesis.py",
       "norm_label": "_append()"
     },
@@ -6302,7 +6324,7 @@
       "source_location": "L121",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_thesis_set",
-      "community": 1,
+      "community": 2,
       "community_name": "thesis.py",
       "norm_label": "thesis_set()"
     },
@@ -6313,7 +6335,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_1",
-      "community": 1,
+      "community": 2,
       "community_name": "thesis.py",
       "norm_label": "the thesis set read from the standard data sheet (one row per plot): genetic par"
     },
@@ -6324,7 +6346,7 @@
       "source_location": "L21",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_21",
-      "community": 1,
+      "community": 2,
       "community_name": "thesis.py",
       "norm_label": "the plots of a one-row-per-plot sheet, or none for pasted blocks (which are sepa"
     },
@@ -6336,7 +6358,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_37",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "one genotypes x replications block per character (the sheet has a single factor)"
     },
     {
@@ -6347,7 +6369,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_50",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "(index of the environment factor, a note when it had to be guessed). whole words"
     },
     {
@@ -6358,7 +6380,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_65",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "per character: a list of genotypes x replications blocks, one per environment; p"
     },
     {
@@ -6369,7 +6391,7 @@
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_82",
       "community": 1,
-      "community_name": "thesis.py",
+      "community_name": "longform.py",
       "norm_label": "character names: typed ones when they fit and were changed from the example, els"
     },
     {
@@ -6379,8 +6401,8 @@
       "source_location": "L89",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_89",
-      "community": 9,
-      "community_name": "modules.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "one report from per-character results: headings are prefixed with the character."
     },
     {
@@ -6390,7 +6412,7 @@
       "source_location": "L123",
       "_origin": "ast",
       "id": "app_opstat_engine_thesis_rationale_123",
-      "community": 1,
+      "community": 2,
       "community_name": "thesis.py",
       "norm_label": "everything a thesis usually needs from one sheet: anova of every character with"
     },
@@ -7567,7 +7589,7 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "app_server_load_env",
-      "community": 95,
+      "community": 77,
       "community_name": "_load_env",
       "norm_label": "_load_env()"
     },
@@ -7578,7 +7600,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_server_py_path",
-      "community": 95,
+      "community": 77,
       "community_name": "_load_env",
       "norm_label": "path"
     },
@@ -7590,7 +7612,7 @@
       "_origin": "ast",
       "id": "middleware",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "middleware"
     },
     {
@@ -7601,7 +7623,7 @@
       "_origin": "ast",
       "id": "app_server_timing",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "timing()"
     },
     {
@@ -7612,7 +7634,7 @@
       "_origin": "ast",
       "id": "request",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "request"
     },
     {
@@ -7623,7 +7645,7 @@
       "_origin": "ast",
       "id": "app_server_security_headers",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "security_headers()"
     },
     {
@@ -7744,7 +7766,7 @@
       "_origin": "ast",
       "id": "app_server_no_trailing_slash",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "no_trailing_slash()"
     },
     {
@@ -7755,7 +7777,7 @@
       "_origin": "ast",
       "id": "app_server_canonical_host",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "canonical_host()"
     },
     {
@@ -7765,8 +7787,8 @@
       "source_location": "L232",
       "_origin": "ast",
       "id": "app_server_not_found_page",
-      "community": 19,
-      "community_name": "Request",
+      "community": 87,
+      "community_name": "not_found_handler",
       "norm_label": "_not_found_page()"
     },
     {
@@ -7776,8 +7798,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "exception_handler",
-      "community": 19,
-      "community_name": "Request",
+      "community": 87,
+      "community_name": "not_found_handler",
       "norm_label": "exception_handler"
     },
     {
@@ -7787,8 +7809,8 @@
       "source_location": "L257",
       "_origin": "ast",
       "id": "app_server_not_found_handler",
-      "community": 19,
-      "community_name": "Request",
+      "community": 87,
+      "community_name": "not_found_handler",
       "norm_label": "not_found_handler()"
     },
     {
@@ -7798,8 +7820,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "starlettehttpexception",
-      "community": 19,
-      "community_name": "Request",
+      "community": 87,
+      "community_name": "not_found_handler",
       "norm_label": "starlettehttpexception"
     },
     {
@@ -7810,7 +7832,7 @@
       "_origin": "ast",
       "id": "app_server_cdn_cache",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "cdn_cache()"
     },
     {
@@ -7908,8 +7930,8 @@
       "source_location": "L366",
       "_origin": "ast",
       "id": "app_server_lastmod",
-      "community": 7,
-      "community_name": "server.py",
+      "community": 73,
+      "community_name": "sitemap",
       "norm_label": "_lastmod()"
     },
     {
@@ -7919,8 +7941,8 @@
       "source_location": "L372",
       "_origin": "ast",
       "id": "app_server_sitemap",
-      "community": 7,
-      "community_name": "server.py",
+      "community": 73,
+      "community_name": "sitemap",
       "norm_label": "sitemap()"
     },
     {
@@ -7975,7 +7997,7 @@
       "_origin": "ast",
       "id": "app_server_client_ip",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "client_ip()"
     },
     {
@@ -8040,8 +8062,8 @@
       "source_location": "L467",
       "_origin": "ast",
       "id": "app_server_feedback",
-      "community": 36,
-      "community_name": "analyze",
+      "community": 19,
+      "community_name": "feedback",
       "norm_label": "feedback()"
     },
     {
@@ -8051,8 +8073,8 @@
       "source_location": "L514",
       "_origin": "ast",
       "id": "app_server_email_configured",
-      "community": 36,
-      "community_name": "analyze",
+      "community": 19,
+      "community_name": "feedback",
       "norm_label": "email_configured()"
     },
     {
@@ -8062,8 +8084,8 @@
       "source_location": "L519",
       "_origin": "ast",
       "id": "app_server_send_feedback_email",
-      "community": 36,
-      "community_name": "analyze",
+      "community": 19,
+      "community_name": "feedback",
       "norm_label": "send_feedback_email()"
     },
     {
@@ -8260,8 +8282,8 @@
       "source_location": "L775",
       "_origin": "ast",
       "id": "app_server_headasget",
-      "community": 69,
-      "community_name": "HeadAsGet",
+      "community": 11,
+      "community_name": "Pages",
       "norm_label": "headasget"
     },
     {
@@ -8271,8 +8293,8 @@
       "source_location": "L778",
       "_origin": "ast",
       "id": "app_server_headasget_init",
-      "community": 69,
-      "community_name": "HeadAsGet",
+      "community": 11,
+      "community_name": "Pages",
       "norm_label": ".__init__()"
     },
     {
@@ -8282,8 +8304,8 @@
       "source_location": "L781",
       "_origin": "ast",
       "id": "app_server_headasget_call",
-      "community": 69,
-      "community_name": "HeadAsGet",
+      "community": 11,
+      "community_name": "Pages",
       "norm_label": ".__call__()"
     },
     {
@@ -8304,7 +8326,7 @@
       "source_location": "L55",
       "_origin": "ast",
       "id": "app_server_rationale_55",
-      "community": 95,
+      "community": 77,
       "community_name": "_load_env",
       "norm_label": "read key=value lines from a local .env file (never committed) into the environme"
     },
@@ -8316,7 +8338,7 @@
       "_origin": "ast",
       "id": "app_server_rationale_79",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "log duration and payload size of every analysis call; flag slow ones."
     },
     {
@@ -8349,7 +8371,7 @@
       "_origin": "ast",
       "id": "app_server_rationale_187",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "/analyses/' and the like move permanently (308) to the address without the slash"
     },
     {
@@ -8359,8 +8381,8 @@
       "source_location": "L233",
       "_origin": "ast",
       "id": "app_server_rationale_233",
-      "community": 19,
-      "community_name": "Request",
+      "community": 87,
+      "community_name": "not_found_handler",
       "norm_label": "a friendly 404 for people (html, with the mascot); api clients keep the json err"
     },
     {
@@ -8371,7 +8393,7 @@
       "_origin": "ast",
       "id": "app_server_rationale_270",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "let vercel's cdn keep pages, sitemap, robots and llms files; never api calls, er"
     },
     {
@@ -8436,8 +8458,8 @@
       "source_location": "L367",
       "_origin": "ast",
       "id": "app_server_rationale_367",
-      "community": 7,
-      "community_name": "server.py",
+      "community": 73,
+      "community_name": "sitemap",
       "norm_label": "guides, comparisons and the glossary carry their own \"last updated\" date; every"
     },
     {
@@ -8447,8 +8469,8 @@
       "source_location": "L373",
       "_origin": "ast",
       "id": "app_server_rationale_373",
-      "community": 7,
-      "community_name": "server.py",
+      "community": 73,
+      "community_name": "sitemap",
       "norm_label": "the pages a search engine should index. analyses live behind #fragments on the h"
     },
     {
@@ -8459,7 +8481,7 @@
       "_origin": "ast",
       "id": "app_server_rationale_432",
       "community": 19,
-      "community_name": "Request",
+      "community_name": "feedback",
       "norm_label": "the visitor's ip behind vercel's proxy: first x-forwarded-for entry, else x-real"
     },
     {
@@ -8480,8 +8502,8 @@
       "source_location": "L468",
       "_origin": "ast",
       "id": "app_server_rationale_468",
-      "community": 36,
-      "community_name": "analyze",
+      "community": 19,
+      "community_name": "feedback",
       "norm_label": "store a feature request / feedback / bug report as one json line."
     },
     {
@@ -8491,8 +8513,8 @@
       "source_location": "L520",
       "_origin": "ast",
       "id": "app_server_rationale_520",
-      "community": 36,
-      "community_name": "analyze",
+      "community": 19,
+      "community_name": "feedback",
       "norm_label": "email one feedback entry to feedback_to; replying goes straight to the sender wh"
     },
     {
@@ -8590,8 +8612,8 @@
       "source_location": "L776",
       "_origin": "ast",
       "id": "app_server_rationale_776",
-      "community": 69,
-      "community_name": "HeadAsGet",
+      "community": 11,
+      "community_name": "Pages",
       "norm_label": "answer head for every get route: run it as get (same status and headers) and sen"
     },
     {
@@ -8788,8 +8810,8 @@
       "source_location": "L68",
       "_origin": "ast",
       "id": "app_static_app_toast",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "toast()"
     },
     {
@@ -8844,7 +8866,7 @@
       "_origin": "ast",
       "id": "app_static_app_exporttoast",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "exporttoast()"
     },
     {
@@ -8876,8 +8898,8 @@
       "source_location": "L155",
       "_origin": "ast",
       "id": "app_static_app_forgetmydata",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "forgetmydata()"
     },
     {
@@ -8931,8 +8953,8 @@
       "source_location": "L241",
       "_origin": "ast",
       "id": "app_static_app_islabelfield",
-      "community": 40,
-      "community_name": "startUpload",
+      "community": 18,
+      "community_name": "esc",
       "norm_label": "islabelfield()"
     },
     {
@@ -9448,8 +9470,8 @@
       "source_location": "L1054",
       "_origin": "ast",
       "id": "app_static_app_wipelast",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "wipelast()"
     },
     {
@@ -9514,8 +9536,8 @@
       "source_location": "L1106",
       "_origin": "ast",
       "id": "app_static_app_shareurl",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "shareurl()"
     },
     {
@@ -9536,8 +9558,8 @@
       "source_location": "L1127",
       "_origin": "ast",
       "id": "app_static_app_sharewhatsapp",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "sharewhatsapp()"
     },
     {
@@ -9547,8 +9569,8 @@
       "source_location": "L1135",
       "_origin": "ast",
       "id": "app_static_app_sharelink",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "sharelink()"
     },
     {
@@ -9778,8 +9800,8 @@
       "source_location": "L1423",
       "_origin": "ast",
       "id": "app_static_app_httperrormessage",
-      "community": 40,
-      "community_name": "startUpload",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "httperrormessage()"
     },
     {
@@ -10273,8 +10295,8 @@
       "source_location": "L2158",
       "_origin": "ast",
       "id": "app_static_app_withlighttheme",
-      "community": 18,
-      "community_name": "esc",
+      "community": 49,
+      "community_name": "downloadXLSX",
       "norm_label": "withlighttheme()"
     },
     {
@@ -10284,8 +10306,8 @@
       "source_location": "L2165",
       "_origin": "ast",
       "id": "app_static_app_exportchart",
-      "community": 18,
-      "community_name": "esc",
+      "community": 49,
+      "community_name": "downloadXLSX",
       "norm_label": "exportchart()"
     },
     {
@@ -10295,8 +10317,8 @@
       "source_location": "L2177",
       "_origin": "ast",
       "id": "app_static_app_framedsvg",
-      "community": 18,
-      "community_name": "esc",
+      "community": 49,
+      "community_name": "downloadXLSX",
       "norm_label": "framedsvg()"
     },
     {
@@ -10307,7 +10329,7 @@
       "_origin": "ast",
       "id": "app_static_app_svgtopng",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "svgtopng()"
     },
     {
@@ -10318,7 +10340,7 @@
       "_origin": "ast",
       "id": "app_static_app_blobtob64",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "blobtob64()"
     },
     {
@@ -10329,7 +10351,7 @@
       "_origin": "ast",
       "id": "app_static_app_filestem",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "filestem()"
     },
     {
@@ -10340,7 +10362,7 @@
       "_origin": "ast",
       "id": "app_static_app_downloadchart",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "downloadchart()"
     },
     {
@@ -10350,8 +10372,8 @@
       "source_location": "L2225",
       "_origin": "ast",
       "id": "app_static_app_togglewriteup",
-      "community": 40,
-      "community_name": "startUpload",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "togglewriteup()"
     },
     {
@@ -10361,8 +10383,8 @@
       "source_location": "L2247",
       "_origin": "ast",
       "id": "app_static_app_copywriteup",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "copywriteup()"
     },
     {
@@ -10461,7 +10483,7 @@
       "_origin": "ast",
       "id": "app_static_app_cellsafe",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "cellsafe()"
     },
     {
@@ -10472,7 +10494,7 @@
       "_origin": "ast",
       "id": "app_static_app_tabletsv",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "tabletsv()"
     },
     {
@@ -10493,8 +10515,8 @@
       "source_location": "L2464",
       "_origin": "ast",
       "id": "app_static_app_copytext",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "copytext()"
     },
     {
@@ -10505,7 +10527,7 @@
       "_origin": "ast",
       "id": "app_static_app_download",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "download()"
     },
     {
@@ -10516,7 +10538,7 @@
       "_origin": "ast",
       "id": "app_static_app_downloadcsv",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "downloadcsv()"
     },
     {
@@ -10527,7 +10549,7 @@
       "_origin": "ast",
       "id": "app_static_app_downloadxlsx",
       "community": 49,
-      "community_name": "toast",
+      "community_name": "downloadXLSX",
       "norm_label": "downloadxlsx()"
     },
     {
@@ -10548,8 +10570,8 @@
       "source_location": "L2527",
       "_origin": "ast",
       "id": "app_static_app_downloadsheet",
-      "community": 49,
-      "community_name": "toast",
+      "community": 27,
+      "community_name": "bind",
       "norm_label": "downloadsheet()"
     },
     {
@@ -10603,8 +10625,8 @@
       "source_location": "L2580",
       "_origin": "ast",
       "id": "app_static_app_readasbase64",
-      "community": 40,
-      "community_name": "startUpload",
+      "community": 18,
+      "community_name": "esc",
       "norm_label": "readasbase64()"
     },
     {
@@ -10614,8 +10636,8 @@
       "source_location": "L2589",
       "_origin": "ast",
       "id": "app_static_app_startupload",
-      "community": 40,
-      "community_name": "startUpload",
+      "community": 18,
+      "community_name": "esc",
       "norm_label": "startupload()"
     },
     {
@@ -10636,8 +10658,8 @@
       "source_location": "L2617",
       "_origin": "ast",
       "id": "app_static_app_uploadrows",
-      "community": 40,
-      "community_name": "startUpload",
+      "community": 18,
+      "community_name": "esc",
       "norm_label": "uploadrows()"
     },
     {
@@ -10647,8 +10669,8 @@
       "source_location": "L2628",
       "_origin": "ast",
       "id": "app_static_app_renderupload",
-      "community": 40,
-      "community_name": "startUpload",
+      "community": 18,
+      "community_name": "esc",
       "norm_label": "renderupload()"
     },
     {
@@ -12572,7 +12594,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_tests_test_advanced",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "test_advanced.py"
     },
@@ -12584,7 +12606,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_pg",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "_pg()"
     },
     {
@@ -12595,7 +12617,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_rows",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "_rows()"
     },
     {
@@ -12606,7 +12628,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_one_way_anova_plantgrowth_matches_r",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_one_way_anova_plantgrowth_matches_r()"
     },
     {
@@ -12617,7 +12639,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_one_way_welch_bartlett_levene_match_r",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_one_way_welch_bartlett_levene_match_r()"
     },
     {
@@ -12628,7 +12650,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_one_way_unequal_n_tukey_kramer_matches_statsmodels",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_one_way_unequal_n_tukey_kramer_matches_statsmodels()"
     },
     {
@@ -12638,7 +12660,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_tests_test_advanced_py_parametrize",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "parametrize"
     },
@@ -12650,7 +12672,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_one_way_p_adjustments_match_statsmodels",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_one_way_p_adjustments_match_statsmodels()"
     },
     {
@@ -12661,7 +12683,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_one_way_dunnett_against_control",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_one_way_dunnett_against_control()"
     },
     {
@@ -12671,8 +12693,8 @@
       "source_location": "L101",
       "_origin": "ast",
       "id": "app_tests_test_advanced_tooth_grid",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "_tooth_grid()"
     },
     {
@@ -12682,8 +12704,8 @@
       "source_location": "L113",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_two_way_anova_toothgrowth_matches_r",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "test_two_way_anova_toothgrowth_matches_r()"
     },
     {
@@ -12693,8 +12715,8 @@
       "source_location": "L125",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_two_way_unbalanced_type3_matches_statsmodels",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "test_two_way_unbalanced_type3_matches_statsmodels()"
     },
     {
@@ -12704,8 +12726,8 @@
       "source_location": "L139",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_two_way_without_replicates_equals_rbd",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 48,
+      "community_name": "two_way_anova",
       "norm_label": "test_two_way_without_replicates_equals_rbd()"
     },
     {
@@ -12715,8 +12737,8 @@
       "source_location": "L150",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_column_stats_and_normality",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "test_column_stats_and_normality()"
     },
     {
@@ -12726,8 +12748,8 @@
       "source_location": "L164",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_grubbs_finds_the_planted_outlier",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "test_grubbs_finds_the_planted_outlier()"
     },
     {
@@ -12737,7 +12759,7 @@
       "source_location": "L173",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_fisher_exact_tea_tasting_matches_r",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "test_fisher_exact_tea_tasting_matches_r()"
     },
@@ -12748,8 +12770,8 @@
       "source_location": "L187",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_four_parameter_logistic_matches_drc",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 70,
+      "community_name": "dose_response",
       "norm_label": "test_four_parameter_logistic_matches_drc()"
     },
     {
@@ -12759,8 +12781,8 @@
       "source_location": "L204",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_kaplan_meier_and_logrank_aml_match_r",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "test_kaplan_meier_and_logrank_aml_match_r()"
     },
     {
@@ -12781,7 +12803,7 @@
       "source_location": "L246",
       "_origin": "ast",
       "id": "app_tests_test_advanced_oats_subset",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "_oats_subset()"
     },
@@ -12792,7 +12814,7 @@
       "source_location": "L252",
       "_origin": "ast",
       "id": "app_tests_test_advanced_check_against_statsmodels",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "_check_against_statsmodels()"
     },
@@ -12803,7 +12825,7 @@
       "source_location": "L265",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_multichar_long_layout_any_row_order",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "test_multichar_long_layout_any_row_order()"
     },
@@ -12814,7 +12836,7 @@
       "source_location": "L285",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_multichar_wide_and_stacked_layouts_agree",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "test_multichar_wide_and_stacked_layouts_agree()"
     },
@@ -12825,7 +12847,7 @@
       "source_location": "L300",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_multichar_crd_plantgrowth_without_labels",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "test_multichar_crd_plantgrowth_without_labels()"
     },
@@ -12836,7 +12858,7 @@
       "source_location": "L309",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_multichar_numeric_codes_and_clear_errors",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "test_multichar_numeric_codes_and_clear_errors()"
     },
@@ -12848,7 +12870,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_ref_dunnett_cdf",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "_ref_dunnett_cdf()"
     },
     {
@@ -12859,7 +12881,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_dunnett_plantgrowth_exact_critical_value_and_pvalues",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_dunnett_plantgrowth_exact_critical_value_and_pvalues()"
     },
     {
@@ -12870,7 +12892,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_dunnett_unequal_n_matches_reference_and_is_deterministic",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_dunnett_unequal_n_matches_reference_and_is_deterministic()"
     },
     {
@@ -12880,7 +12902,7 @@
       "source_location": "L370",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_fisher_relative_risk_ci_uses_exact_normal_quantile",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "test_fisher_relative_risk_ci_uses_exact_normal_quantile()"
     },
@@ -12891,8 +12913,8 @@
       "source_location": "L383",
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_survival_hazard_ratio_ci_uses_exact_normal_quantile",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 40,
+      "community_name": "stars",
       "norm_label": "test_survival_hazard_ratio_ci_uses_exact_normal_quantile()"
     },
     {
@@ -12903,7 +12925,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_test_text_embedded_statistics_show_four_decimals",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "test_text_embedded_statistics_show_four_decimals()"
     },
     {
@@ -12913,7 +12935,7 @@
       "source_location": "L421",
       "_origin": "ast",
       "id": "app_tests_test_advanced_re_fullmatch",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "re_fullmatch()"
     },
@@ -12924,7 +12946,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_tests_test_advanced_rationale_1",
-      "community": 46,
+      "community": 37,
       "community_name": "test_advanced.py",
       "norm_label": "advanced analyses and the quick-paste multi-character module, checked against pu"
     },
@@ -12936,7 +12958,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_rationale_24",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "unrounded table rows (the browser gets values rounded for display)."
     },
     {
@@ -12947,7 +12969,7 @@
       "_origin": "ast",
       "id": "app_tests_test_advanced_rationale_323",
       "community": 46,
-      "community_name": "test_advanced.py",
+      "community_name": "_rows",
       "norm_label": "independent reference: nested scipy.integrate.quad over chi(df) and the shared c"
     },
     {
@@ -13013,7 +13035,7 @@
       "_origin": "ast",
       "id": "app_tests_test_agent_ready_py_parametrize",
       "community": 86,
-      "community_name": "agent_discovery.py",
+      "community_name": "prefers_markdown",
       "norm_label": "parametrize"
     },
     {
@@ -13024,7 +13046,7 @@
       "_origin": "ast",
       "id": "app_tests_test_agent_ready_test_prefers_markdown",
       "community": 86,
-      "community_name": "agent_discovery.py",
+      "community_name": "prefers_markdown",
       "norm_label": "test_prefers_markdown()"
     },
     {
@@ -13617,8 +13639,8 @@
       "source_location": "L108",
       "_origin": "ast",
       "id": "app_tests_test_audit_fixes_test_cell_names_count_the_heading_row_and_label_column",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 55,
+      "community_name": "strip_headings",
       "norm_label": "test_cell_names_count_the_heading_row_and_label_column()"
     },
     {
@@ -13628,8 +13650,8 @@
       "source_location": "L122",
       "_origin": "ast",
       "id": "app_tests_test_audit_fixes_test_ragged_rows_without_a_majority_list_the_counts",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 93,
+      "community_name": "parse_matrix",
       "norm_label": "test_ragged_rows_without_a_majority_list_the_counts()"
     },
     {
@@ -13730,6 +13752,50 @@
       "community": 60,
       "community_name": "test_audit_fixes.py",
       "norm_label": "test_thousands_separators_are_not_read_as_decimals()"
+    },
+    {
+      "label": "test_stray_word_in_a_headed_sheet_is_named_not_dropped()",
+      "file_type": "code",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L216",
+      "_origin": "ast",
+      "id": "app_tests_test_audit_fixes_test_stray_word_in_a_headed_sheet_is_named_not_dropped",
+      "community": 60,
+      "community_name": "test_audit_fixes.py",
+      "norm_label": "test_stray_word_in_a_headed_sheet_is_named_not_dropped()"
+    },
+    {
+      "label": "test_every_example_runs_cleanly()",
+      "file_type": "code",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L234",
+      "_origin": "ast",
+      "id": "app_tests_test_audit_fixes_test_every_example_runs_cleanly",
+      "community": 60,
+      "community_name": "test_audit_fixes.py",
+      "norm_label": "test_every_example_runs_cleanly()"
+    },
+    {
+      "label": "test_example_traits_have_genotypic_correlations_below_one()",
+      "file_type": "code",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L250",
+      "_origin": "ast",
+      "id": "app_tests_test_audit_fixes_test_example_traits_have_genotypic_correlations_below_one",
+      "community": 60,
+      "community_name": "test_audit_fixes.py",
+      "norm_label": "test_example_traits_have_genotypic_correlations_below_one()"
+    },
+    {
+      "label": "test_template_rules_cover_the_new_input_rules()",
+      "file_type": "code",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L255",
+      "_origin": "ast",
+      "id": "app_tests_test_audit_fixes_test_template_rules_cover_the_new_input_rules",
+      "community": 60,
+      "community_name": "test_audit_fixes.py",
+      "norm_label": "test_template_rules_cover_the_new_input_rules()"
     },
     {
       "label": "Fixes from the site audit of 20 Dec 2026 (docs/audit/2026-12-20-site-audit.md),",
@@ -13837,8 +13903,8 @@
       "source_location": "L109",
       "_origin": "ast",
       "id": "app_tests_test_audit_fixes_rationale_109",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 55,
+      "community_name": "strip_headings",
       "norm_label": "l3: after the heading row and label column are taken off, a bad cell is still na"
     },
     {
@@ -13848,8 +13914,8 @@
       "source_location": "L123",
       "_origin": "ast",
       "id": "app_tests_test_audit_fixes_rationale_123",
-      "community": 60,
-      "community_name": "test_audit_fixes.py",
+      "community": 93,
+      "community_name": "parse_matrix",
       "norm_label": "l4: rows of 3, 2 and 4 values used to say 'most rows have 2'."
     },
     {
@@ -13939,6 +14005,28 @@
       "community": 60,
       "community_name": "test_audit_fixes.py",
       "norm_label": "e3/e4/e5: ';' with decimal commas, tab-separated decimal commas and a trailing t"
+    },
+    {
+      "label": "A word in one value column of a sheet with headings used to drop that whole colu",
+      "file_type": "rationale",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L217",
+      "_origin": "ast",
+      "id": "app_tests_test_audit_fixes_rationale_217",
+      "community": 60,
+      "community_name": "test_audit_fixes.py",
+      "norm_label": "a word in one value column of a sheet with headings used to drop that whole colu"
+    },
+    {
+      "label": "Each analysis's example (the field defaults, also used by the gallery) runs, rai",
+      "file_type": "rationale",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L235",
+      "_origin": "ast",
+      "id": "app_tests_test_audit_fixes_rationale_235",
+      "community": 60,
+      "community_name": "test_audit_fixes.py",
+      "norm_label": "each analysis's example (the field defaults, also used by the gallery) runs, rai"
     },
     {
       "label": "test_engine.py",
@@ -14046,8 +14134,8 @@
       "source_location": "L105",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_genetic_parameters_and_path",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "test_genetic_parameters_and_path()"
     },
     {
@@ -14057,8 +14145,8 @@
       "source_location": "L121",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_line_tester_effects_sum_to_zero",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 63,
+      "community_name": "test_reference_genetics.py",
       "norm_label": "test_line_tester_effects_sum_to_zero()"
     },
     {
@@ -14090,8 +14178,8 @@
       "source_location": "L145",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_parse_blocks_empty_raises",
-      "community": 31,
-      "community_name": "test_thesis_sheet.py",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "test_parse_blocks_empty_raises()"
     },
     {
@@ -14123,8 +14211,8 @@
       "source_location": "L158",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_fmt_keeps_precision",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 72,
+      "community_name": "test_engine.py",
       "norm_label": "test_fmt_keeps_precision()"
     },
     {
@@ -14134,8 +14222,8 @@
       "source_location": "L168",
       "_origin": "ast",
       "id": "app_tests_test_engine_test_negative_genotypic_variance_is_flagged_not_propagated",
-      "community": 5,
-      "community_name": "common.py",
+      "community": 2,
+      "community_name": "thesis.py",
       "norm_label": "test_negative_genotypic_variance_is_flagged_not_propagated()"
     },
     {
@@ -14288,8 +14376,8 @@
       "source_location": "L24",
       "_origin": "ast",
       "id": "app_tests_test_inputs_test_strip_headings_per_block",
-      "community": 53,
-      "community_name": "test_inputs.py",
+      "community": 55,
+      "community_name": "strip_headings",
       "norm_label": "test_strip_headings_per_block()"
     },
     {
@@ -14332,8 +14420,8 @@
       "source_location": "L54",
       "_origin": "ast",
       "id": "app_tests_test_inputs_test_every_field_has_an_explanation",
-      "community": 76,
-      "community_name": "catalog",
+      "community": 15,
+      "community_name": "test_agent_ready.py",
       "norm_label": "test_every_field_has_an_explanation()"
     },
     {
@@ -14376,8 +14464,8 @@
       "source_location": "L82",
       "_origin": "ast",
       "id": "app_tests_test_inputs_test_fmt_p",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "test_fmt_p()"
     },
     {
@@ -14420,7 +14508,7 @@
       "source_location": "L117",
       "_origin": "ast",
       "id": "app_tests_test_inputs_test_matrix_row_and_cell_caps",
-      "community": 17,
+      "community": 93,
       "community_name": "parse_matrix",
       "norm_label": "test_matrix_row_and_cell_caps()"
     },
@@ -14981,8 +15069,8 @@
       "source_location": "L200",
       "_origin": "ast",
       "id": "app_tests_test_multichar_grid_test_analyses_that_read_their_own_headings_import_uploads_unchanged",
-      "community": 76,
-      "community_name": "catalog",
+      "community": 15,
+      "community_name": "test_agent_ready.py",
       "norm_label": "test_analyses_that_read_their_own_headings_import_uploads_unchanged()"
     },
     {
@@ -15069,7 +15157,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_tests_test_new_modules",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_new_modules.py"
     },
@@ -15080,7 +15168,7 @@
       "source_location": "L19",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_anova",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "anova()"
     },
@@ -15135,8 +15223,8 @@
       "source_location": "L56",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_kruskal_wallis_airquality_matches_r",
-      "community": 25,
-      "community_name": "test_new_modules.py",
+      "community": 75,
+      "community_name": "test_reference_basic.py",
       "norm_label": "test_kruskal_wallis_airquality_matches_r()"
     },
     {
@@ -15157,7 +15245,7 @@
       "source_location": "L82",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_partial_correlation_equals_inverse_correlation_formula",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_partial_correlation_equals_inverse_correlation_formula()"
     },
@@ -15168,7 +15256,7 @@
       "source_location": "L100",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_pca_matches_eigen_decomposition",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_pca_matches_eigen_decomposition()"
     },
@@ -15179,7 +15267,7 @@
       "source_location": "L111",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_trait_blocks",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "_trait_blocks()"
     },
@@ -15190,7 +15278,7 @@
       "source_location": "L115",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_mahalanobis_d2_matches_scipy_with_error_covariance",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_mahalanobis_d2_matches_scipy_with_error_covariance()"
     },
@@ -15201,7 +15289,7 @@
       "source_location": "L140",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_probit_reference",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "_probit_reference()"
     },
@@ -15212,7 +15300,7 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_py_parametrize",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "parametrize"
     },
@@ -15223,7 +15311,7 @@
       "source_location": "L148",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_probit_matches_glm",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_probit_matches_glm()"
     },
@@ -15234,7 +15322,7 @@
       "source_location": "L181",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_eberhart_russell_omer_sorghum",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_eberhart_russell_omer_sorghum()"
     },
@@ -15245,8 +15333,8 @@
       "source_location": "L205",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_generation_mean_scaling_tests_and_models",
-      "community": 2,
-      "community_name": "fmt_p",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "test_generation_mean_scaling_tests_and_models()"
     },
     {
@@ -15256,7 +15344,7 @@
       "source_location": "L230",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_augmented_design_kling_matches_ols",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_augmented_design_kling_matches_ols()"
     },
@@ -15267,7 +15355,7 @@
       "source_location": "L247",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_rbd_long",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "_rbd_long()"
     },
@@ -15278,7 +15366,7 @@
       "source_location": "L253",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_missing_rbd_matches_least_squares",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_missing_rbd_matches_least_squares()"
     },
@@ -15289,7 +15377,7 @@
       "source_location": "L276",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_test_missing_latin_square_matches_least_squares",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "test_missing_latin_square_matches_least_squares()"
     },
@@ -15300,7 +15388,7 @@
       "source_location": "L1",
       "_origin": "ast",
       "id": "app_tests_test_new_modules_rationale_1",
-      "community": 25,
+      "community": 17,
       "community_name": "test_new_modules.py",
       "norm_label": "validation of the non-parametric, multivariate, probit, stability, generation-me"
     },
@@ -15487,8 +15575,8 @@
       "source_location": "L188",
       "_origin": "ast",
       "id": "app_tests_test_planning_test_pca_carries_3d_scores_and_loadings",
-      "community": 25,
-      "community_name": "test_new_modules.py",
+      "community": 8,
+      "community_name": "test_planning.py",
       "norm_label": "test_pca_carries_3d_scores_and_loadings()"
     },
     {
@@ -16235,8 +16323,8 @@
       "source_location": "L51",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_test_grubbs_critical_value_and_p",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "test_grubbs_critical_value_and_p()"
     },
     {
@@ -16268,8 +16356,8 @@
       "source_location": "L89",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_test_two_sample_variance_ratio_f_test_and_welch",
-      "community": 10,
-      "community_name": "Result",
+      "community": 75,
+      "community_name": "test_reference_basic.py",
       "norm_label": "test_two_sample_variance_ratio_f_test_and_welch()"
     },
     {
@@ -16290,8 +16378,8 @@
       "source_location": "L124",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_test_correlation_and_partial_correlation_p_values",
-      "community": 75,
-      "community_name": "test_reference_basic.py",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "test_correlation_and_partial_correlation_p_values()"
     },
     {
@@ -16356,8 +16444,8 @@
       "source_location": "L223",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_test_normality_tests_match_scipy",
-      "community": 75,
-      "community_name": "test_reference_basic.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "test_normality_tests_match_scipy()"
     },
     {
@@ -16367,8 +16455,8 @@
       "source_location": "L234",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_test_anderson_darling_matches_statsmodels_on_every_branch",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "test_anderson_darling_matches_statsmodels_on_every_branch()"
     },
     {
@@ -16378,8 +16466,8 @@
       "source_location": "L251",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_test_grubbs_p_matches_nist_and_outliers_formula",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "test_grubbs_p_matches_nist_and_outliers_formula()"
     },
     {
@@ -16389,8 +16477,8 @@
       "source_location": "L272",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_test_pca_matches_numpy_eigh",
-      "community": 25,
-      "community_name": "test_new_modules.py",
+      "community": 75,
+      "community_name": "test_reference_basic.py",
       "norm_label": "test_pca_matches_numpy_eigh()"
     },
     {
@@ -16422,8 +16510,8 @@
       "source_location": "L235",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_rationale_235",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 25,
+      "community_name": "prism.py",
       "norm_label": "a2 and the d'agostino & stephens (1986) p (as in r nortest::ad.test) vs statsmod"
     },
     {
@@ -16433,8 +16521,8 @@
       "source_location": "L252",
       "_origin": "ast",
       "id": "app_tests_test_reference_basic_rationale_252",
-      "community": 46,
-      "community_name": "test_advanced.py",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "nist handbook 1.3.5.17 example: g = 2.4687 and critical value 2.0317 (alpha 0.05"
     },
     {
@@ -16697,8 +16785,8 @@
       "source_location": "L157",
       "_origin": "ast",
       "id": "app_tests_test_reference_genetics_test_diallel_standard_errors_and_model2_components",
-      "community": 63,
-      "community_name": "test_reference_genetics.py",
+      "community": 5,
+      "community_name": "common.py",
       "norm_label": "test_diallel_standard_errors_and_model2_components()"
     },
     {
@@ -16708,8 +16796,8 @@
       "source_location": "L226",
       "_origin": "ast",
       "id": "app_tests_test_reference_genetics_test_eberhart_russell_b_t_and_deviation_f",
-      "community": 63,
-      "community_name": "test_reference_genetics.py",
+      "community": 17,
+      "community_name": "test_new_modules.py",
       "norm_label": "test_eberhart_russell_b_t_and_deviation_f()"
     },
     {
@@ -16851,8 +16939,8 @@
       "source_location": "",
       "_origin": "ast",
       "id": "app_tests_test_review_fixes_py_parametrize",
-      "community": 13,
-      "community_name": "build",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "parametrize"
     },
     {
@@ -16862,8 +16950,8 @@
       "source_location": "L80",
       "_origin": "ast",
       "id": "app_tests_test_review_fixes_test_grubbs_at_maximum_g_is_an_outlier_with_p_zero",
-      "community": 13,
-      "community_name": "build",
+      "community": 50,
+      "community_name": "grubbs",
       "norm_label": "test_grubbs_at_maximum_g_is_an_outlier_with_p_zero()"
     },
     {
@@ -16983,8 +17071,8 @@
       "source_location": "L32",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_section_meta_covers_every_group",
-      "community": 76,
-      "community_name": "catalog",
+      "community": 15,
+      "community_name": "test_agent_ready.py",
       "norm_label": "test_section_meta_covers_every_group()"
     },
     {
@@ -17112,7 +17200,7 @@
       "label": "_sitemap_paths()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L156",
+      "source_location": "L157",
       "_origin": "ast",
       "id": "app_tests_test_seo_sitemap_paths",
       "community": 85,
@@ -17123,7 +17211,7 @@
       "label": "test_sitemap_lists_new_pages_and_every_url_is_a_good_page()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L161",
+      "source_location": "L162",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_sitemap_lists_new_pages_and_every_url_is_a_good_page",
       "community": 84,
@@ -17134,7 +17222,7 @@
       "label": "test_every_seo_page_has_organization_website_and_breadcrumbs()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L186",
+      "source_location": "L187",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_every_seo_page_has_organization_website_and_breadcrumbs",
       "community": 82,
@@ -17145,7 +17233,7 @@
       "label": "test_guides_have_dated_structured_data_and_visible_faq()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L192",
+      "source_location": "L193",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_guides_have_dated_structured_data_and_visible_faq",
       "community": 82,
@@ -17156,7 +17244,7 @@
       "label": "test_glossary_has_defined_terms_and_anchors()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L207",
+      "source_location": "L208",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_glossary_has_defined_terms_and_anchors",
       "community": 82,
@@ -17167,7 +17255,7 @@
       "label": "test_internal_links_resolve()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L217",
+      "source_location": "L218",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_internal_links_resolve",
       "community": 85,
@@ -17178,7 +17266,7 @@
       "label": "test_llms_files_list_the_new_pages()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L235",
+      "source_location": "L236",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_llms_files_list_the_new_pages",
       "community": 38,
@@ -17189,7 +17277,7 @@
       "label": "test_footers_link_to_the_trust_pages()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L242",
+      "source_location": "L243",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_footers_link_to_the_trust_pages",
       "community": 38,
@@ -17200,7 +17288,7 @@
       "label": "test_comparison_pages_state_independence_and_limits()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L249",
+      "source_location": "L250",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_comparison_pages_state_independence_and_limits",
       "community": 82,
@@ -17211,7 +17299,7 @@
       "label": "test_validation_table_rows_name_existing_test_files()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L256",
+      "source_location": "L257",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_validation_table_rows_name_existing_test_files",
       "community": 38,
@@ -17222,7 +17310,7 @@
       "label": "test_no_page_links_the_owners_github()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L271",
+      "source_location": "L272",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_no_page_links_the_owners_github",
       "community": 85,
@@ -17233,7 +17321,7 @@
       "label": "test_head_matches_get_with_empty_body()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L280",
+      "source_location": "L281",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_head_matches_get_with_empty_body",
       "community": 38,
@@ -17244,7 +17332,7 @@
       "label": "test_sitemap_has_real_lastmod_dates()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L289",
+      "source_location": "L290",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_sitemap_has_real_lastmod_dates",
       "community": 38,
@@ -17255,7 +17343,7 @@
       "label": "test_cdn_cache_header_only_on_pages()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L296",
+      "source_location": "L297",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_cdn_cache_header_only_on_pages",
       "community": 38,
@@ -17266,7 +17354,7 @@
       "label": "test_retired_opstat_comparison_redirects_home()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L303",
+      "source_location": "L304",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_retired_opstat_comparison_redirects_home",
       "community": 38,
@@ -17277,7 +17365,7 @@
       "label": "test_no_opstat_in_sitemap_llms_or_home()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L308",
+      "source_location": "L309",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_no_opstat_in_sitemap_llms_or_home",
       "community": 38,
@@ -17288,7 +17376,7 @@
       "label": "test_analysis_page_links_to_example_and_wizard()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L316",
+      "source_location": "L317",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_analysis_page_links_to_example_and_wizard",
       "community": 64,
@@ -17299,7 +17387,7 @@
       "label": "test_seo_pages_have_theme_toggle_feedback_and_closing_cta()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L323",
+      "source_location": "L324",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_seo_pages_have_theme_toggle_feedback_and_closing_cta",
       "community": 38,
@@ -17310,7 +17398,7 @@
       "label": "test_seo_js_is_served_and_loaded_without_inline_script()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L335",
+      "source_location": "L336",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_seo_js_is_served_and_loaded_without_inline_script",
       "community": 38,
@@ -17321,7 +17409,7 @@
       "label": "test_every_page_type_declares_search_friendly_icons()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L343",
+      "source_location": "L344",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_every_page_type_declares_search_friendly_icons",
       "community": 89,
@@ -17332,7 +17420,7 @@
       "label": "test_home_is_server_rendered()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L360",
+      "source_location": "L361",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_home_is_server_rendered",
       "community": 90,
@@ -17343,7 +17431,7 @@
       "label": "test_module_catalogue_is_cacheable_per_version()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L374",
+      "source_location": "L375",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_module_catalogue_is_cacheable_per_version",
       "community": 38,
@@ -17354,7 +17442,7 @@
       "label": "test_every_page_has_the_grouped_footer()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L381",
+      "source_location": "L382",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_every_page_has_the_grouped_footer",
       "community": 64,
@@ -17365,7 +17453,7 @@
       "label": "test_bing_verification_file_answers_on_every_host()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L394",
+      "source_location": "L395",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_bing_verification_file_answers_on_every_host",
       "community": 64,
@@ -17376,7 +17464,7 @@
       "label": "test_content_pages_have_their_own_share_image()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L402",
+      "source_location": "L403",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_content_pages_have_their_own_share_image",
       "community": 64,
@@ -17387,7 +17475,7 @@
       "label": "test_share_images_exist_only_for_real_pages()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L416",
+      "source_location": "L417",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_share_images_exist_only_for_real_pages",
       "community": 38,
@@ -17398,7 +17486,7 @@
       "label": "test_footer_share_link_opens_whatsapp_with_the_page()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L421",
+      "source_location": "L422",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_footer_share_link_opens_whatsapp_with_the_page",
       "community": 38,
@@ -17409,7 +17497,7 @@
       "label": "test_faq_answers_open_with_the_formula()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L432",
+      "source_location": "L433",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_faq_answers_open_with_the_formula",
       "community": 38,
@@ -17420,7 +17508,7 @@
       "label": "test_no_orphan_pages()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L441",
+      "source_location": "L442",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_no_orphan_pages",
       "community": 85,
@@ -17431,7 +17519,7 @@
       "label": "test_fonts_preloaded_to_avoid_layout_shift()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L452",
+      "source_location": "L453",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_fonts_preloaded_to_avoid_layout_shift",
       "community": 64,
@@ -17442,7 +17530,7 @@
       "label": "test_section_pages_are_not_thin()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L460",
+      "source_location": "L461",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_section_pages_are_not_thin",
       "community": 11,
@@ -17453,7 +17541,7 @@
       "label": "test_legal_pages_have_social_tags()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L470",
+      "source_location": "L471",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_legal_pages_have_social_tags",
       "community": 64,
@@ -17464,7 +17552,7 @@
       "label": "test_trailing_slash_moves_permanently()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L477",
+      "source_location": "L478",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_trailing_slash_moves_permanently",
       "community": 38,
@@ -17475,7 +17563,7 @@
       "label": "test_brand_link_name_matches_its_text()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L485",
+      "source_location": "L486",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_brand_link_name_matches_its_text",
       "community": 38,
@@ -17486,7 +17574,7 @@
       "label": "test_one_stylesheet_per_page()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L492",
+      "source_location": "L493",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_one_stylesheet_per_page",
       "community": 64,
@@ -17497,7 +17585,7 @@
       "label": "test_css_bundle_keeps_every_rule()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L502",
+      "source_location": "L503",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_css_bundle_keeps_every_rule",
       "community": 38,
@@ -17508,7 +17596,7 @@
       "label": "_squash()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L511",
+      "source_location": "L512",
       "_origin": "ast",
       "id": "app_tests_test_seo_squash",
       "community": 38,
@@ -17519,7 +17607,7 @@
       "label": "test_legal_pages_have_their_own_descriptions()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L515",
+      "source_location": "L516",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_legal_pages_have_their_own_descriptions",
       "community": 38,
@@ -17530,7 +17618,7 @@
       "label": "test_no_links_to_known_redirects()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L527",
+      "source_location": "L528",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_no_links_to_known_redirects",
       "community": 85,
@@ -17541,7 +17629,7 @@
       "label": "test_article_pages_have_article_schema_and_dates()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L540",
+      "source_location": "L541",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_article_pages_have_article_schema_and_dates",
       "community": 64,
@@ -17552,7 +17640,7 @@
       "label": "test_every_page_has_at_least_two_internal_links_in()",
       "file_type": "code",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L550",
+      "source_location": "L551",
       "_origin": "ast",
       "id": "app_tests_test_seo_test_every_page_has_at_least_two_internal_links_in",
       "community": 85,
@@ -17574,9 +17662,9 @@
       "label": "The site never links the owner's GitHub (third-party attributions on /licenses p",
       "file_type": "rationale",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L272",
+      "source_location": "L273",
       "_origin": "ast",
-      "id": "app_tests_test_seo_rationale_272",
+      "id": "app_tests_test_seo_rationale_273",
       "community": 85,
       "community_name": "_sitemap_paths",
       "norm_label": "the site never links the owner's github (third-party attributions on /licenses p"
@@ -17585,9 +17673,9 @@
       "label": "Google wants a stable icon URL at least 48 px; every page type declares the same",
       "file_type": "rationale",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L344",
+      "source_location": "L345",
       "_origin": "ast",
-      "id": "app_tests_test_seo_rationale_344",
+      "id": "app_tests_test_seo_rationale_345",
       "community": 89,
       "community_name": "test_every_page_type_declares_search_friendly_icons",
       "norm_label": "google wants a stable icon url at least 48 px; every page type declares the same"
@@ -17596,9 +17684,9 @@
       "label": "The landing page arrives as HTML, so it paints without layout shift and crawlers",
       "file_type": "rationale",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L361",
+      "source_location": "L362",
       "_origin": "ast",
-      "id": "app_tests_test_seo_rationale_361",
+      "id": "app_tests_test_seo_rationale_362",
       "community": 90,
       "community_name": "test_home_is_server_rendered",
       "norm_label": "the landing page arrives as html, so it paints without layout shift and crawlers"
@@ -17607,9 +17695,9 @@
       "label": "Every sitemap page is linked from at least one other page (the footer, the home",
       "file_type": "rationale",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L442",
+      "source_location": "L443",
       "_origin": "ast",
-      "id": "app_tests_test_seo_rationale_442",
+      "id": "app_tests_test_seo_rationale_443",
       "community": 85,
       "community_name": "_sitemap_paths",
       "norm_label": "every sitemap page is linked from at least one other page (the footer, the home"
@@ -17618,9 +17706,9 @@
       "label": "Ahrefs 'page has links to redirect': link to the final address, not one that ans",
       "file_type": "rationale",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L528",
+      "source_location": "L529",
       "_origin": "ast",
-      "id": "app_tests_test_seo_rationale_528",
+      "id": "app_tests_test_seo_rationale_529",
       "community": 85,
       "community_name": "_sitemap_paths",
       "norm_label": "ahrefs 'page has links to redirect': link to the final address, not one that ans"
@@ -17629,9 +17717,9 @@
       "label": "Ahrefs: 'article page missing Article schema' and 'missing machine-readable date",
       "file_type": "rationale",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L541",
+      "source_location": "L542",
       "_origin": "ast",
-      "id": "app_tests_test_seo_rationale_541",
+      "id": "app_tests_test_seo_rationale_542",
       "community": 64,
       "community_name": "parametrize",
       "norm_label": "ahrefs: 'article page missing article schema' and 'missing machine-readable date"
@@ -17640,9 +17728,9 @@
       "label": "Ahrefs: 'page has only one dofollow incoming internal link' (footer links aside,",
       "file_type": "rationale",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L551",
+      "source_location": "L552",
       "_origin": "ast",
-      "id": "app_tests_test_seo_rationale_551",
+      "id": "app_tests_test_seo_rationale_552",
       "community": 85,
       "community_name": "_sitemap_paths",
       "norm_label": "ahrefs: 'page has only one dofollow incoming internal link' (footer links aside,"
@@ -17959,7 +18047,7 @@
       "label": "test_factorial_has_a_sentence_per_effect_and_the_right_layout()",
       "file_type": "code",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L116",
+      "source_location": "L117",
       "_origin": "ast",
       "id": "app_tests_test_writeup_test_factorial_has_a_sentence_per_effect_and_the_right_layout",
       "community": 13,
@@ -17970,7 +18058,7 @@
       "label": "test_significance_threshold_wording()",
       "file_type": "code",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L127",
+      "source_location": "L128",
       "_origin": "ast",
       "id": "app_tests_test_writeup_test_significance_threshold_wording",
       "community": 13,
@@ -17981,7 +18069,7 @@
       "label": "test_write_up_api()",
       "file_type": "code",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L135",
+      "source_location": "L136",
       "_origin": "ast",
       "id": "app_tests_test_writeup_test_write_up_api",
       "community": 13,
@@ -20651,7 +20739,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L151",
+      "source_location": "L152",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -20698,7 +20786,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L152",
+      "source_location": "L153",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -21015,7 +21103,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L153",
+      "source_location": "L154",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -22646,7 +22734,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "app/modules.py",
-      "source_location": "L1451",
+      "source_location": "L1448",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_catalog",
@@ -22670,7 +22758,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "app/modules.py",
-      "source_location": "L1450",
+      "source_location": "L1447",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_catalog",
@@ -22713,7 +22801,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/fileio.py",
-      "source_location": "L470",
+      "source_location": "L476",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_fileio",
@@ -22801,7 +22889,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/fileio.py",
-      "source_location": "L450",
+      "source_location": "L456",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_fileio",
@@ -23216,7 +23304,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/fileio.py",
-      "source_location": "L497",
+      "source_location": "L503",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_fileio_data_sheet_xlsx",
@@ -23287,7 +23375,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/fileio.py",
-      "source_location": "L543",
+      "source_location": "L549",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_fileio_data_sheet_xlsx",
@@ -23465,7 +23553,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/fileio.py",
-      "source_location": "L506",
+      "source_location": "L512",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_fileio_data_sheet_xlsx",
@@ -23476,10 +23564,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/fileio.py",
-      "source_location": "L451",
+      "source_location": "L457",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_fileio_rationale_451",
+      "source": "app_fileio_rationale_457",
       "target": "app_fileio_table_layout_example",
       "confidence_score": 1.0
     },
@@ -23511,10 +23599,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/fileio.py",
-      "source_location": "L471",
+      "source_location": "L477",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_fileio_rationale_471",
+      "source": "app_fileio_rationale_477",
       "target": "app_fileio_data_sheet_xlsx",
       "confidence_score": 1.0
     },
@@ -23911,7 +23999,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1292",
+      "source_location": "L1289",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -23933,7 +24021,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1444",
+      "source_location": "L1441",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -23955,7 +24043,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1244",
+      "source_location": "L1241",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -24010,7 +24098,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1382",
+      "source_location": "L1379",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -24021,7 +24109,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1367",
+      "source_location": "L1364",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -24032,7 +24120,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1372",
+      "source_location": "L1369",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -24065,7 +24153,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1226",
+      "source_location": "L1223",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -24164,7 +24252,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1255",
+      "source_location": "L1252",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -24263,7 +24351,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1230",
+      "source_location": "L1227",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules",
@@ -25144,7 +25232,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1262",
+      "source_location": "L1259",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_per_character",
@@ -25155,10 +25243,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1231",
+      "source_location": "L1228",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_modules_rationale_1231",
+      "source": "app_modules_rationale_1228",
       "target": "app_modules_text_blocks",
       "confidence_score": 1.0
     },
@@ -25167,7 +25255,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1271",
+      "source_location": "L1268",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_per_character",
@@ -25178,10 +25266,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1245",
+      "source_location": "L1242",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_modules_rationale_1245",
+      "source": "app_modules_rationale_1242",
       "target": "app_modules_character_name",
       "confidence_score": 1.0
     },
@@ -25191,7 +25279,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "app/modules.py",
-      "source_location": "L1285",
+      "source_location": "L1282",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_per_character",
@@ -25201,10 +25289,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1256",
+      "source_location": "L1253",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_modules_rationale_1256",
+      "source": "app_modules_rationale_1253",
       "target": "app_modules_per_character",
       "confidence_score": 1.0
     },
@@ -25213,7 +25301,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1324",
+      "source_location": "L1321",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_accept_headings",
@@ -25225,7 +25313,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1369",
+      "source_location": "L1366",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_explain_error",
@@ -25237,7 +25325,7 @@
       "context": "parameter_type",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1367",
+      "source_location": "L1364",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_explain_error",
@@ -25248,10 +25336,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1368",
+      "source_location": "L1365",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_modules_rationale_1368",
+      "source": "app_modules_rationale_1365",
       "target": "app_modules_explain_error",
       "confidence_score": 1.0
     },
@@ -25296,7 +25384,7 @@
       "context": "parameter_type",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1382",
+      "source_location": "L1379",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_explain",
@@ -25308,7 +25396,7 @@
       "context": "parameter_type",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1372",
+      "source_location": "L1369",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_explain_error_action",
@@ -25320,7 +25408,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1374",
+      "source_location": "L1371",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_modules_explain_error_action",
@@ -25331,10 +25419,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1373",
+      "source_location": "L1370",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_modules_rationale_1373",
+      "source": "app_modules_rationale_1370",
       "target": "app_modules_explain_error_action",
       "confidence_score": 1.0
     },
@@ -25402,10 +25490,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/modules.py",
-      "source_location": "L1445",
+      "source_location": "L1442",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_modules_rationale_1445",
+      "source": "app_modules_rationale_1442",
       "target": "app_modules_catalog",
       "confidence_score": 1.0
     },
@@ -25570,7 +25658,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L462",
+      "source_location": "L463",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_section_pages_are_not_thin",
@@ -34521,7 +34609,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L112",
+      "source_location": "L121",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform",
@@ -34532,7 +34620,18 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L108",
+      "source_location": "L34",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_opstat_engine_longform",
+      "target": "app_opstat_engine_longform_col_letter",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/opstat_engine/longform.py",
+      "source_location": "L117",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform",
@@ -34554,7 +34653,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L34",
+      "source_location": "L43",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform",
@@ -34565,7 +34664,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L42",
+      "source_location": "L51",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform",
@@ -34576,7 +34675,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L116",
+      "source_location": "L125",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform",
@@ -34587,7 +34686,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L47",
+      "source_location": "L56",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform",
@@ -34669,7 +34768,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L121",
+      "source_location": "L132",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_parse",
@@ -34681,7 +34780,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L126",
+      "source_location": "L137",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_parse",
@@ -34693,11 +34792,11 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L136",
+      "source_location": "L169",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_parse",
-      "target": "app_opstat_engine_longform_is_rep_heading",
+      "target": "app_opstat_engine_longform_col_letter",
       "confidence_score": 1.0
     },
     {
@@ -34708,6 +34807,29 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_rationale_35",
+      "target": "app_opstat_engine_longform_col_letter",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/opstat_engine/longform.py",
+      "source_location": "L147",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_opstat_engine_longform_parse",
+      "target": "app_opstat_engine_longform_is_rep_heading",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/opstat_engine/longform.py",
+      "source_location": "L44",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_opstat_engine_longform_rationale_44",
       "target": "app_opstat_engine_longform_is_rep_heading",
       "confidence_score": 1.0
     },
@@ -34716,7 +34838,7 @@
       "context": "argument",
       "confidence": "INFERRED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L203",
+      "source_location": "L223",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_parse",
@@ -34728,7 +34850,7 @@
       "context": "return_type",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L116",
+      "source_location": "L125",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_parse",
@@ -34739,7 +34861,7 @@
       "relation": "method",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L57",
+      "source_location": "L66",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_plots",
@@ -34750,7 +34872,7 @@
       "relation": "method",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L84",
+      "source_location": "L93",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_plots",
@@ -34761,7 +34883,7 @@
       "relation": "method",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L93",
+      "source_location": "L102",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_plots",
@@ -34772,7 +34894,7 @@
       "relation": "method",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L76",
+      "source_location": "L85",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_plots",
@@ -34783,7 +34905,7 @@
       "relation": "method",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L65",
+      "source_location": "L74",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_plots",
@@ -34794,7 +34916,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L60",
+      "source_location": "L69",
       "weight": 1.0,
       "_origin": "ast",
       "context": "return_type",
@@ -34878,34 +35000,11 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L61",
+      "source_location": "L70",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_opstat_engine_longform_rationale_61",
+      "source": "app_opstat_engine_longform_rationale_70",
       "target": "app_opstat_engine_longform_plots_single",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "calls",
-      "context": "call",
-      "confidence": "EXTRACTED",
-      "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L73",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "app_opstat_engine_longform_plots_sheet",
-      "target": "app_opstat_engine_longform_fmt",
-      "confidence_score": 1.0
-    },
-    {
-      "relation": "rationale_for",
-      "confidence": "EXTRACTED",
-      "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L66",
-      "weight": 1.0,
-      "_origin": "ast",
-      "source": "app_opstat_engine_longform_rationale_66",
-      "target": "app_opstat_engine_longform_plots_sheet",
       "confidence_score": 1.0
     },
     {
@@ -34916,6 +35015,29 @@
       "source_location": "L82",
       "weight": 1.0,
       "_origin": "ast",
+      "source": "app_opstat_engine_longform_plots_sheet",
+      "target": "app_opstat_engine_longform_fmt",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/opstat_engine/longform.py",
+      "source_location": "L75",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_opstat_engine_longform_rationale_75",
+      "target": "app_opstat_engine_longform_plots_sheet",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/opstat_engine/longform.py",
+      "source_location": "L91",
+      "weight": 1.0,
+      "_origin": "ast",
       "source": "app_opstat_engine_longform_plots_prism",
       "target": "app_opstat_engine_longform_cell",
       "confidence_score": 1.0
@@ -34924,10 +35046,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L77",
+      "source_location": "L86",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_opstat_engine_longform_rationale_77",
+      "source": "app_opstat_engine_longform_rationale_86",
       "target": "app_opstat_engine_longform_plots_prism",
       "confidence_score": 1.0
     },
@@ -34936,7 +35058,7 @@
       "context": "return_type",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L93",
+      "source_location": "L102",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_plots_grid",
@@ -34947,10 +35069,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L94",
+      "source_location": "L103",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_opstat_engine_longform_rationale_94",
+      "source": "app_opstat_engine_longform_rationale_103",
       "target": "app_opstat_engine_longform_plots_grid",
       "confidence_score": 1.0
     },
@@ -34971,7 +35093,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L113",
+      "source_location": "L122",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_opstat_engine_longform_cell",
@@ -34982,10 +35104,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/opstat_engine/longform.py",
-      "source_location": "L117",
+      "source_location": "L126",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_opstat_engine_longform_rationale_117",
+      "source": "app_opstat_engine_longform_rationale_126",
       "target": "app_opstat_engine_longform_parse",
       "confidence_score": 1.0
     },
@@ -38656,7 +38778,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L118",
+      "source_location": "L119",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_factorial_has_a_sentence_per_effect_and_the_right_layout",
@@ -38680,7 +38802,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L103",
+      "source_location": "L104",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_non_significant_result_makes_no_significance_claim",
@@ -38704,7 +38826,7 @@
       "confidence": "EXTRACTED",
       "confidence_score": 1.0,
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L129",
+      "source_location": "L130",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_significance_threshold_wording",
@@ -40245,7 +40367,7 @@
       "context": "import",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L461",
+      "source_location": "L462",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -40257,7 +40379,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L463",
+      "source_location": "L464",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_section_pages_are_not_thin",
@@ -56435,6 +56557,28 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L234",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tests_test_audit_fixes",
+      "target": "app_tests_test_audit_fixes_test_every_example_runs_cleanly",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L250",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tests_test_audit_fixes",
+      "target": "app_tests_test_audit_fixes_test_example_traits_have_genotypic_correlations_below_one",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tests/test_audit_fixes.py",
       "source_location": "L58",
       "weight": 1.0,
       "_origin": "ast",
@@ -56550,6 +56694,28 @@
       "_origin": "ast",
       "source": "app_tests_test_audit_fixes",
       "target": "app_tests_test_audit_fixes_test_rbd_protects_its_mean_comparison_too",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L216",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tests_test_audit_fixes",
+      "target": "app_tests_test_audit_fixes_test_stray_word_in_a_headed_sheet_is_named_not_dropped",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "contains",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L255",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tests_test_audit_fixes",
+      "target": "app_tests_test_audit_fixes_test_template_rules_cover_the_new_input_rules",
       "confidence_score": 1.0
     },
     {
@@ -56684,6 +56850,18 @@
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_audit_fixes_test_correlation_refuses_two_rows_and_constant_columns",
+      "target": "app_tests_test_audit_fixes_run",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "calls",
+      "context": "call",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L251",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tests_test_audit_fixes_test_example_traits_have_genotypic_correlations_below_one",
       "target": "app_tests_test_audit_fixes_run",
       "confidence_score": 1.0
     },
@@ -56888,6 +57066,28 @@
       "_origin": "ast",
       "source": "app_tests_test_audit_fixes_rationale_200",
       "target": "app_tests_test_audit_fixes_test_european_and_excel_pastes_are_read",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L217",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tests_test_audit_fixes_rationale_217",
+      "target": "app_tests_test_audit_fixes_test_stray_word_in_a_headed_sheet_is_named_not_dropped",
+      "confidence_score": 1.0
+    },
+    {
+      "relation": "rationale_for",
+      "confidence": "EXTRACTED",
+      "source_file": "app/tests/test_audit_fixes.py",
+      "source_location": "L235",
+      "weight": 1.0,
+      "_origin": "ast",
+      "source": "app_tests_test_audit_fixes_rationale_235",
+      "target": "app_tests_test_audit_fixes_test_every_example_runs_cleanly",
       "confidence_score": 1.0
     },
     {
@@ -62044,7 +62244,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L156",
+      "source_location": "L157",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62055,7 +62255,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L511",
+      "source_location": "L512",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62066,7 +62266,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L316",
+      "source_location": "L317",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62088,7 +62288,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L540",
+      "source_location": "L541",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62099,7 +62299,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L394",
+      "source_location": "L395",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62110,7 +62310,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L485",
+      "source_location": "L486",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62121,7 +62321,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L296",
+      "source_location": "L297",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62132,7 +62332,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L249",
+      "source_location": "L250",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62143,7 +62343,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L402",
+      "source_location": "L403",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62154,7 +62354,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L502",
+      "source_location": "L503",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62165,7 +62365,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L550",
+      "source_location": "L551",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62176,7 +62376,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L381",
+      "source_location": "L382",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62187,7 +62387,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L343",
+      "source_location": "L344",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62209,7 +62409,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L186",
+      "source_location": "L187",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62231,7 +62431,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L432",
+      "source_location": "L433",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62242,7 +62442,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L452",
+      "source_location": "L453",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62253,7 +62453,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L421",
+      "source_location": "L422",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62264,7 +62464,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L242",
+      "source_location": "L243",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62275,7 +62475,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L207",
+      "source_location": "L208",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62308,7 +62508,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L192",
+      "source_location": "L193",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62319,7 +62519,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L280",
+      "source_location": "L281",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62341,7 +62541,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L360",
+      "source_location": "L361",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62363,7 +62563,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L217",
+      "source_location": "L218",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62385,7 +62585,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L470",
+      "source_location": "L471",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62396,7 +62596,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L515",
+      "source_location": "L516",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62407,7 +62607,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L235",
+      "source_location": "L236",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62440,7 +62640,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L374",
+      "source_location": "L375",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62451,7 +62651,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L527",
+      "source_location": "L528",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62462,7 +62662,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L308",
+      "source_location": "L309",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62473,7 +62673,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L441",
+      "source_location": "L442",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62484,7 +62684,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L271",
+      "source_location": "L272",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62495,7 +62695,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L492",
+      "source_location": "L493",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62506,7 +62706,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L303",
+      "source_location": "L304",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62528,7 +62728,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L460",
+      "source_location": "L461",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62539,7 +62739,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L335",
+      "source_location": "L336",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62550,7 +62750,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L323",
+      "source_location": "L324",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62561,7 +62761,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L416",
+      "source_location": "L417",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62572,7 +62772,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L289",
+      "source_location": "L290",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62583,7 +62783,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L161",
+      "source_location": "L162",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62594,7 +62794,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L477",
+      "source_location": "L478",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62605,7 +62805,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L256",
+      "source_location": "L257",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo",
@@ -62686,7 +62886,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L177",
+      "source_location": "L178",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_sitemap_lists_new_pages_and_every_url_is_a_good_page",
@@ -62734,7 +62934,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L178",
+      "source_location": "L179",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_sitemap_lists_new_pages_and_every_url_is_a_good_page",
@@ -62745,7 +62945,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L315",
+      "source_location": "L316",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62769,7 +62969,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L539",
+      "source_location": "L540",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62781,7 +62981,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L393",
+      "source_location": "L394",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62793,7 +62993,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L401",
+      "source_location": "L402",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62805,7 +63005,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L380",
+      "source_location": "L381",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62817,7 +63017,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L451",
+      "source_location": "L452",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62841,7 +63041,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L469",
+      "source_location": "L470",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62853,7 +63053,7 @@
       "relation": "references",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L491",
+      "source_location": "L492",
       "weight": 1.0,
       "context": "decorator",
       "_origin": "ast",
@@ -62866,7 +63066,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L251",
+      "source_location": "L252",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_comparison_pages_state_independence_and_limits",
@@ -62878,7 +63078,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L214",
+      "source_location": "L215",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_glossary_has_defined_terms_and_anchors",
@@ -62902,7 +63102,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L202",
+      "source_location": "L203",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_guides_have_dated_structured_data_and_visible_faq",
@@ -62914,7 +63114,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L543",
+      "source_location": "L544",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_article_pages_have_article_schema_and_dates",
@@ -62926,7 +63126,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L188",
+      "source_location": "L189",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_every_seo_page_has_organization_website_and_breadcrumbs",
@@ -62938,7 +63138,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L209",
+      "source_location": "L210",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_glossary_has_defined_terms_and_anchors",
@@ -62962,7 +63162,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L195",
+      "source_location": "L196",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_guides_have_dated_structured_data_and_visible_faq",
@@ -62974,7 +63174,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L556",
+      "source_location": "L557",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_every_page_has_at_least_two_internal_links_in",
@@ -62986,7 +63186,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L218",
+      "source_location": "L219",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_internal_links_resolve",
@@ -62998,7 +63198,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L529",
+      "source_location": "L530",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_no_links_to_known_redirects",
@@ -63010,7 +63210,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L443",
+      "source_location": "L444",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_no_orphan_pages",
@@ -63022,7 +63222,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L273",
+      "source_location": "L274",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_no_page_links_the_owners_github",
@@ -63034,7 +63234,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L162",
+      "source_location": "L163",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_sitemap_lists_new_pages_and_every_url_is_a_good_page",
@@ -63045,10 +63245,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L272",
+      "source_location": "L273",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_tests_test_seo_rationale_272",
+      "source": "app_tests_test_seo_rationale_273",
       "target": "app_tests_test_seo_test_no_page_links_the_owners_github",
       "confidence_score": 1.0
     },
@@ -63056,10 +63256,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L344",
+      "source_location": "L345",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_tests_test_seo_rationale_344",
+      "source": "app_tests_test_seo_rationale_345",
       "target": "app_tests_test_seo_test_every_page_type_declares_search_friendly_icons",
       "confidence_score": 1.0
     },
@@ -63067,10 +63267,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L361",
+      "source_location": "L362",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_tests_test_seo_rationale_361",
+      "source": "app_tests_test_seo_rationale_362",
       "target": "app_tests_test_seo_test_home_is_server_rendered",
       "confidence_score": 1.0
     },
@@ -63078,10 +63278,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L442",
+      "source_location": "L443",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_tests_test_seo_rationale_442",
+      "source": "app_tests_test_seo_rationale_443",
       "target": "app_tests_test_seo_test_no_orphan_pages",
       "confidence_score": 1.0
     },
@@ -63090,7 +63290,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L507",
+      "source_location": "L508",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_seo_test_css_bundle_keeps_every_rule",
@@ -63101,10 +63301,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L528",
+      "source_location": "L529",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_tests_test_seo_rationale_528",
+      "source": "app_tests_test_seo_rationale_529",
       "target": "app_tests_test_seo_test_no_links_to_known_redirects",
       "confidence_score": 1.0
     },
@@ -63112,10 +63312,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L541",
+      "source_location": "L542",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_tests_test_seo_rationale_541",
+      "source": "app_tests_test_seo_rationale_542",
       "target": "app_tests_test_seo_test_article_pages_have_article_schema_and_dates",
       "confidence_score": 1.0
     },
@@ -63123,10 +63323,10 @@
       "relation": "rationale_for",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_seo.py",
-      "source_location": "L551",
+      "source_location": "L552",
       "weight": 1.0,
       "_origin": "ast",
-      "source": "app_tests_test_seo_rationale_551",
+      "source": "app_tests_test_seo_rationale_552",
       "target": "app_tests_test_seo_test_every_page_has_at_least_two_internal_links_in",
       "confidence_score": 1.0
     },
@@ -63665,7 +63865,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L116",
+      "source_location": "L117",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup",
@@ -63709,7 +63909,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L127",
+      "source_location": "L128",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup",
@@ -63720,7 +63920,7 @@
       "relation": "contains",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L135",
+      "source_location": "L136",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup",
@@ -63767,7 +63967,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L117",
+      "source_location": "L118",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_factorial_has_a_sentence_per_effect_and_the_right_layout",
@@ -63791,7 +63991,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L102",
+      "source_location": "L103",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_non_significant_result_makes_no_significance_claim",
@@ -63815,7 +64015,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L128",
+      "source_location": "L129",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_significance_threshold_wording",
@@ -63862,7 +64062,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L119",
+      "source_location": "L120",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_factorial_has_a_sentence_per_effect_and_the_right_layout",
@@ -63874,7 +64074,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L103",
+      "source_location": "L104",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_non_significant_result_makes_no_significance_claim",
@@ -63898,7 +64098,7 @@
       "context": "call",
       "confidence": "EXTRACTED",
       "source_file": "app/tests/test_writeup.py",
-      "source_location": "L129",
+      "source_location": "L130",
       "weight": 1.0,
       "_origin": "ast",
       "source": "app_tests_test_writeup_test_significance_threshold_wording",
@@ -64778,5 +64978,5 @@
     }
   ],
   "hyperedges": [],
-  "built_at_commit": "00c702a19f2be2bdfd31e994918ea294ebe3e02d"
+  "built_at_commit": "77822b0cdf6750752bdb8a7082d206dd7a1d91f4"
 }

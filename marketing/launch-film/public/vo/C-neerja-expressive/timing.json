@@ -1,0 +1,328 @@
+{
+  "take": "C-neerja-expressive",
+  "voice": "en-IN-NeerjaExpressiveNeural",
+  "rate": "-2%",
+  "pitch": "+0Hz",
+  "lines": {
+    "struggle": {
+      "file": "vo/C-neerja-expressive/struggle.mp3",
+      "text": "Every harvest ends with a pile of numbers... and weeks of struggling to make sense of them.",
+      "duration": 6.48,
+      "words": [
+        {
+          "text": "Every",
+          "start": 0.101,
+          "end": 0.496
+        },
+        {
+          "text": "harvest",
+          "start": 0.509,
+          "end": 0.994
+        },
+        {
+          "text": "ends",
+          "start": 1.007,
+          "end": 1.326
+        },
+        {
+          "text": "with",
+          "start": 1.338,
+          "end": 1.479
+        },
+        {
+          "text": "a",
+          "start": 1.491,
+          "end": 1.542
+        },
+        {
+          "text": "pile",
+          "start": 1.555,
+          "end": 1.848
+        },
+        {
+          "text": "of",
+          "start": 1.861,
+          "end": 2.04
+        },
+        {
+          "text": "numbers",
+          "start": 2.053,
+          "end": 2.678
+        },
+        {
+          "text": "and",
+          "start": 2.933,
+          "end": 3.175
+        },
+        {
+          "text": "weeks",
+          "start": 3.188,
+          "end": 3.494
+        },
+        {
+          "text": "of",
+          "start": 3.507,
+          "end": 3.647
+        },
+        {
+          "text": "struggling",
+          "start": 3.66,
+          "end": 4.195
+        },
+        {
+          "text": "to",
+          "start": 4.208,
+          "end": 4.297
+        },
+        {
+          "text": "make",
+          "start": 4.31,
+          "end": 4.553
+        },
+        {
+          "text": "sense",
+          "start": 4.565,
+          "end": 4.973
+        },
+        {
+          "text": "of",
+          "start": 4.986,
+          "end": 5.114
+        },
+        {
+          "text": "them",
+          "start": 5.127,
+          "end": 5.496
+        }
+      ]
+    },
+    "reveal": {
+      "file": "vo/C-neerja-expressive/reveal.mp3",
+      "text": "Meet SK Stat.",
+      "duration": 2.424,
+      "words": [
+        {
+          "text": "Meet",
+          "start": 0.101,
+          "end": 0.522
+        },
+        {
+          "text": "SK",
+          "start": 0.535,
+          "end": 0.93
+        },
+        {
+          "text": "Stat",
+          "start": 0.943,
+          "end": 1.453
+        }
+      ]
+    },
+    "how": {
+      "file": "vo/C-neerja-expressive/how.mp3",
+      "text": "Paste your data, click once, and get every table your thesis needs: done right, in seconds.",
+      "duration": 7.632,
+      "words": [
+        {
+          "text": "Paste",
+          "start": 0.101,
+          "end": 0.445
+        },
+        {
+          "text": "your",
+          "start": 0.458,
+          "end": 0.573
+        },
+        {
+          "text": "data",
+          "start": 0.586,
+          "end": 1.121
+        },
+        {
+          "text": "click",
+          "start": 1.287,
+          "end": 1.517
+        },
+        {
+          "text": "once",
+          "start": 1.53,
+          "end": 2.053
+        },
+        {
+          "text": "and",
+          "start": 2.269,
+          "end": 2.435
+        },
+        {
+          "text": "get",
+          "start": 2.448,
+          "end": 2.78
+        },
+        {
+          "text": "every",
+          "start": 2.792,
+          "end": 3.162
+        },
+        {
+          "text": "table",
+          "start": 3.175,
+          "end": 3.519
+        },
+        {
+          "text": "your",
+          "start": 3.532,
+          "end": 3.698
+        },
+        {
+          "text": "thesis",
+          "start": 3.711,
+          "end": 4.221
+        },
+        {
+          "text": "needs",
+          "start": 4.234,
+          "end": 4.655
+        },
+        {
+          "text": "done",
+          "start": 4.871,
+          "end": 5.241
+        },
+        {
+          "text": "right",
+          "start": 5.254,
+          "end": 5.688
+        },
+        {
+          "text": "in",
+          "start": 5.879,
+          "end": 6.058
+        },
+        {
+          "text": "seconds",
+          "start": 6.07,
+          "end": 6.683
+        }
+      ]
+    },
+    "who": {
+      "file": "vo/C-neerja-expressive/who.mp3",
+      "text": "Free for every student and scientist. Works on your phone. Results you can trust.",
+      "duration": 8.088,
+      "words": [
+        {
+          "text": "Free",
+          "start": 0.101,
+          "end": 0.433
+        },
+        {
+          "text": "for",
+          "start": 0.445,
+          "end": 0.739
+        },
+        {
+          "text": "every",
+          "start": 0.752,
+          "end": 1.134
+        },
+        {
+          "text": "student",
+          "start": 1.147,
+          "end": 1.683
+        },
+        {
+          "text": "and",
+          "start": 1.695,
+          "end": 1.861
+        },
+        {
+          "text": "scientist",
+          "start": 1.874,
+          "end": 2.639
+        },
+        {
+          "text": "Works",
+          "start": 3.546,
+          "end": 3.967
+        },
+        {
+          "text": "on",
+          "start": 3.98,
+          "end": 4.133
+        },
+        {
+          "text": "your",
+          "start": 4.145,
+          "end": 4.337
+        },
+        {
+          "text": "phone",
+          "start": 4.349,
+          "end": 4.809
+        },
+        {
+          "text": "Results",
+          "start": 5.727,
+          "end": 6.25
+        },
+        {
+          "text": "you",
+          "start": 6.263,
+          "end": 6.365
+        },
+        {
+          "text": "can",
+          "start": 6.378,
+          "end": 6.594
+        },
+        {
+          "text": "trust",
+          "start": 6.607,
+          "end": 7.13
+        }
+      ]
+    },
+    "end": {
+      "file": "vo/C-neerja-expressive/end.mp3",
+      "text": "SK Stat. Statistics, made simple for agriculture.",
+      "duration": 5.928,
+      "words": [
+        {
+          "text": "SK",
+          "start": 0.101,
+          "end": 0.547
+        },
+        {
+          "text": "Stat",
+          "start": 0.56,
+          "end": 1.096
+        },
+        {
+          "text": "Statistics",
+          "start": 2.003,
+          "end": 2.895
+        },
+        {
+          "text": "made",
+          "start": 3.087,
+          "end": 3.355
+        },
+        {
+          "text": "simple",
+          "start": 3.367,
+          "end": 3.852
+        },
+        {
+          "text": "for",
+          "start": 3.865,
+          "end": 4.145
+        },
+        {
+          "text": "agriculture",
+          "start": 4.158,
+          "end": 4.987
+        }
+      ]
+    }
+  }
+}

@@ -45,3 +45,5 @@ marketing/**/frames/
 marketing/**/node_modules/
 marketing/**/out/
 marketing/brand/fonts/
+marketing/launch-film/public/brand/
+marketing/launch-film/public/captures/

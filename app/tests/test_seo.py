@@ -193,8 +193,9 @@ def test_guides_have_dated_structured_data_and_visible_faq(client):
     for g in GUIDES:
         page = client.get(f"/guides/{g['slug']}").text
         types = {b["@type"]: b for b in _ld_blocks(page)}
-        art = types.get("HowTo") or types.get("Article")
-        assert art and art["dateModified"] and "FAQPage" in types, g["slug"]
+        art = types.get("Article")
+        assert art and art["datePublished"] and art["dateModified"] and "FAQPage" in types, g["slug"]
+        assert g["kind"] != "howto" or types["HowTo"]["step"], g["slug"]
         assert 40 <= len(g["intro"].split()) <= 60, (g["slug"], len(g["intro"].split()))
         assert "Worked example" in page or g.get("table"), g["slug"]
         assert "unavailable" not in page, g["slug"]
@@ -422,7 +423,8 @@ def test_footer_share_link_opens_whatsapp_with_the_page(client):
     for path in ("/", "/analyses/rbd", "/terms"):
         page = client.get(path).text
         href = html.unescape(re.search(r'<a class="sf-share" href="([^"]+)"', page).group(1))
-        assert href.startswith("https://wa.me/?text=")
+        assert href.startswith("https://api.whatsapp.com/send?text=")      # wa.me only redirects (302) here
+        assert 'rel="nofollow noopener"' in re.search(r'<a class="sf-share"[^>]*>', page).group(0)
         want = "/analyses/rbd" if path == "/analyses/rbd" else "/"
         assert unquote(href).endswith("sk-stat.vercel.app" + want), unquote(href)
 
@@ -508,3 +510,54 @@ def test_css_bundle_keeps_every_rule(client):
 
 def _squash(css):
     return re.sub(r"\s", "", css).replace(";}", "}")
+
+
+def test_legal_pages_have_their_own_descriptions(client):
+    seen = set()
+    for slug in ("terms", "privacy", "disclaimer", "licenses"):
+        page = client.get(f"/{slug}").text
+        desc = html.unescape(re.search(r'<meta name="description" content="([^"]+)">', page).group(1))
+        assert 110 <= len(desc) <= 160, (slug, len(desc))           # Ahrefs flags < 110 as "too short"
+        assert desc not in seen
+        seen.add(desc)
+        og = re.search(r'<meta property="og:description" content="([^"]+)">', page).group(1)
+        assert html.unescape(og) == desc
+
+
+def test_no_links_to_known_redirects(client):
+    """Ahrefs 'page has links to redirect': link to the final address, not one that answers 3xx."""
+    for path in [p for p in _sitemap_paths(client)] + ["/"]:
+        page = client.get(path).text
+        for bad in ("https://wa.me/", "github.com/encode/"):
+            assert bad not in page, (path, bad)
+
+
+ARTICLE_PAGES = ["/validation", "/cite", "/glossary", "/compare/graphpad-prism-alternative",
+                 "/compare/free-spss-alternative", "/guides/rbd-anova-step-by-step"]
+
+
+@pytest.mark.parametrize("path", ARTICLE_PAGES)
+def test_article_pages_have_article_schema_and_dates(client, path):
+    """Ahrefs: 'article page missing Article schema' and 'missing machine-readable dates'."""
+    page = client.get(path).text
+    art = next(b for b in _ld_blocks(page) if b["@type"] == "Article")
+    assert art["headline"] and len(art["headline"]) <= 110 and art["author"] and art["publisher"]
+    assert re.fullmatch(r"\d{4}-\d{2}-\d{2}", art["datePublished"]) and art["dateModified"] >= art["datePublished"]
+    assert art["mainEntityOfPage"].endswith(path)
+    assert re.search(rf'<time datetime="{art["dateModified"]}">', page)
+
+
+def test_every_page_has_at_least_two_internal_links_in(client):
+    """Ahrefs: 'page has only one dofollow incoming internal link' (footer links aside, count body links)."""
+    from collections import Counter
+
+    from site_footer import GROUPS
+    footer = {h for _, links in GROUPS for h, _ in links}
+    paths = set(_sitemap_paths(client))
+    inbound = Counter()
+    for path in paths | {"/"}:
+        body = re.sub(r'<footer class="site-foot.*?</footer>', "", client.get(path).text, flags=re.S)
+        for href in set(re.findall(r'href="(/[^"#?]*)', body)) - {path}:
+            inbound[href] += 1
+    thin = sorted(p for p in paths - footer - {"/"} if inbound[p] < 2)
+    assert not thin, thin

@@ -692,6 +692,16 @@ def _home_markup() -> str:
 
 # ---- legal pages: one shell, one body file per page in static/legal/
 LEGAL = {"terms": "Terms of Use", "privacy": "Privacy Policy", "disclaimer": "Disclaimer", "licenses": "Open-source licenses"}
+LEGAL_DESC = {
+    "terms": "Terms of Use for SK Stat, the free statistics app for agricultural research: fair use, no warranty, your "
+             "responsibility for results and changes to the terms.",
+    "privacy": "SK Stat's privacy policy: your data is analysed in memory and never stored, with no account, no cookies "
+               "and no analytics. What the feedback form keeps, and why.",
+    "disclaimer": "SK Stat is a free, personal, non-commercial project. Results are provided as is: check important ones "
+                  "independently before publishing them in a thesis or paper.",
+    "licenses": "Open-source software behind SK Stat (FastAPI, NumPy, SciPy, Starlette, Uvicorn, fonts and more), with "
+                "each project's licence and what it is used for.",
+}
 LEGAL_UPDATED = "15 December 2026"
 CONTACT_EMAIL = "shubhankar.kaushik2003@gmail.com"
 
@@ -700,7 +710,7 @@ def _legal_page(slug: str) -> str:
     folder = ROOT / "static" / "legal"
     nav = "".join(f'<a href="/{s}"{" aria-current=\"page\"" if s == slug else ""}>{t}</a>' for s, t in LEGAL.items())
     page = (folder / "shell.html").read_text(encoding="utf-8")
-    for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug],
+    for key, value in {"{{body}}": (folder / f"{slug}.html").read_text(encoding="utf-8"), "{{title}}": LEGAL[slug], "{{description}}": html_escape(LEGAL_DESC[slug]),
                        "{{nav}}": nav, "{{footer}}": site_footer(__version__, "legal-foot", SITE_URL + "/"), "{{updated}}": LEGAL_UPDATED, "{{email}}": CONTACT_EMAIL,
                        "{{year}}": str(datetime.now().year), "{{v}}": __version__,
                        "{{canonical}}": f"{SITE_URL}/{slug}", "{{site}}": SITE_URL}.items():

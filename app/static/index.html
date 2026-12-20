@@ -113,6 +113,8 @@
 <script>
   // a link straight to an analysis or page ('/#rbd'): start in the app layout, not the landing page
   if (location.hash && location.hash !== '#home') { document.body.classList.remove('home'); document.documentElement.classList.add('deep'); }
+  // returning visitor with drafts: show the home drafts section from the first paint (no layout shift)
+  try { if (Object.keys(localStorage).some(k => k.startsWith('opstat-draft:') && localStorage.getItem(k) !== 'null')) document.documentElement.classList.add('has-drafts'); } catch (e) {}
 </script>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
@@ -208,6 +210,22 @@
     <footer class="dlg-foot">
       <button class="btn ghost" value="cancel">Cancel</button>
       <button class="btn" value="ok" id="uploadOk" autofocus>Insert data</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="shareDlg" class="dlg" aria-labelledby="shareTitle" aria-describedby="shareDesc">
+  <form method="dialog" class="dlg-inner">
+    <header class="dlg-head">
+      <h2 id="shareTitle">Your data travels inside the link</h2>
+      <button class="icon-btn" value="cancel" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </header>
+    <p id="shareDesc">Anyone with this link can see and re-run your data. It is not stored on our server, but the link
+      stays wherever you send it: in chats, link previews and browser history. Share it only with people who may see the data.</p>
+    <p class="small muted">This note is shown once. More in the <a href="/privacy" target="_blank" rel="noopener">Privacy Policy</a>.</p>
+    <footer class="dlg-foot">
+      <button class="btn ghost" value="cancel">Cancel</button>
+      <button class="btn" value="ok" id="shareOk" autofocus>Continue</button>
     </footer>
   </form>
 </dialog>

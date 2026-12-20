@@ -79,7 +79,7 @@ function toast(msg, action = null, opts = {}) {
   }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 8000) : opts.celebrate ? 4200 : 2200);
+  toastTimer = setTimeout(() => { t.hidden = true; }, action ? (action.ms || 6000) : opts.celebrate ? 4200 : 2200);
 }
 
 /* ------------------------------------------------------------------ mascot moments (never inside the numbers or tables) */
@@ -164,6 +164,7 @@ function forgetMyData(btn) {
   btn.dataset.armed = '';
   btn.textContent = 'Forget my data';
   store.wipe('opstat-draft:');
+  document.documentElement.classList.remove('has-drafts');
   store.del(RECENT_KEY);
   store.del(CELEBRATED_KEY);
   try { sessionStorage.clear(); } catch (e) { /* ignore */ }
@@ -446,6 +447,7 @@ function showHome() {
   const first = home.dataset.ssr === '1';           // the server's landing page is already on screen: keep it
   delete home.dataset.ssr;
   if (!first) home.innerHTML = HOME_HTML;
+  document.documentElement.classList.toggle('has-drafts', recent.length > 0);
   if (recent.length) {
     $('#homeRecent', home).innerHTML = `<div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div>`;
   }
@@ -749,10 +751,11 @@ function updateRowPreview() {
   const order = Array.from({ length: shown }, (_, k) => `Row ${k + 1} = ${combo(k)}`).join(', ') + (total > shown ? ', …' : '');
   const legend = letters.map((l, i) => `${l} = ${given[i] || 'factor ' + l} (${levels[i]} levels)`).join(', ');
   const ok = lines.length === total;
-  box.className = 'row-preview' + (ok ? '' : ' warn');
+  const example = ta.value === String(defaults(m)[ta.name] ?? '');   // still the example: a gentle note, not an error
+  box.className = 'row-preview' + (ok ? '' : example ? ' warn soft' : ' warn');
   box.innerHTML = `<b>Row order:</b> ${esc(order)} <span class="muted">(first factor changes slowest)</span><br>
     <span class="muted">${esc(legend)}</span>
-    ${ok ? '' : `<br><b>Check:</b> ${lines.length} row${lines.length === 1 ? '' : 's'} pasted, but ${levels.join(' × ')} = ${total} combinations are expected.`}`;
+    ${ok ? '' : `<br><b>Check:</b> ${lines.length} row${lines.length === 1 ? '' : 's'} pasted, but ${levels.join(' × ')} = ${total} combinations are expected.${example ? ' <button type="button" class="link-btn" data-act="clear-all">Clear example</button>' : ''}`}`;
 }
 
 /** '#template': the standard data sheet — example, rules, columns per design and the downloads. */
@@ -975,6 +978,7 @@ function select(id, { push = true, restore = true } = {}) {
   openNav(false);
   const active = $('.nav-item.active');
   if (active) active.scrollIntoView({ block: 'nearest' });
+  window.scrollTo(0, 0);                              // opened from a long page (home on a phone): start at the form
 }
 
 /* ------------------------------------------------------------------ hash routing, last result, share links */
@@ -1067,6 +1071,16 @@ async function shareUrl() {
   const url = `${location.origin}${location.pathname}#${m.id}?s=${await encodeShare(changed)}`;
   if (url.length > SHARE_MAX) { toast('This data is too large to share as a link. Export the results instead.'); return null; }
   return url;
+}
+
+const SHARE_OK_KEY = 'opstat-share-ok';
+let pendingShare = null;
+/** Share links carry the data: say so once, before the first share. fn runs inside the Continue click, so it is
+ *  still a user gesture (needed to open WhatsApp in a new tab and to copy or share the link). */
+function confirmShareOnce(fn) {
+  if (store.get(SHARE_OK_KEY)) { fn(); return; }
+  pendingShare = fn;
+  $('#shareDlg').showModal();
 }
 
 /** Send the result link to WhatsApp (app on phones, WhatsApp Web on computers) with a short message. */
@@ -1274,6 +1288,8 @@ function alignColumns(ta, rows) {
 /* ------------------------------------------------------------------ run */
 async function run() {
   if (state.running) return;
+  $('#toast').hidden = true;
+  clearTimeout(toastTimer);
   const btn = $('#runBtn');
   const err = $('#err');
   err.innerHTML = '';
@@ -2192,10 +2208,6 @@ function render(res, { scroll = true } = {}) {
       <div class="use-mods">${res.use.modules.filter(id => byId[id]).map(id =>
         `<button class="mini" data-act="use" data-id="${esc(id)}">${esc(byId[id].name)}</button>`).join('')}</div></div>`;
   }
-  if (tables.length > 4) {
-    html += `<nav class="toc" aria-label="Result sections">${res.sections.map((s, i) => s.type === 'table'
-      ? `<a href="#sec${i}">${esc(s.heading.length > 42 ? s.heading.slice(0, 40) + '…' : s.heading)}</a>` : '').join('')}</nav>`;
-  }
   // several characters: one tab per character (plus All); each section carries the tab it belongs to
   const tabs = Array.isArray(res.tabs) && res.tabs.length > 1 ? res.tabs : null;
   const tabOf = s => {
@@ -2207,6 +2219,10 @@ function render(res, { scroll = true } = {}) {
   if (tabs) {
     html += `<div class="char-tabs" role="tablist" aria-label="Characters">${['All', ...tabs].map((t, k) =>
       `<button type="button" role="tab" class="char-tab" id="ctab${k}" data-ctab="${k}" aria-selected="${k === 0}" aria-controls="ctabpanel" tabindex="${k === 0 ? 0 : -1}">${esc(t)}</button>`).join('')}</div>`;
+  }
+  if (tables.length > 4) {
+    html += `<nav class="toc" aria-label="Result sections">${res.sections.map((s, i) => s.type === 'table'
+      ? `<a href="#sec${i}"${tabOf(s)}>${esc(s.heading.length > 42 ? s.heading.slice(0, 40) + '…' : s.heading)}</a>` : '').join('')}</nav>`;
   }
   html += `<div class="bento"${tabs ? ' id="ctabpanel" role="tabpanel" aria-labelledby="ctab0"' : ''}>`;
   res.sections.forEach((s, i) => {
@@ -2266,13 +2282,17 @@ function render(res, { scroll = true } = {}) {
 function setupCharTabs(root) {
   const tabs = $$('.char-tab', root);
   const panel = $('#ctabpanel', root);
+  const toc = $('.toc', root);
+  const off = (el, k) => { const own = el.dataset.tab; return k > 0 && (own === undefined || +own !== k - 1); };
   const show = (k, focus) => {
     tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === k)); t.tabIndex = j === k ? 0 : -1; });
     panel.setAttribute('aria-labelledby', 'ctab' + k);
-    [...panel.children].forEach(el => {
-      const own = el.dataset.tab;
-      el.hidden = k > 0 && (own === undefined || +own !== k - 1);
-    });
+    [...panel.children].forEach(el => { el.hidden = off(el, k); });
+    if (toc) {                                       // the section chips follow the selected character
+      const links = $$('a', toc);
+      links.forEach(a => { a.hidden = off(a, k); });
+      toc.hidden = links.every(a => a.hidden);
+    }
     if (focus) tabs[k].focus();
     layoutBento();
     drawCharts();
@@ -2661,6 +2681,13 @@ function bind() {
   });
 
   document.addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) forgetMyData(b); });
+  $('#shareOk').addEventListener('click', () => {
+    store.set(SHARE_OK_KEY, 1);
+    const fn = pendingShare;
+    pendingShare = null;
+    if (fn) fn();
+  });
+  $('#shareDlg').addEventListener('close', () => { pendingShare = null; });
   const card = $('#formCard');
   card.addEventListener('submit', e => { e.preventDefault(); run(); });
   card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); queueRowPreview(); saveDraft(); });
@@ -2782,8 +2809,8 @@ function bind() {
     if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
     else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n'), 'All results',
       `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join(''));
-    else if (act === 'share') shareLink();
-    else if (act === 'whatsapp') shareWhatsApp(window.open('', '_blank'));
+    else if (act === 'share') confirmShareOnce(shareLink);
+    else if (act === 'whatsapp') confirmShareOnce(() => shareWhatsApp(window.open('', '_blank')));
     else if (act === 'fix-transform') assumptionFix('transform');
     else if (act === 'fix-nonpar') assumptionFix('nonpar');
     else if (act === 'writeup') toggleWriteup(b);

@@ -31,3 +31,17 @@ Thumbs.db
 .env.*
 *.env
 !.env.example
+
+# marketing: commit scripts, manifest and brand.json/logo only; media and renders stay local
+marketing/**/*.mp4
+marketing/**/*.webm
+marketing/**/*.mov
+marketing/**/*.png
+marketing/**/*.jpg
+marketing/**/*.wav
+marketing/**/*.mp3
+marketing/**/*.woff2
+marketing/**/frames/
+marketing/**/node_modules/
+marketing/**/out/
+marketing/brand/fonts/

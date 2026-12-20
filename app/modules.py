@@ -311,26 +311,26 @@ SAMPLE_SPLIT = """42\t44\t41
 50\t49\t52
 56\t55\t58"""
 
-SAMPLE_TRAITS = """52.1\t50.8\t53.0
-48.2\t47.5\t49.1
-55.6\t56.4\t54.9
-45.0\t46.2\t44.1
-58.3\t57.0\t59.2
-50.0\t51.2\t49.4
+SAMPLE_TRAITS = """89.7\t95.2\t93.5
+104.3\t107.5\t106.3
+99.2\t99.3\t99.7
+108.9\t110.9\t109.4
+89.8\t89.3\t87.9
+99.8\t101.7\t101.5
 
-12.1\t11.8\t12.6
-10.2\t10.9\t10.0
-13.5\t13.0\t13.9
-9.8\t10.1\t9.4
-14.2\t13.8\t14.6
-11.6\t11.9\t11.0
+9.4\t10.4\t10.1
+9.8\t10.3\t11.2
+12.6\t13.1\t13.0
+11.3\t9.7\t10.0
+9.9\t9.2\t9.1
+11.8\t11.3\t12.2
 
-30.2\t29.5\t31.0
-26.8\t27.4\t26.0
-34.1\t33.2\t34.8
-24.9\t25.6\t24.0
-36.0\t35.1\t36.9
-29.0\t29.8\t28.4"""
+28.5\t27.5\t27.8
+32.6\t32.0\t32.6
+34.5\t34.6\t33.9
+32.0\t32.5\t31.8
+25.9\t27.5\t26.2
+34.2\t32.7\t34.3"""
 
 EX_TRAITS = "Plant height, Tillers, Yield"
 
@@ -690,7 +690,7 @@ MODULES = [
          desc="Enter the value grid and, separately, the treatment-label grid in the same field layout.",
          help='Paste the observed values as an m x m grid in field layout, and in the second box the treatment letter of every plot in the same layout.',
          fields=[dict(name="data", label="Values (m x m)", type="textarea",
-                      default="10\t12\t14\t11\n13\t15\t10\t12\n15\t11\t12\t14\n12\t13\t15\t10"),
+                      default="21\t21\t32\t23\n28\t30\t25\t23\n32\t24\t22\t28\n20\t16\t26\t27"),
                  dict(name="trt", label="Treatment labels (m x m)", type="textarea",
                       default="A\tB\tC\tD\nB\tC\tD\tA\nC\tD\tA\tB\nD\tA\tB\tC"), METHOD_FIELD],
          run=lambda f: designs.latin_square(parse_matrix(f["data"]),
@@ -789,7 +789,7 @@ MODULES = [
          help="Paste the values as an m x m grid in field layout with * (or NA) for each missing plot, and in the "
               "second box the treatment letter of every plot in the same layout.",
          fields=[dict(name="data", label="Values (m x m, * = missing)", type="textarea",
-                      default="10\t12\t14\t11\n13\t15\t10\t*\n15\t11\t12\t14\n12\t13\t15\t10"),
+                      default="21\t21\t32\t23\n28\t30\t25\t*\n32\t24\t22\t28\n20\t16\t26\t27"),
                  dict(name="trt", label="Treatment labels (m x m)", type="textarea",
                       default="A\tB\tC\tD\nB\tC\tD\tA\nC\tD\tA\tB\nD\tA\tB\tC")],
          run=lambda f: designs.missing_latin(_missing_matrix(f["data"]), _label_grid(f["trt"]))),
@@ -1183,14 +1183,11 @@ MODULES.insert(0, dict(
     run=lambda f: convert.convert(f["data"], f.get("layout", "auto"), f.get("factors", ""),
                                   f.get("reps", ""), f.get("level_names", ""), f.get("chars", ""))))
 
+# the same plots as SAMPLE_TRAITS, as the one-row-per-plot sheet (built from it, so the two never drift apart)
+_TRAIT_BLOCKS = [[row.split("\t") for row in blk.split("\n")] for blk in SAMPLE_TRAITS.split("\n\n")]
 SAMPLE_THESIS = ("Genotype\tReplication\tPlant height\tTillers\tYield\n"
-                 + "\n".join(f"G{g + 1}\t{k + 1}\t{h}\t{t}\t{y}" for g, (hs, ts, ys) in enumerate(zip(
-                     [[52.1, 50.8, 53.0], [48.2, 47.5, 49.1], [55.6, 56.4, 54.9], [45.0, 46.2, 44.1], [58.3, 57.0, 59.2],
-                      [50.0, 51.2, 49.4]],
-                     [[12.1, 11.8, 12.6], [10.2, 10.9, 10.0], [13.5, 13.0, 13.9], [9.8, 10.1, 9.4], [14.2, 13.8, 14.6],
-                      [11.6, 11.9, 11.0]],
-                     [[30.2, 29.5, 31.0], [26.8, 27.4, 26.0], [34.1, 33.2, 34.8], [24.9, 25.6, 24.0], [36.0, 35.1, 36.9],
-                      [29.0, 29.8, 28.4]])) for k, (h, t, y) in enumerate(zip(hs, ts, ys))))
+                 + "\n".join(f"G{g + 1}\t{k + 1}\t" + "\t".join(blk[g][k] for blk in _TRAIT_BLOCKS)
+                             for g in range(len(_TRAIT_BLOCKS[0])) for k in range(len(_TRAIT_BLOCKS[0][0]))))
 
 MODULES.insert(1, dict(
     id="thesis", group="Plant Breeding & Genetics", name="Thesis set (one sheet)",

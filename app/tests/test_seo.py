@@ -136,7 +136,8 @@ def test_examples_match_independent_calculations():
     gp = Example("genparam")
     mg, me = gp.raw("ANOVA", "Yield", "Genotypes"), gp.raw("ANOVA", "Yield", "Error")
     vg, vp_ = (mg - me) / 3, (mg - me) / 3 + me
-    assert gp.raw("Variability", "Yield", "GCV (%)") == pytest.approx(np.sqrt(vg) / 30.15 * 100, rel=2e-4)
+    ym = float(np.mean([float(v) for line in gp.fields["data"].split("\n\n")[-1].splitlines() for v in line.split("\t")]))
+    assert gp.raw("Variability", "Yield", "GCV (%)") == pytest.approx(np.sqrt(vg) / ym * 100, rel=2e-4)
     assert gp.raw("Variability", "Yield", "GA (5%)") == pytest.approx(2.06 * np.sqrt(vp_) * vg / vp_, rel=2e-4)
 
     pw = Example("power")

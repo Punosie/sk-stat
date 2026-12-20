@@ -99,7 +99,8 @@ def test_at_par_follows_the_grouping_letters():
 
 
 def test_non_significant_result_makes_no_significance_claim():
-    res = run("lsd")                             # p = 0.2697
+    # a Latin square whose treatments do not differ (p = 0.2697); the module's own example now differs (p = 0.0007)
+    res = run("lsd", data="10\t12\t14\t11\n13\t15\t10\t12\n15\t11\t12\t14\n12\t13\t15\t10")
     text = results_text(writeup.build(res))
     assert "did not differ significantly" in text
     assert "recorded the highest" not in text and "at par" not in text

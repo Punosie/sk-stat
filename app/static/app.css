@@ -872,3 +872,14 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 /* opened on a link to an analysis ('/#rbd'): the server's landing page stays hidden until app.js routes */
 .deep #home { display: none !important; }
 .deep #formCard[hidden] { display: block !important; }
+
+/* ---- audit 2026-12: stale results, collapsible help, upload note */
+#out.stale > :not(.stale-banner) { opacity: .5; filter: saturate(.6); transition: opacity .2s; }
+.stale-banner { display: flex; gap: 8px; align-items: center; margin: 0 0 12px; padding: 10px 14px; border-radius: 10px;
+  background: var(--accent-soft); border: 1px solid var(--accent-line); font-size: .92rem; }
+.stale-banner svg { width: 18px; height: 18px; flex: none; fill: none; stroke: var(--accent); stroke-width: 2; }
+.help-more { display: inline; }
+.help-more summary { display: inline; cursor: pointer; color: var(--accent); font-weight: 600; text-decoration: underline;
+  text-underline-offset: 2px; }
+.help-more[open] summary { display: block; margin-bottom: 4px; }
+.up-note { margin: 0; font-size: .9rem; color: var(--muted); }

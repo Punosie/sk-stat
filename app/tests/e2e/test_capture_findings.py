@@ -37,7 +37,7 @@ def test_u1_menu_button_on_the_phone_home_page(app_page):
 
 def test_u2_analyse_closes_the_example_toast(app_page):
     open_module(app_page, "rbd")
-    app_page.locator('#modForm .actions [data-act="example-all"]').click()
+    app_page.locator('.tool[data-act="example-all"]').click()
     expect(app_page.locator("#toast")).to_contain_text("Example loaded")
     app_page.locator("#runBtn").click()
     expect(app_page.locator("#out h2")).not_to_be_empty()

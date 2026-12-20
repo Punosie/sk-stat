@@ -315,7 +315,8 @@ def build(res: Any) -> dict:
                          "strip, split-split, missing-plot, many-character and thesis set).")
     method = _method(groups)
     summary = next((t for tb in groups.values() for h, t in tb
-                    if h.startswith("Summary of all characters") and t["columns"][0] == "Character"), None)
+                    if h.startswith(("Summary across characters", "Summary of all characters"))
+                    and t["columns"][0] == "Character"), None)
 
     blocks, first_effects, first_rows = [], None, None
     any_cd = False

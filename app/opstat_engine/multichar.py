@@ -296,11 +296,12 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
         anova += [["Error", dfe, ess, mse, None, None, None], ["Total", N - 1, tss, None, None, None, None]]
         details.append((ch, anova, [[trts[i], int(n_i[i]), means[i], sds[i], ses[i], float(vals[i].min()), float(vals[i].max())]
                                     for i in range(t)], means, n_i, mse, dfe, vals, (t5, t1, sed)))
-    res.table("Summary of all characters", ["Character", "Grand mean", "F cal.", "p-value", "Sig.", "SE(m) ±", "SE(d)",
-                                            "C.D. (5%)", "C.D. (1%)", "C.V. (%)", "t (5%)", "t (1%)", "Error df"], summary)
+    # one summary (it used to be two near-identical tables): the thesis columns first, the working columns after
     res.table("Summary across characters (Mean ± SE(m), C.D., C.V., F, p)",
-              ["Character", "Mean ± SE(m)", "C.D. (5%)", "C.V. (%)", "F cal.", "p-value", "Sig."],
-              [[row[0], f"{row[1]:.4f} ± {row[5]:.4f}", row[7], row[9], row[2], row[3], row[4]] for row in summary])
+              ["Character", "Mean ± SE(m)", "C.D. (5%)", "C.V. (%)", "F cal.", "p-value", "Sig.", "SE(d)", "C.D. (1%)",
+               "t (5%)", "t (1%)", "Error df"],
+              [[row[0], f"{row[1]:.4f} ± {row[5]:.4f}", row[7], row[9], row[2], row[3], row[4], row[6], row[8],
+                row[10], row[11], row[12]] for row in summary])
     res.table("Treatment means ± SE(m)", ["Treatment"] + chars, mean_se)
     res.note("SE(m) = √(EMS/r) and SE(d) = √(2·EMS/r) use the pooled error mean square; C.D. = t × SE(d) with the "
              "table t at the error df (shown as t (5%) and t (1%)). In the per-treatment tables SD is the standard "

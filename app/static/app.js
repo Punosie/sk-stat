@@ -194,8 +194,7 @@ function buildNav(filter = '') {
   const groups = new Map();
   state.modules.forEach(m => {
     if (m.group === TEMPLATE_GROUP) return;                    // pinned at the bottom of the menu instead
-    const hay = `${m.name} ${m.group} ${m.desc}`.toLowerCase();
-    if (q && !hay.includes(q)) return;
+    if (q && !searchScore(m, q)) return;
     if (!groups.has(m.group)) groups.set(m.group, []);
     groups.get(m.group).push(m);
   });
@@ -925,11 +924,47 @@ function startHero() {
   else window.addEventListener('load', () => idle(go), { once: true });
 }
 
+/* ------------------------------------------------------------------ search
+ * One matcher for the home search and the menu: name, section, description, id and keywords (heritability, d2,
+ * DMRT ...). Spelling variants are folded ('t-test' = 't test' = 'ttest', 'C.D.' = 'cd', 'D²' = 'd2'), every word of
+ * the query must match, and a word of 5+ letters may be one letter off ('corelation'). */
+const foldText = s => String(s).toLowerCase().replace(/²/g, '2').replace(/[×]/g, 'x').replace(/[.'’()]/g, '')
+  .replace(/[-–—_/,:;]+/g, ' ').replace(/\s+/g, ' ').trim();
+function editWithin(a, b, k) {
+  if (Math.abs(a.length - b.length) > k) return false;
+  let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    const cur = [i];
+    for (let j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    if (Math.min(...cur) > k) return false;
+    prev = cur;
+  }
+  return prev[b.length] <= k;
+}
+function searchScore(m, q) {
+  const fq = foldText(q);
+  if (!fq) return 1;
+  const hay = m._hay || (m._hay = foldText(`${m.name} ${m.group} ${m.desc} ${m.id} ${m.keywords || ''}`));
+  const compactHay = m._compact || (m._compact = hay.replace(/ /g, ''));
+  const words = m._words || (m._words = hay.split(' '));
+  if (foldText(m.name).includes(fq)) return 4;
+  if (hay.includes(fq) || compactHay.includes(fq.replace(/ /g, ''))) return 3;
+  const toks = fq.split(' ').filter(t => t.length > 1 || fq.length === 1);
+  if (toks.length && toks.every(t => hay.includes(t))) return 2;
+  if (toks.length && toks.every(t => hay.includes(t) || (t.length >= 5 && words.some(w => editWithin(t, w, t.length >= 8 ? 2 : 1))))) return 1;
+  return 0;
+}
+/** Modules matching q, best first (stable within a score). */
+function searchModules(q, mods = state.modules) {
+  return mods.map((m, i) => [m, searchScore(m, q), i]).filter(x => x[1] > 0)
+    .sort((a, b) => b[1] - a[1] || a[2] - b[2]).map(x => x[0]);
+}
+
 function homeSearch(q) {
   const box = $('#homeResults');
   q = q.trim().toLowerCase();
   if (!q) { box.hidden = true; return; }
-  const hits = state.modules.filter(m => `${m.name} ${m.group} ${m.desc}`.toLowerCase().includes(q)).slice(0, 8);
+  const hits = searchModules(q).slice(0, 8);
   box.innerHTML = hits.length
     ? hits.map(m => `<a href="#${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.group)}</small></a>`).join('')
     : `<div class="empty-state sm">${mascot('worried')}<p>No analysis matches. Try another word, or <a href="#which-test">ask which test to use</a>.</p></div>`;
@@ -954,15 +989,13 @@ function select(id, { push = true, restore = true } = {}) {
     <p class="crumb">${esc(m.group)}</p>
     <h2>${esc(m.name)}</h2>
     <p class="desc">${esc(m.desc)}</p>
-    ${m.help ? `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(m.help)}</div></div>` : ''}
+    ${m.help ? helpBox(m.help) : ''}
     <div id="draftSlot"></div>
     <form id="modForm" novalidate>
       ${big.map(fieldHTML).join('')}
       ${small.length ? `<div class="row">${small.map(fieldHTML).join('')}</div>` : ''}
       <div class="actions">
         <button type="submit" class="btn" id="runBtn">${ICON.play}<span>${esc(verb(m)[0])}</span></button>
-        <button type="button" class="btn ghost" data-act="example-all">${ICON.example}Load example</button>
-        <button type="button" class="btn ghost" data-act="clear-all">${ICON.clear}Clear all</button>
         <span class="hint kbd-hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
       </div>
       <div id="err"></div>
@@ -1232,7 +1265,7 @@ function updateStatus(ta) {
   const f = state.current.fields.find(x => 'f_' + x.name === ta.id);
   const text = ta.value.replace(/\r/g, '');
   st.classList.remove('bad');
-  if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here.'; return; }
+  if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here. Typing? Separate values with Tab, a space or a comma (Esc, then Tab, leaves the box).'; return; }
   const lines = text.replace(/^\n+|\n+$/g, '').split('\n');
   const blocks = [];
   let cur = [];
@@ -1290,6 +1323,24 @@ const colLetter = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s =
 function alignColumns(ta, rows) {
   const longest = Math.max(0, ...rows.flat().map(c => c.trim().length));
   ta.style.tabSize = String(Math.min(30, Math.max(8, longest + 2)));
+}
+
+/** "How to arrange your data": the first sentence always shows, the rest opens on request. */
+function helpBox(help) {
+  const cut = help.search(/[.:](\s|$)/);
+  const first = cut > 0 && cut < help.length - 2 ? help.slice(0, cut + 1) : help;
+  const rest = first === help ? '' : help.slice(first.length).trim();
+  return `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(first)}${rest
+    ? ` <details class="help-more"><summary>More layouts</summary>${esc(rest)}</details>` : ''}</div></div>`;
+}
+
+/** Results that no longer match the inputs are dimmed with a note, until the next run replaces them. */
+function markStale() {
+  const out = $('#out');
+  if (!out || out.hidden || !state.lastResult || out.classList.contains('stale')) return;
+  out.classList.add('stale');
+  out.insertAdjacentHTML('afterbegin', `<div class="stale-banner" role="status">${ICON.info}<span>The inputs have
+    changed since these results were made. Press <b>${esc(verb(state.current)[0])}</b> to update them.</span></div>`);
 }
 
 /* ------------------------------------------------------------------ run */
@@ -1367,7 +1418,7 @@ function httpErrorMessage(status, j) {
 
 /** Buttons under an error: re-run, the follow-up analysis the server suggested, and report. */
 function errorButtons(info) {
-  let b = '<button type="button" class="mini" data-err="retry">Retry</button>';
+  let b = !info.status || info.status >= 500 ? '<button type="button" class="mini" data-err="retry">Retry</button>' : '';
   if (info.action && info.action.module) b += `<button type="button" class="mini" data-err="action">${esc(info.action.label || 'Open')}</button>`;
   if (!info.status || info.status >= 500) b += '<button type="button" class="mini" data-err="report">Report this</button>';
   return b;
@@ -2282,6 +2333,7 @@ function render(res, { scroll = true } = {}) {
   html += '</div>';
   html += `<p class="cite-chip"><a class="mini" href="/cite" target="_blank" rel="noopener">How to cite SK Stat</a></p>`;
   out.innerHTML = html;
+  out.classList.remove('stale');
   out.hidden = false;
   if (tabs) setupCharTabs(out);
   layoutBento();
@@ -2539,7 +2591,7 @@ async function startUpload(file, target, sheet = null) {
   state.upload = { file, target, data: j, skipHeader: j.header_guess, skipCol: j.label_col_guess, namesFrom: 'none', hasNames };
   if (state.current.raw || state.current.own_headings || (state.current.long && j.long_guess)) {
     // this module reads headings and label columns itself, so import the sheet unchanged
-    Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false });
+    Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false, keepAll: true });
   } else if (hasNames && !isLabelField(state.current.fields.find(f => f.name === target))) {
     state.upload.namesFrom = j.label_col_guess ? 'col' : j.header_guess ? 'header' : 'none';
   }
@@ -2547,6 +2599,8 @@ async function startUpload(file, target, sheet = null) {
   const dlg = $('#uploadDlg');
   if (!dlg.open) dlg.showModal();
 }
+
+const AUTO_COUNTS = ['t', 'r', 'k'];    // quick-paste counts: left blank, they are read from the sheet
 
 function uploadRows() {
   const u = state.upload;
@@ -2567,8 +2621,13 @@ function renderUpload() {
   if (d.sheets && d.sheets.length > 1) {
     opts.push(`<label>Sheet <select id="upSheet">${d.sheets.map(s => `<option ${s === d.sheet ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select></label>`);
   }
-  opts.push(`<label><input type="checkbox" id="upHeader" ${u.skipHeader ? 'checked' : ''}> First row is a heading — leave it out</label>`);
-  opts.push(`<label><input type="checkbox" id="upCol" ${u.skipCol ? 'checked' : ''}> First column holds labels — leave it out</label>`);
+  if (u.keepAll) {
+    // this analysis reads the heading row and label columns itself: nothing to leave out
+    opts.push('<p class="up-note">Headings and label columns are kept: this analysis reads names, levels and replications from them.</p>');
+  } else {
+    opts.push(`<label><input type="checkbox" id="upHeader" ${u.skipHeader ? 'checked' : ''}> First row is a heading — leave it out</label>`);
+    opts.push(`<label><input type="checkbox" id="upCol" ${u.skipCol ? 'checked' : ''}> First column holds labels — leave it out</label>`);
+  }
   if (u.hasNames) {
     opts.push(`<label>Use as names <select id="upNames">
       <option value="none" ${u.namesFrom === 'none' ? 'selected' : ''}>Don't change names</option>
@@ -2585,8 +2644,8 @@ function renderUpload() {
     ${d.rows.length > 14 ? `<tr><td colspan="${ncol}" class="na">… ${d.rows.length - 14} more rows</td></tr>` : ''}</tbody></table>`;
   const sheetSel = $('#upSheet');
   if (sheetSel) sheetSel.onchange = () => startUpload(u.file, u.target, sheetSel.value);
-  $('#upHeader').onchange = e => { u.skipHeader = e.target.checked; renderUpload(); };
-  $('#upCol').onchange = e => { u.skipCol = e.target.checked; renderUpload(); };
+  if ($('#upHeader')) $('#upHeader').onchange = e => { u.skipHeader = e.target.checked; renderUpload(); };
+  if ($('#upCol')) $('#upCol').onchange = e => { u.skipCol = e.target.checked; renderUpload(); };
   const ns = $('#upNames');
   if (ns) ns.onchange = e => { u.namesFrom = e.target.value; };
 }
@@ -2606,10 +2665,15 @@ function insertUpload() {
     names = [...new Set(names)];
     if (names.length) $('#f_names').value = names.join(', ');
   }
+  // counts typed for the previous data (or the example) would not fit the new sheet; blank means "read from the sheet"
+  const counts = u.keepAll ? AUTO_COUNTS.filter(k => $('#f_' + k) && $('#f_' + k).value) : [];
+  counts.forEach(k => { $('#f_' + k).value = ''; });
   updateStatus(ta);
   saveDraft();
+  markStale();
   const n = body.filter(r => !r.blank).length;
-  toast(`Imported ${n} rows into “${state.current.fields.find(f => f.name === u.target).label}”`);
+  toast(`Imported ${n} rows into “${state.current.fields.find(f => f.name === u.target).label}”`
+    + (counts.length ? ' — treatments, replications and characters will be read from the sheet' : ''));
   ta.focus();
 }
 
@@ -2711,8 +2775,19 @@ function bind() {
   $('#shareDlg').addEventListener('close', () => { pendingShare = null; });
   const card = $('#formCard');
   card.addEventListener('submit', e => { e.preventDefault(); run(); });
-  card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); queueRowPreview(); saveDraft(); });
-  card.addEventListener('change', saveDraft);
+  card.addEventListener('input', e => { if (e.target.matches('textarea')) updateStatus(e.target); queueRowPreview(); saveDraft(); markStale(); });
+  card.addEventListener('change', () => { saveDraft(); markStale(); });
+  // Tab types a tab inside a data box (the column separator Excel uses); Esc and then Tab moves on as usual
+  card.addEventListener('keydown', e => {
+    const ta = e.target;
+    if (!ta.matches || !ta.matches('textarea')) return;
+    if (e.key === 'Escape') { ta.dataset.tabOut = '1'; return; }
+    if (e.key !== 'Tab' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) { delete ta.dataset.tabOut; return; }
+    if (ta.dataset.tabOut) { delete ta.dataset.tabOut; return; }
+    e.preventDefault();
+    ta.setRangeText('\t', ta.selectionStart, ta.selectionEnd, 'end');
+    ta.dispatchEvent(new Event('input', { bubbles: true }));
+  });
   card.addEventListener('click', e => {
     const li = e.target.closest('.pick-list [role=option]');
     if (li) { choosePick(li); return; }
@@ -2735,6 +2810,7 @@ function bind() {
     } else if (act === 'clear-all') {
       const prev = getValues();
       clearAll(m);
+      markStale();
       toast('Cleared.', { label: 'Undo', run: () => {
         if (state.current !== m) return;
         setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft(); toast('Restored');

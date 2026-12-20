@@ -652,3 +652,50 @@ def test_diallel_rejects_incomplete_or_foreign_entries(client):
     assert r.status_code == 400 and "Missing entries" in r.json()["detail"]
     r = client.post("/api/analyze/diallel", json={"fields": {"data": "1\t1\t5\t6\t7\t8\n" + text, "p": "6", "method": "4"}})
     assert r.status_code == 400 and "does not belong" in r.json()["detail"]
+
+
+# ---- several characters pasted as grid blocks (one block per character, blank line between) -------------------
+def _block(name, rows):
+    return name + "\n" + tsv(rows)
+
+
+def test_split_split_two_characters_gomez(analyze):
+    """Gomez & Gomez rice yield (t/ha) and its log, pasted as two blocks: each character's ANOVA, C.V. and C.D.
+    match an independent statsmodels fit of that character alone."""
+    s, rows = _splitsplit_rows()
+    s["logy"] = np.log(s["yield"]).round(4)          # as pasted from a sheet
+    log_rows = [g.sort_values("rep")["logy"].tolist() for _, g in s.groupby(["nitro", "m", "gen"])]
+    data = _block("Grain yield", rows) + "\n\n" + _block("Log yield", log_rows)
+    res = analyze("splitsplit", data=data, a=5, b=3, c=3, names="N, M, V", method="lsd")
+    assert res["title"].endswith("2 characters")
+    terms = [("Replications", "C(rep)"), ("Main plot", "C(nitro)"), ("Error (a)", "C(rep):C(nitro)"),
+             ("Sub plot", "C(m)"), ("N x M", "C(nitro):C(m)"), ("Error (b)", "C(rep):C(nitro):C(m)"),
+             ("Sub-sub", "C(gen)"), ("N x V", "C(nitro):C(gen)"), ("M x V", "C(m):C(gen)"),
+             ("N x M x V", "C(nitro):C(m):C(gen)"), ("Error (c)", "Residual")]
+    for name, y in (("Grain yield", "yield"), ("Log yield", "logy")):
+        a = anova(SS_FORMULA.replace("Q('yield')", f"Q('{y}')"), s)
+        for lab, term in terms:
+            assert cell(res, f"{name}: ANOVA", lab, "SS") == approx(a.loc[term, "sum_sq"], rel=1e-9), (name, lab)
+            assert cell(res, f"{name}: ANOVA", lab, "df") == a.loc[term, "df"], (name, lab)
+        ec, dfc = a.loc["Residual", "mean_sq"], a.loc["Residual", "df"]
+        assert cell(res, f"{name}: ANOVA", "Sub-sub", "F cal.") == approx(a.loc["C(gen)", "mean_sq"] / ec)
+        assert cell(res, f"{name}: SE and C.D.", "V at same N x M", "C.D. (5%)") == \
+            approx(stats.t.ppf(0.975, dfc) * math.sqrt(2 * ec / 3))
+        gm = table(res, f"{name}: General")["rows"][0][0]
+        assert gm == approx(s[y].mean())
+        assert table(res, f"{name}: General")["rows"][0][3] == approx(100 * math.sqrt(ec) / s[y].mean())
+
+
+def test_split_plot_two_characters_yates_oats(analyze):
+    """Yates (1935) oats yield (published SS) and its square root, pasted as two blocks."""
+    oa = load("Oats").sort_values(["Variety", "nitro", "Block"])
+    oa["sqrty"] = np.sqrt(oa["yield"]).round(4)
+    rows = lambda col: [g.sort_values("Block")[col].tolist() for _, g in oa.groupby(["Variety", "nitro"])]
+    data = _block("Yield", rows("yield")) + "\n\n" + _block("Root yield", rows("sqrty"))
+    res = analyze("split", data=data, a=3, b=4, names="Variety, Nitrogen", method="lsd")
+    for src, ss in OATS_PUBLISHED.items():
+        assert cell(res, "Yield: ANOVA", src, "SS") == pytest.approx(ss, abs=0.01)
+    a = anova("sqrty ~ C(Block) + C(Variety) + C(Block):C(Variety) + C(nitro) + C(Variety):C(nitro)", oa)
+    for lab, term in [("Replications", "C(Block)"), ("Main plot", "C(Variety)"), ("Error (a)", "C(Block):C(Variety)"),
+                      ("Sub plot", "C(nitro)"), ("Variety x", "C(Variety):C(nitro)"), ("Error (b)", "Residual")]:
+        assert cell(res, "Root yield: ANOVA", lab, "SS") == approx(a.loc[term, "sum_sq"], rel=1e-9), lab

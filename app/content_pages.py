@@ -93,6 +93,12 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.6", "20 December 2026", [
+        "Several characters in one go in the table layout too: paste one table per character (plant height, bolls per "
+        "plant, yield ...), each under a line with its name and a blank line between them, and get one tab per "
+        "character. Works in CRD, RBD, factorial, split plot, strip plot, split-split plot, RBD with missing plots, "
+        "one- and two-way ANOVA, Kruskal-Wallis and Friedman.",
+    ]),
     ("0.5.5", "19 December 2026", [
         "AI assistants can now find and use SK Stat: an MCP server, an agent skill, API and AI catalogues, and pages "
         "served as markdown when an assistant asks for it.",

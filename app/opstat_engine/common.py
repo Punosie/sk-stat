@@ -1,6 +1,7 @@
 """Shared helpers: result builder, parsing, significance formatting."""
 from __future__ import annotations
 
+import contextvars
 import math
 from collections.abc import Iterable
 from typing import Any
@@ -192,8 +193,15 @@ def t_crit(alpha: float, df: float) -> float:
     return float(stats.t.ppf(1 - alpha / 2, df))
 
 
+# Rows and columns removed in front of the numbers (a heading row, a label column) by strip_headings, so that cell
+# names in messages point at the cell as the user pasted it. Set per request; analyses that strip nothing leave (0, 0).
+CELL_OFFSET: contextvars.ContextVar[tuple[int, int]] = contextvars.ContextVar("cell_offset", default=(0, 0))
+
+
 def cell_ref(row: int, col: int) -> str:
     """Excel-style cell name for a 1-based row and column of the pasted data: (3, 2) -> 'B3'."""
+    dr, dc = CELL_OFFSET.get()
+    row, col = row + dr, col + dc
     letters = ""
     while col > 0:
         col, rem = divmod(col - 1, 26)
@@ -203,11 +211,15 @@ def cell_ref(row: int, col: int) -> str:
 
 def to_number(c: str, row: int, col: int) -> float:
     try:
-        return float(c)
+        v = float(c)
     except ValueError:
         raise ValueError(f"Cell {cell_ref(row, col)} contains '{c}', which is not a number. Every value in the data "
                          "must be a number: mark a missing plot with * or leave it blank, and keep headings and "
                          "labels in the first row and first column only.") from None
+    if not math.isfinite(v):
+        raise ValueError(f"Cell {cell_ref(row, col)} contains '{c}', which is not a usable number (infinite, or too "
+                         "large to calculate with). Check that cell; mark a missing plot with * or leave it blank.")
+    return v
 
 
 def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:
@@ -228,10 +240,11 @@ def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:
         vals = []
         for j, c in enumerate(cells, 1):
             c = c.strip()
-            if c == "":
+            if c == "" or c.lower() in MISSING_MARKS:
                 if allow_ragged:
                     continue
-                raise ValueError(f"Cell {cell_ref(i, j)} is empty. Every cell of this table needs a value. If a plot is "
+                shown = "is empty" if c == "" else f"is marked missing ('{c}')"
+                raise ValueError(f"Cell {cell_ref(i, j)} {shown}. Every cell of this table needs a value. If a plot is "
                                  "missing, use the 'with missing plots' analysis or CRD (unequal replication).")
             vals.append(to_number(c, i, j))
         if vals:
@@ -243,9 +256,14 @@ def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:
     if not allow_ragged and len({len(r) for r in rows}) != 1:
         counts = [len(r) for r in rows]
         usual = max(set(counts), key=counts.count)
-        bad = next(i for i, n in enumerate(counts, 1) if n != usual)
-        raise ValueError(f"Row {bad} has {counts[bad - 1]} values but most rows have {usual}. Every row needs the "
-                         "same number of values (one per column); check for a missing or extra cell in that row.")
+        if counts.count(usual) * 2 > len(counts):               # a clear majority: name the first row that differs
+            bad = next(i for i, n in enumerate(counts, 1) if n != usual)
+            raise ValueError(f"Row {bad + CELL_OFFSET.get()[0]} has {counts[bad - 1]} values but most rows have "
+                             f"{usual}. Every row needs the same number of values (one per column); check for a "
+                             "missing or extra cell in that row.")
+        shown = ", ".join(f"row {i + CELL_OFFSET.get()[0]}: {n}" for i, n in enumerate(counts[:8], 1))
+        raise ValueError(f"The rows have different numbers of values ({shown}{' ...' if len(counts) > 8 else ''}). "
+                         "Every row needs the same number of values (one per column).")
     return rows
 
 
@@ -267,10 +285,23 @@ def parse_blocks(text: str) -> list[list[list[float]]]:
     return blocks
 
 
+LABEL_KIND = {"T": "treatments", "G": "genotypes", "Var": "variables", "X": "variables", "Trait": "characters",
+              "Character ": "characters", "L": "lines", "P": "parents", "Group ": "groups", "Column ": "columns"}
+
+
 def labels(prefix: str, n: int, given: list[str] | None = None) -> list[str]:
-    if given and len(given) == n:
-        return list(given)
-    return [f"{prefix}{i + 1}" for i in range(n)]
+    """n names: the ones given, or prefix1, prefix2 ... when none are given. A list of the wrong length is an error
+    rather than silently replaced, so the results never carry names the user did not mean (or lose the ones they
+    typed)."""
+    if not given:
+        return [f"{prefix}{i + 1}" for i in range(n)]
+    if len(given) != n:
+        kind = LABEL_KIND.get(prefix, "items")
+        shown = ", ".join(given[:6]) + (" ..." if len(given) > 6 else "")
+        raise ValueError(f"{len(given)} names were given ({shown}) but the data has {n} {kind}. Give one name per "
+                         f"{kind[:-1] if kind.endswith('s') else kind}, separated by commas, or leave the names box "
+                         "empty to use " + f"{prefix.strip()}1, {prefix.strip()}2 ...")
+    return list(given)
 
 
 MISSING_MARKS = {"", "*", "na", "nan", "-", ".", "?"}
@@ -317,5 +348,6 @@ def strip_headings(text: str) -> tuple[str, list[str] | None, list[str] | None]:
         if b == 0:
             header = list(head[first:]) if head else None
             labels_ = [r[0] for r in rows] if lab else None
+            CELL_OFFSET.set((1 if head else 0, first))
         out.append("\n".join(sep.join(r[first:]) for r in rows))
     return "\n\n".join(out), header, labels_

@@ -57,6 +57,10 @@ def test_module_variants(client, mid):
         if (mid, tag) in DATA_DEPENDENT and r.status_code == 400:
             assert r.json()["detail"].startswith("Input problem")
             continue
+        if tag == "one name" and r.status_code == 400:
+            # a names list that does not fit the data is refused with a message, never silently replaced (audit L2)
+            assert r.json()["detail"].startswith("Input problem") and "names were given" in r.json()["detail"]
+            continue
         assert r.status_code == 200, f"{mid} [{tag}]: HTTP {r.status_code} {r.text[:300]}"
         assert not list(_bad_values(r.json())), f"{mid} [{tag}]: NaN/inf in output"
 

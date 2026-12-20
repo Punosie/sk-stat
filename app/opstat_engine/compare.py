@@ -258,3 +258,20 @@ def compare_means(names, means, ms_error, df_error, r, method="lsd", alpha=0.05,
 
 
 METHOD_LABEL = {"lsd": "LSD / C.D.", "dmrt": "Duncan's Multiple Range Test", "tukey": "Tukey's HSD"}
+
+
+NOT_SEPARATED = "—"                      # not separated: shown instead of letters
+
+
+def protect(rows, p):
+    """Protected comparison: when the treatment F test is not significant at 5% the means are not separated, as in
+    Indian agricultural theses (C.D. reported as NS); every group shows a dash instead of unprotected letters."""
+    if p is None or p < 0.05:
+        return rows, False
+    return [[r[0], r[1], NOT_SEPARATED] + list(r[3:]) for r in rows], True
+
+
+def protect_note(res, p, what="Treatments"):
+    res.note(f"{what} do not differ significantly in the ANOVA (F test p = {p:.4f}), so the means are not separated: "
+             "report the C.D. as NS. Letters from an LSD, DMRT or Tukey test after a non-significant F would be "
+             "unprotected comparisons.", "Note")

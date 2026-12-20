@@ -68,3 +68,71 @@ def test_feedback_has_a_ceiling_per_instance(client, monkeypatch, tmp_path):
     r = client.post("/api/feedback", json={"kind": "feedback", "message": "A perfectly fine message.", "consent": True},
                     headers={"x-forwarded-for": "203.0.113.50"})
     assert r.status_code == 429
+
+
+# ---------------------------------------------------------------- logic
+def run(mid, **fields):
+    m = BY_ID[mid]
+    f = {x["name"]: str(x.get("default", "")) for x in m["fields"]}
+    f.update(fields)
+    return m["run"](f).to_dict()
+
+
+def test_means_are_not_separated_when_treatment_f_is_not_significant():
+    """L1: the quick-paste example's Grain (F p = 0.1265) gave letters a/ab/b while the write-up said 'not
+    significant'. The protected rule shows no letters and says so; Straw (p = 0.0055) keeps its letters."""
+    res = run("multichar")
+    tables = {s["heading"]: s for s in res["sections"] if s["type"] == "table"}
+    grain = next(v for k, v in tables.items() if k.startswith("Grain: mean comparison"))
+    straw = next(v for k, v in tables.items() if k.startswith("Straw: mean comparison"))
+    assert {r[2] for r in grain["rows"]} == {"—"}
+    assert {r[2] for r in straw["rows"]} == {"a", "b"}
+    notes = " ".join(s["text"] for s in res["sections"] if s["type"] == "note")
+    assert "Grain: treatments do not differ significantly" in notes and "p = 0.1265" in notes
+
+
+def test_rbd_protects_its_mean_comparison_too():
+    """L1 for the one-factor designs: identical treatment means in every block give F p ~ 1."""
+    res = run("rbd", data="10\t12\t11\n10.5\t11.5\t11\n10\t12\t11.2", method="lsd")
+    comp = next(s for s in res["sections"] if s["type"] == "table" and s["heading"].startswith("Mean comparison"))
+    assert {r[2] for r in comp["rows"]} == {"—"}
+
+
+def test_wrong_number_of_names_is_an_error():
+    """L2: four names for three treatments were silently replaced by T1, T2, T3."""
+    import pytest
+    with pytest.raises(ValueError, match="4 names were given .* but the data has 3 treatments"):
+        run("rbd", data="25\t26\t24\n28\t27\t29\n22\t23\t21", names="A, B, C, D")
+
+
+def test_cell_names_count_the_heading_row_and_label_column():
+    """L3: after the heading row and label column are taken off, a bad cell is still named where the user sees it."""
+    import pytest
+    from opstat_engine.common import CELL_OFFSET, parse_matrix, strip_headings
+    token = CELL_OFFSET.set((0, 0))
+    try:
+        text, head, labs = strip_headings("Trt\tR1\tR2\nA\t1\t2\nB\t3\t4,5\nC\t5\t6")
+        assert head == ["R1", "R2"] and labs == ["A", "B", "C"]
+        with pytest.raises(ValueError, match="Cell C3 contains '4;5'"):
+            parse_matrix(text.replace("\t4,5", "\t4;5"))
+    finally:
+        CELL_OFFSET.reset(token)
+
+
+def test_ragged_rows_without_a_majority_list_the_counts():
+    """L4: rows of 3, 2 and 4 values used to say 'most rows have 2'."""
+    import pytest
+    from opstat_engine.common import parse_matrix
+    with pytest.raises(ValueError, match=r"different numbers of values \(row 1: 3, row 2: 2, row 3: 4\)"):
+        parse_matrix("1\t2\t3\n4\t5\n7\t8\t9\t10")
+
+
+def test_home_section_cards_add_up_to_the_total():
+    """L6: the cards showed 47 analyses under 'Browse all 48 analyses'."""
+    import re
+
+    from home_page import home_html
+    html = home_html()
+    total = int(re.search(r"Browse all (\d+) analyses", html).group(1))
+    cards = sum(int(n) for n in re.findall(r'class="cat-more">(\d+) analys[ie]s', html))
+    assert cards == total == len(BY_ID)

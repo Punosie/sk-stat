@@ -11,7 +11,7 @@ from scipy import stats
 
 from . import longform
 from .common import Result, clean_ss, labels, sig_mark, t_crit
-from .compare import METHOD_LABEL, compare_means
+from .compare import METHOD_LABEL, compare_means, protect, protect_note
 
 TRT_WORDS = ("treat", "trt", "variety", "varieties", "genotype", "entry", "entries", "line", "cultivar", "hybrid",
              "accession", "germplasm")
@@ -322,7 +322,11 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
             res.table(f"{ch}: pairwise t-tests (pooled error)", ["Pair", "Difference", "SE(d)", "t value", "p-value", "Sig."], prs)
         if method and method != "none":
             rows, _ = compare_means(trts, list(means), mse, dfe, t / (1 / n_i).sum(), method, reps=[int(x) for x in n_i])
+            p_trt = anova[-3][5] if isinstance(anova[-3][5], float) and not math.isnan(anova[-3][5]) else None
+            rows, ns = protect(rows, p_trt)
             res.table(f"{ch}: mean comparison — {METHOD_LABEL[method]}", ["Treatment", "Mean", "Group"], rows)
+            if ns:
+                protect_note(res, p_trt, f"{ch}: treatments")
         res.chart("bars", f"{ch}: treatment means ± SE", {
             "ylabel": ch, "err_label": "Mean ± SE",
             "groups": [{"name": trts[i], "mean": float(means[i]),

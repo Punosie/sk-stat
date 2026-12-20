@@ -308,7 +308,9 @@ function openFeedback(kind = 'feedback', prefill = '') {
   const radio = $(`#feedbackForm input[name=kind][value="${kind}"]`) || $('#feedbackForm input[name=kind][value=feedback]');
   radio.checked = true;
   updateFeedbackPrompt();
-  $('#fbModule').textContent = state.current ? state.current.name : 'home page';
+  // only an open analysis is sent as context; elsewhere (home, the test chooser) the option is hidden, not mislabelled
+  $('#fbModule').textContent = state.current ? state.current.name : '';
+  $('#fbContext').closest('.fb-ctx').hidden = !state.current;
   dlg.showModal();
   dlg.dataset.opened = String(Date.now());
   if (prefill) $('#fbMessage').value = prefill;

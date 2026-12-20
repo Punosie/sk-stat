@@ -25,6 +25,8 @@ GROUP_ICON = {
     "Planning, Simulation & 3D": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
 }
 GROUP_DESC = {
+    "Data Sheet & Template": "Bring data in any layout (Prism grouped table, characters side by side) into the standard "
+                             "one-row-per-plot sheet that every design reads.",
     "Basic Statistics": "Describe your data and run the everyday tests: t-tests, chi-square, correlation, regression "
                         "and transformations.",
     "Experimental Designs": "ANOVA for field and lab trials — CRD, RBD, Latin square, factorial, split and strip plots, "
@@ -77,6 +79,10 @@ def module_card(m: dict) -> str:
             f'<span class="mod-txt"><b>{esc(m["name"])}</b><small>{esc(desc)}</small></span></a>')
 
 
+def _count(n: int) -> str:
+    return f"{n} analysis" if n == 1 else f"{n} analyses"
+
+
 def home_html() -> str:
     mods = catalog()
     by_id = {m["id"]: m for m in mods}
@@ -85,8 +91,8 @@ def home_html() -> str:
     cats = "".join(
         f'<a class="cat-card" href="#section/{group_slug(g)}"><span class="cat-ic">{_icon(g)}</span>'
         f'<span class="cat-txt"><b>{esc(g)}</b><small>{esc(GROUP_DESC.get(g, ""))}</small>'
-        f'<span class="cat-more">{sum(m["group"] == g for m in mods)} analyses →</span></span></a>'
-        for g in groups if g != TEMPLATE_GROUP)
+        f'<span class="cat-more">{_count(sum(m["group"] == g for m in mods))} →</span></span></a>'
+        for g in groups)                     # every section, so the cards add up to the "Browse all" count
     return f"""
     <div class="hero">
       <div class="hero-text">

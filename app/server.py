@@ -40,6 +40,7 @@ from home_page import home_html
 from modules import BY_ID, catalog, explain_error_action
 from og_image import render as render_og
 from opstat_engine import __version__, writeup
+from opstat_engine.common import CELL_OFFSET
 from opstat_engine.limits import check_text_size
 from pydantic import BaseModel
 from seo_guides import CONTENT_UPDATED, GUIDE
@@ -628,6 +629,7 @@ def analyze(module_id: str, req: AnalyzeRequest):
     mod = BY_ID.get(module_id)
     if not mod:
         raise HTTPException(404, f"Unknown module {module_id}")
+    CELL_OFFSET.set((0, 0))                    # cell names in messages count from the top-left of this request's data
     for value in req.fields.values():
         try:
             check_text_size(value)

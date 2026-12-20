@@ -19,7 +19,7 @@ from scipy import stats
 
 from .assumptions import add_assumption_checks, tukey_nonadditivity
 from .common import Result, clean_ss, f_test, labels, sig_mark, t_crit
-from .compare import METHOD_LABEL, compare_means, letter_groups, srange_cdf, srange_ppf
+from .compare import METHOD_LABEL, compare_means, letter_groups, protect, protect_note, srange_cdf, srange_ppf
 
 
 # ---------------------------------------------------------------- helpers
@@ -63,10 +63,27 @@ def _se_cd_row(label, sed, df, sem=None):
 SE_COLS = ["Comparison", "SE(m) ±", "SE(d)", "C.D. (5%)", "C.D. (1%)", "Error df"]
 
 
+def treatment_p(res) -> float | None:
+    """The p value of the Treatments row of the latest ANOVA table in res (None when there is none)."""
+    for sec in reversed(res.sections):
+        if sec.get("type") == "table" and "ANOVA" in sec.get("heading", ""):
+            for row in sec["rows"]:
+                if str(row[0]).strip() == "Treatments" and len(row) > 5:
+                    try:
+                        p = float(row[5])
+                    except (TypeError, ValueError):
+                        return None
+                    return None if math.isnan(p) else p
+            return None
+    return None
+
+
 def _add_comparison(res, names, means, mse, dfe, r, method, reps=None, label="Treatment"):
     if not method or method == "none":
         return
     rows, info = compare_means(names, means, mse, dfe, r, method, reps=reps)
+    p = treatment_p(res)
+    rows, ns = protect(rows, p)
     unequal = reps is not None and len(set(reps)) > 1
     title = {"tukey": "Tukey-Kramer", "dmrt": "DMRT (Kramer's extension)", "lsd": "pairwise LSD"}[method] if unequal \
         else METHOD_LABEL[method]
@@ -76,7 +93,10 @@ def _add_comparison(res, names, means, mse, dfe, r, method, reps=None, label="Tr
                   + (" / √2" if method != "lsd" else "") + ")", info[1], info[0])
     elif method == "dmrt":
         res.table("DMRT critical ranges", ["p (means spanned)", "Critical range"], info)
-    res.note("Means sharing a common letter do not differ significantly at 5%.")
+    if ns:
+        protect_note(res, p)
+    else:
+        res.note("Means sharing a common letter do not differ significantly at 5%.")
 
 
 # ---------------------------------------------------------------- CRD

@@ -422,9 +422,17 @@ def _slice_comparison(res, method, title, outer_label, outer_names, level_label,
     return True
 
 
-def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), method: str = "lsd") -> Result:
+def _level_labels(level_names, names, dims):
+    """Labels of each factor's levels: the names read from the sheet when given, else A1, A2, ... ."""
+    if level_names and len(level_names) == len(dims) and all(len(l) == n for l, n in zip(level_names, dims)):
+        return [[str(x) for x in l] for l in level_names]
+    return [[f"{nm}{k + 1}" for k in range(n)] for nm, n in zip(names, dims)]
+
+
+def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), method: str = "lsd",
+               level_names: list[list[str]] | None = None) -> Result:
     """Split plot in RBD. Rows = main x sub combinations, main factor (A) varying slowest
-    (A1B1, A1B2, ..., A1Bb, A2B1, ...); columns = replications."""
+    (A1B1, A1B2, ..., A1Bb, A2B1, ...); columns = replications. level_names labels each factor's levels."""
     Y = np.asarray(matrix, float)
     if Y.shape[0] != a * b:
         raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} levels need {a * b} rows (one row per "
@@ -445,6 +453,7 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     df_ea, df_eb = (r - 1) * (a - 1), a * (b - 1) * (r - 1)
     Ea, Eb = ea_ss / df_ea, eb_ss / df_eb
     A, B = names
+    la, lb = _level_labels(level_names, names, (a, b))
     res = Result("Split Plot Design (main plots in RBD)")
     res.table("ANOVA", ANOVA_COLS, _anova_rows([
         ("Replications", r - 1, rep_ss, (Ea, df_ea)),
@@ -473,33 +482,35 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     add_assumption_checks(res, arr - fitted, list(Y),
                           note="Residuals are those of Error (b), the sub-plot stratum; groups for the variance "
                                "tests are the main x sub combinations.")
-    res.table(f"Means {A} x {B}", [f"{A} \\ {B}"] + [f"{B}{j + 1}" for j in range(b)] + [f"Mean {A}"],
-              [[f"{A}{i + 1}"] + list(mAB[i]) + [mAB[i].mean()] for i in range(a)] +
+    res.table(f"Means {A} x {B}", [f"{A} \\ {B}"] + list(lb) + [f"Mean {A}"],
+              [[la[i]] + list(mAB[i]) + [mAB[i].mean()] for i in range(a)] +
               [[f"Mean {B}"] + list(mAB.mean(axis=0)) + [gm]])
     if method and method != "none":
-        rows, _ = compare_means([f"{A}{i + 1}" for i in range(a)], list(mAB.mean(axis=1)), Ea, df_ea, r * b, method)
+        rows, _ = compare_means(list(la), list(mAB.mean(axis=1)), Ea, df_ea, r * b, method)
         res.table(f"{METHOD_LABEL[method]} — {A} (Error a)", [A, "Mean", "Group"], rows)
-        rows, _ = compare_means([f"{B}{j + 1}" for j in range(b)], list(mAB.mean(axis=0)), Eb, df_eb, r * a, method)
+        rows, _ = compare_means(list(lb), list(mAB.mean(axis=0)), Eb, df_eb, r * a, method)
         res.table(f"{METHOD_LABEL[method]} — {B} (Error b)", [B, "Mean", "Group"], rows)
         # interaction: B compared within each level of A uses Error (b) with r replications
         for i in range(a):
-            rows, _ = compare_means([f"{B}{j + 1}" for j in range(b)], list(mAB[i]), Eb, df_eb, r, method)
-            res.table(f"{METHOD_LABEL[method]} — {B} within {A}{i + 1} (Error b)", [B, "Mean", "Group"], rows)
+            rows, _ = compare_means(list(lb), list(mAB[i]), Eb, df_eb, r, method)
+            res.table(f"{METHOD_LABEL[method]} — {B} within {la[i]} (Error b)", [B, "Mean", "Group"], rows)
         # A within each level of B mixes both errors; only the weighted-t C.D. (LSD) is defined
         if method == "lsd":
             cd = tw * sed_ab
             for j in range(b):
                 tags = letter_groups(list(mAB[:, j]), lambda p: cd)
-                rows = sorted([[f"{A}{i + 1}", mAB[i, j], tags[i]] for i in range(a)], key=lambda x: -x[1])
-                res.table(f"LSD — {A} within {B}{j + 1} (weighted t, C.D. = {cd:.4f})", [A, "Mean", "Group"], rows)
+                rows = sorted([[la[i], mAB[i, j], tags[i]] for i in range(a)], key=lambda x: -x[1])
+                res.table(f"LSD — {A} within {lb[j]} (weighted t, C.D. = {cd:.4f})", [A, "Mean", "Group"], rows)
     res.data("Ea", Ea)
     res.data("Eb", Eb)
     return res
 
 
 # ---------------------------------------------------------------- strip plot
-def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), method: str = "lsd") -> Result:
-    """Strip plot (split block) in RBD. Same layout as split plot: rows A1B1..A1Bb, A2B1...; cols reps."""
+def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), method: str = "lsd",
+               level_names: list[list[str]] | None = None) -> Result:
+    """Strip plot (split block) in RBD. Same layout as split plot: rows A1B1..A1Bb, A2B1...; cols reps.
+    level_names labels each factor's levels."""
     Y = np.asarray(matrix, float)
     if Y.shape[0] != a * b:
         raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} levels need {a * b} rows (one row per "
@@ -519,6 +530,7 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     dfa, dfb, dfc = (r - 1) * (a - 1), (r - 1) * (b - 1), (r - 1) * (a - 1) * (b - 1)
     Ea, Eb, Ec = ea_ss / dfa, eb_ss / dfb, ec_ss / dfc
     A, B = names
+    la, lb = _level_labels(level_names, names, (a, b))
     res = Result("Strip Plot (Split Block) Design")
     res.table("ANOVA", ANOVA_COLS, _anova_rows([
         ("Replications", r - 1, R_ss, (Ea, dfa)),
@@ -544,25 +556,25 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %", "C.V.(c) %"],
               [[gm] + [math.sqrt(e) / gm * 100 for e in (Ea, Eb, Ec)]])
     mAB = arr.mean(axis=2)
-    res.table(f"Means {A} x {B}", [f"{A} \\ {B}"] + [f"{B}{j + 1}" for j in range(b)] + [f"Mean {A}"],
-              [[f"{A}{i + 1}"] + list(mAB[i]) + [mAB[i].mean()] for i in range(a)] +
+    res.table(f"Means {A} x {B}", [f"{A} \\ {B}"] + list(lb) + [f"Mean {A}"],
+              [[la[i]] + list(mAB[i]) + [mAB[i].mean()] for i in range(a)] +
               [[f"Mean {B}"] + list(mAB.mean(axis=0)) + [gm]])
     if method and method != "none":
-        rows, _ = compare_means([f"{A}{i + 1}" for i in range(a)], list(mAB.mean(axis=1)), Ea, dfa, r * b, method)
+        rows, _ = compare_means(list(la), list(mAB.mean(axis=1)), Ea, dfa, r * b, method)
         res.table(f"{METHOD_LABEL[method]} — {A} (Error a)", [A, "Mean", "Group"], rows)
-        rows, _ = compare_means([f"{B}{j + 1}" for j in range(b)], list(mAB.mean(axis=0)), Eb, dfb, r * a, method)
+        rows, _ = compare_means(list(lb), list(mAB.mean(axis=0)), Eb, dfb, r * a, method)
         res.table(f"{METHOD_LABEL[method]} — {B} (Error b)", [B, "Mean", "Group"], rows)
         # Within-level comparisons mix Error (c) with Error (a) or (b); only the weighted-t C.D. is defined
         if method == "lsd":
             cd3, cd4 = t3[0] * sed3, t4[0] * sed4
             for i in range(a):
                 tags = letter_groups(list(mAB[i]), lambda p: cd3)
-                rows = sorted([[f"{B}{j + 1}", mAB[i, j], tags[j]] for j in range(b)], key=lambda x: -x[1])
-                res.table(f"LSD — {B} within {A}{i + 1} (weighted t, C.D. = {cd3:.4f})", [B, "Mean", "Group"], rows)
+                rows = sorted([[lb[j], mAB[i, j], tags[j]] for j in range(b)], key=lambda x: -x[1])
+                res.table(f"LSD — {B} within {la[i]} (weighted t, C.D. = {cd3:.4f})", [B, "Mean", "Group"], rows)
             for j in range(b):
                 tags = letter_groups(list(mAB[:, j]), lambda p: cd4)
-                rows = sorted([[f"{A}{i + 1}", mAB[i, j], tags[i]] for i in range(a)], key=lambda x: -x[1])
-                res.table(f"LSD — {A} within {B}{j + 1} (weighted t, C.D. = {cd4:.4f})", [A, "Mean", "Group"], rows)
+                rows = sorted([[la[i], mAB[i, j], tags[i]] for i in range(a)], key=lambda x: -x[1])
+                res.table(f"LSD — {A} within {lb[j]} (weighted t, C.D. = {cd4:.4f})", [A, "Mean", "Group"], rows)
         else:
             res.note(f"Comparisons of {B} within {A} and {A} within {B} involve two error terms; use the "
                      "weighted-t C.D. in the SE table (or choose LSD) for those.")
@@ -572,10 +584,10 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
 
 # ---------------------------------------------------------------- split-split plot
 def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("A", "B", "C"),
-                     method: str = "lsd", simple: str = "bac") -> Result:
+                     method: str = "lsd", simple: str = "bac", level_names: list[list[str]] | None = None) -> Result:
     """Split-split plot with main plots in RBD (Gomez & Gomez 1984, ch. 3).
     Rows = A x B x C combinations with A slowest and C fastest (A1B1C1, A1B1C2, ..., A1B2C1, ...);
-    columns = replications."""
+    columns = replications. level_names labels each factor's levels."""
     if simple not in ("none", "bac", "all"):
         raise ValueError("simple must be 'none', 'bac' or 'all'.")
     Y = np.asarray(matrix, float)
@@ -606,6 +618,7 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
     dfa, dfb, dfc = (r - 1) * (a - 1), a * (r - 1) * (b - 1), a * b * (r - 1) * (c - 1)
     Ea, Eb, Ec = Ea_ss / dfa, Eb_ss / dfb, Ec_ss / dfc
     A, B, C = names
+    la, lb, lc = _level_labels(level_names, names, (a, b, c))
     res = Result("Split-Split Plot Design (main plots in RBD)")
     ea, eb, ec = (Ea, dfa), (Eb, dfb), (Ec, dfc)
     res.table("ANOVA", ANOVA_COLS, _anova_rows([
@@ -646,39 +659,39 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %", "C.V.(c) %"],
               [[gm] + [math.sqrt(e) / gm * 100 for e in (Ea, Eb, Ec)]])
     m = arr.mean(axis=3)  # a x b x c
-    res.table(f"Means {A} x {B} x {C}", [f"{A} {B} \\ {C}"] + [f"{C}{k + 1}" for k in range(c)] + [f"Mean {A}x{B}"],
-              [[f"{A}{i + 1} {B}{j + 1}"] + list(m[i, j]) + [m[i, j].mean()] for i in range(a) for j in range(b)])
-    for (x, y, ax, nx, ny) in ((A, B, 2, a, b), (A, C, 1, a, c), (B, C, 0, b, c)):
+    res.table(f"Means {A} x {B} x {C}", [f"{A} {B} \\ {C}"] + list(lc) + [f"Mean {A}x{B}"],
+              [[f"{la[i]} {lb[j]}"] + list(m[i, j]) + [m[i, j].mean()] for i in range(a) for j in range(b)])
+    for (x, y, ax, lx, ly) in ((A, B, 2, la, lb), (A, C, 1, la, lc), (B, C, 0, lb, lc)):
         mm = m.mean(axis=ax)
-        res.table(f"Two-way means {x} x {y}", [f"{x} \\ {y}"] + [f"{y}{k + 1}" for k in range(ny)] + [f"Mean {x}"],
-                  [[f"{x}{i + 1}"] + list(mm[i]) + [mm[i].mean()] for i in range(nx)] +
+        res.table(f"Two-way means {x} x {y}", [f"{x} \\ {y}"] + list(ly) + [f"Mean {x}"],
+                  [[lx[i]] + list(mm[i]) + [mm[i].mean()] for i in range(len(lx))] +
                   [[f"Mean {y}"] + list(mm.mean(axis=0)) + [gm]])
     if method and method != "none":
-        for lab, lv, mean_, E, df, n, err in ((A, a, m.mean(axis=(1, 2)), Ea, dfa, r * b * c, "a"),
-                                              (B, b, m.mean(axis=(0, 2)), Eb, dfb, r * a * c, "b"),
-                                              (C, c, m.mean(axis=(0, 1)), Ec, dfc, r * a * b, "c")):
-            rows, _ = compare_means([f"{lab}{k + 1}" for k in range(lv)], list(mean_), E, df, n, method)
+        for lab, lv, mean_, E, df, n, err in ((A, la, m.mean(axis=(1, 2)), Ea, dfa, r * b * c, "a"),
+                                              (B, lb, m.mean(axis=(0, 2)), Eb, dfb, r * a * c, "b"),
+                                              (C, lc, m.mean(axis=(0, 1)), Ec, dfc, r * a * b, "c")):
+            rows, _ = compare_means(list(lv), list(mean_), E, df, n, method)
             res.table(f"{METHOD_LABEL[method]} — {lab} (Error {err})", [lab, "Mean", "Group"], rows)
         rows = []
         for i in range(a):
             for j in range(b):
-                cr, _ = compare_means([f"{C}{k + 1}" for k in range(c)], list(m[i, j]), Ec, dfc, r, method)
-                rows += [[f"{A}{i + 1} {B}{j + 1}", nm, mv, g] for nm, mv, g in cr]
+                cr, _ = compare_means(list(lc), list(m[i, j]), Ec, dfc, r, method)
+                rows += [[f"{la[i]} {lb[j]}", nm, mv, g] for nm, mv, g in cr]
         res.table(f"{METHOD_LABEL[method]} — {C} within each {A} x {B} (Error c)",
                   [f"{A} x {B}", C, "Mean", "Group"], rows)
         if simple != "none":
-            _split_split_simple(res, method, simple, m, (a, b, c), r, (Ea, Eb, Ec), (dfa, dfb, dfc), names)
+            _split_split_simple(res, method, simple, m, (a, b, c), r, (Ea, Eb, Ec), (dfa, dfb, dfc), names, (la, lb, lc))
     res.data("E", [Ea, Eb, Ec])
     return res
 
 
-def _split_split_simple(res, method, simple, m, dims, r, Es, dfs, names):
+def _split_split_simple(res, method, simple, m, dims, r, Es, dfs, names, labels):
     """Simple-effect comparisons for the split-split plot; m = cell means (a x b x c)."""
     a, b, c = dims
     Ea, Eb, Ec = Es
     dfa, dfb, dfc = dfs
     A, B, C = names
-    na, nb, nc = ([f"{n}{k + 1}" for k in range(L)] for n, L in zip(names, dims))
+    na, nb, nc = (list(lab) for lab in labels)
     ea, eb, ec = (Ea, dfa), (Eb, dfb), (Ec, dfc)
     T = lambda w, e: (w, e[0], e[1])
     # (title, outer label, outer names, level label, level names, means[outer][level], terms, divisor, errors)

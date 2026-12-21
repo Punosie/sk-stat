@@ -93,6 +93,12 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.5.9", "21 December 2026", [
+        "Split plot, strip plot and split-split plot read from a one-row-per-plot sheet keep your own level names "
+        "(V1, 45x15, N60 …) in every mean and comparison table, instead of Variety1, Spacing1, Nitrogen1.",
+        "Results with several characters: with a character tab open, the copy button reads 'Copy <character>' and "
+        "copies every table of that character in one go; on the All tab, Copy all still copies everything.",
+    ]),
     ("0.5.8", "20 December 2026", [
         "On a phone, an analysis opened from the home page starts at the top of its form, and the ☰ menu works on the "
         "home page too.",

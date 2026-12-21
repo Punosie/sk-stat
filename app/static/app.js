@@ -2265,7 +2265,7 @@ function render(res, { scroll = true } = {}) {
   const tables = res.sections.filter(s => s.type === 'table');
   let html = printHeader(res) + `<div class="res-head"><div><p class="crumb">Results</p><h2>${esc(res.title)}</h2></div>
     <div class="res-actions">
-      <button class="mini" data-act="copy-all">Copy all</button>
+      <button class="mini" data-act="copy-all" title="Copy every table in one go — paste into Excel or Word">Copy all</button>
       ${WRITEUP_MODS.has(state.current.id) ? '<button class="mini" data-act="writeup" aria-expanded="false" aria-controls="writeup" title="Draft results, methods and references for your thesis, written from these numbers">Write-up</button>' : ''}
       <button class="mini" data-act="share" title="Copy a link that re-runs this analysis; your data travels inside the link">Share</button>
       <button class="mini" data-act="whatsapp" title="Send the result link on WhatsApp; your data travels inside the link">WhatsApp</button>
@@ -2286,11 +2286,9 @@ function render(res, { scroll = true } = {}) {
         `<button class="mini" data-act="use" data-id="${esc(id)}">${esc(byId[id].name)}</button>`).join('')}</div></div>`;
   }
   // several characters: one tab per character (plus All); each section carries the tab it belongs to
-  const tabs = Array.isArray(res.tabs) && res.tabs.length > 1 ? res.tabs : null;
+  const tabs = resultTabs(res);
   const tabOf = s => {
-    if (!tabs) return '';
-    const label = s.heading || s.title || '';
-    const k = tabs.findIndex(ch => label.startsWith(ch + ': ') || label.includes(' \u2014 ' + ch + ': '));
+    const k = sectionTab(tabs, s);
     return k < 0 ? '' : ` data-tab="${k}"`;
   };
   if (tabs) {
@@ -2356,15 +2354,46 @@ function render(res, { scroll = true } = {}) {
   if (scroll) out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
+/** The character names of a several-character result (one tab each), or null. */
+const resultTabs = res => (Array.isArray(res.tabs) && res.tabs.length > 1 ? res.tabs : null);
+/** Index of the character a section belongs to (its heading starts with "<character>: "), or -1. */
+function sectionTab(tabs, s) {
+  if (!tabs) return -1;
+  const label = s.heading || s.title || '';
+  return tabs.findIndex(ch => label.startsWith(ch + ': ') || label.includes(' \u2014 ' + ch + ': '));
+}
+
+/** Copy all: every table and note in one go, as text (Excel) and HTML (Word). With a character tab selected,
+ *  only that character's sections are copied (the shared Data note included); with All, every character. */
+function copyAll(res) {
+  const tabs = resultTabs(res);
+  const sel = $('#out .char-tab[aria-selected="true"]');
+  const k = tabs && sel ? +sel.dataset.ctab - 1 : -1;      // -1 = All
+  const secs = res.sections.filter(s => (s.type === 'table' || (s.type === 'note' && s.text))
+    && (k < 0 || sectionTab(tabs, s) === k || (s.type === 'note' && sectionTab(tabs, s) < 0)));
+  const title = k < 0 ? res.title : `${res.title} — ${tabs[k]}`;
+  const noteText = s => (s.heading ? s.heading + ': ' : '') + s.text;
+  const text = title + '\n\n' + secs.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : noteText(s))).join('\n\n')
+    + '\n\n' + resultNotice(false);
+  const html = `<h3>${esc(title)}</h3>` + secs.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(noteText(s))}</p>`)).join('')
+    + `<p><small>${resultNotice(false)}</small></p>`;
+  copyText(text, k < 0 ? 'All results' : `${tabs[k]} results`, html);
+}
+
 /** Tab strip over the per-character sections: All shows everything, a character shows only its own sections.
- *  Hiding is by the hidden attribute only, so copy and export (which read the whole result) are unaffected. */
+ *  Hiding is by the hidden attribute only; Copy all follows the selected tab, Excel / CSV / Print keep everything. */
 function setupCharTabs(root) {
   const tabs = $$('.char-tab', root);
   const panel = $('#ctabpanel', root);
   const toc = $('.toc', root);
+  const copyBtn = $('[data-act="copy-all"]', root);
   const off = (el, k) => { const own = el.dataset.tab; return k > 0 && (own === undefined || +own !== k - 1); };
   const show = (k, focus) => {
     tabs.forEach((t, j) => { t.setAttribute('aria-selected', String(j === k)); t.tabIndex = j === k ? 0 : -1; });
+    if (copyBtn) {
+      copyBtn.textContent = k > 0 ? `Copy ${tabs[k].textContent}` : 'Copy all';
+      copyBtn.title = k > 0 ? `Copy every ${tabs[k].textContent} table in one go` : 'Copy every table of every character in one go';
+    }
     panel.setAttribute('aria-labelledby', 'ctab' + k);
     [...panel.children].forEach(el => { el.hidden = off(el, k); });
     if (toc) {                                       // the section chips follow the selected character
@@ -2469,12 +2498,12 @@ async function copyText(text, what, html = '') {
           'text/html': new Blob([`<html><body>${html}</body></html>`], { type: 'text/html' }),
           'text/plain': new Blob([text], { type: 'text/plain' }),
         })]);
-        (what === 'All results' ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
+        (/results$/.test(what) ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
         return;
       } catch (e) { /* fall back to plain text below */ }
     }
     await navigator.clipboard.writeText(text);
-    (what === 'All results' ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
+    (/results$/.test(what) ? exportToast : toast)(`${what} copied — paste into Excel or Word`);
   } catch (e) { toast('Copy failed — select the table and press Ctrl+C'); }
 }
 function download(blob, name) {
@@ -2918,8 +2947,7 @@ function bind() {
     const res = state.lastResult;
     const act = b.dataset.act;
     if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
-    else if (act === 'copy-all') copyText(res.title + '\n\n' + res.sections.map(s => (s.type === 'table' ? s.heading + '\n' + tableTSV(s) : s.text)).join('\n\n') + '\n\n' + resultNotice(false), 'All results',
-      `<h3>${esc(res.title)}</h3>` + res.sections.map(s => (s.type === 'table' ? tableHTML(s) : `<p>${esc(s.text || '')}</p>`)).join('') + `<p><small>${resultNotice(false)}</small></p>`);
+    else if (act === 'copy-all') copyAll(res);
     else if (act === 'share') confirmShareOnce(shareLink);
     else if (act === 'whatsapp') confirmShareOnce(() => shareWhatsApp(window.open('', '_blank')));
     else if (act === 'fix-transform') assumptionFix('transform');

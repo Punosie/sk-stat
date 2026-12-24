@@ -10,12 +10,9 @@ import numpy as np
 from scipy import stats
 
 from . import longform
-from .common import Result, clean_ss, holm, labels, sig_mark, t_crit
-from .compare import METHOD_LABEL, compare_means, protect, protect_note
+from .common import Cd, Result, _same_order, clean_ss, holm, labels, sig_mark, t_crit
+from .compare import METHOD_LABEL, cd_note, compare_means, protect, protect_note
 
-TRT_WORDS = ("treat", "trt", "variety", "varieties", "genotype", "entry", "entries", "line", "cultivar", "hybrid",
-             "accession", "germplasm")
-REP_WORDS = ("rep", "replication", "replicate", "block", "blk")
 MISSING = {"", "*", "na", "nan", "-", ".", "?"}
 LAYOUTS = {"auto": "Identify automatically", "long": "One row per plot",
            "long_rep": "One row per plot, replication by replication",
@@ -43,12 +40,11 @@ def _split(line: str):
 
 
 def _role(header: str):
-    h = header.strip().lower()
-    if any(h.startswith(w) or h == w for w in TRT_WORDS):
+    if longform.is_serial_heading(header):
+        return "other"
+    if longform.is_name_heading(header):
         return "trt"
-    if any(h.startswith(w) for w in REP_WORDS) or h in ("r", "rep."):
-        return "rep"
-    return None
+    return "rep" if longform.is_rep_heading(header) else None
 
 
 def _natural(s):
@@ -61,7 +57,12 @@ def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
         raise ValueError("Enter the number of treatments (at least 2), replications (at least 1) and characters (at "
                          "least 1).")
     # one row per plot with blank (merged) label cells or several factor columns: treatments = factor combinations
-    plots = longform.parse(text) if layout in ("auto", "long") else None
+    # (with as many characters as replications, k labelled blocks of t rows also look like that; the blank rows between
+    # them say they are one block per character)
+    heights = [len(b.strip().split("\n")) for b in re.split(r"\n[ \t]*\n\s*", text.replace("\r", "").strip())]
+    stacked = k > 1 and k == r and len(heights) == k and sum(heights) in (k * t, k * t + 1) \
+        and not any(longform.is_rep_heading(h) for h in _split(text.strip().split("\n")[0]))
+    plots = longform.parse(text) if layout == "long" or (layout == "auto" and not stacked) else None
     if plots is not None and len(plots.value_names) == k:
         n_t, n_r = plots.Y.shape[1:]
         if (n_t, n_r) != (t, r) and (plots.filled or len(plots.factor_names) > 1):
@@ -125,6 +126,8 @@ def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
             distinct = len({row[j] for row in rows})
             label_cols[j] = "trt" if distinct == t and "trt" not in label_cols.values() else \
                 "rep" if distinct == r and "rep" not in label_cols.values() else "other"
+        elif role == "other" and "trt" not in label_cols.values() and len({row[j] for row in rows}) == t:
+            label_cols[j] = "trt"                        # a serial number is the only name the treatments have
     trt_col = next((j for j, v in label_cols.items() if v == "trt"), None)
     rep_col = next((j for j, v in label_cols.items() if v == "rep"), None)
     head_names = [header[j] for j in data_cols] if header else None
@@ -220,8 +223,16 @@ def identify(text: str, t: int, r: int, k: int, layout: str = "auto"):
         desc.insert(0, f"one row per treatment: {t} rows; {c} columns = {k} character(s) × {r} replications "
                        + ("(characters side by side)" if layout != "wide_rep" else "(replications side by side)"))
     else:
+        def names(j, ch):
+            return [row[j] for row in rows[ch * t:(ch + 1) * t]]
+        if trt_col is None:
+            # a misspelt name in a later block leaves the label column unrecognised; it still names the treatments
+            # when the first block has t different names and later blocks use some of them
+            trt_col = next((j for j in label_cols if j != rep_col and len(set(names(j, 0))) == t
+                            and any(set(names(j, 0)) & set(names(j, ch)) for ch in range(1, k))), None)
         for ch in range(k):
-            Y[ch] = X[ch * t:(ch + 1) * t]
+            move = _same_order(names(trt_col, 0), names(trt_col, ch), "treatment", ch + 1) if trt_col is not None else None
+            Y[ch] = X[ch * t:(ch + 1) * t][move if move else slice(None)]
         if trt_col is not None:
             trt_names = [row[trt_col] for row in rows[:t]]
         char_names = None
@@ -256,15 +267,16 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
         N = int(n_i.sum())
         G = float(np.nansum(M))
         CF = G ** 2 / N
-        tss = float(np.nansum(M ** 2)) - CF
-        trss = float(sum(v.sum() ** 2 / len(v) for v in vals)) - CF
+        raw = float(np.nansum(M ** 2))
+        tss = raw - CF
+        trss = clean_ss(float(sum(v.sum() ** 2 / len(v) for v in vals)) - CF, tss, raw)
         if design == "rbd":
-            rss = float((M.sum(axis=0) ** 2).sum() / t - CF)
-            ess = clean_ss(tss - trss - rss, tss)
+            rss = clean_ss(float((M.sum(axis=0) ** 2).sum() / t - CF), tss, raw)
+            ess = clean_ss(tss - trss - rss, tss, raw)
             dfe = (t - 1) * (r - 1)
         else:
             rss = None
-            ess = clean_ss(tss - trss, tss)
+            ess = clean_ss(tss - trss, tss, raw)
             dfe = N - t
         if dfe < 1:
             raise ValueError(f"{ch}: there is nothing left to estimate the error from; more replications are needed.")
@@ -284,7 +296,8 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
         means = np.array([v.mean() for v in vals])
         sds = [v.std(ddof=1) if len(v) > 1 else float("nan") for v in vals]
         ses = [s / math.sqrt(len(v)) if len(v) > 1 else float("nan") for s, v in zip(sds, vals)]
-        summary.append([ch, gm, F, p, sig_mark(p), sem, sed, t5 * sed, t1 * sed, math.sqrt(mse) / gm * 100 if gm else "NA",
+        summary.append([ch, gm, F, p, sig_mark(p), sem, sed, Cd(t5 * sed, p, 0.05),
+                        Cd(t1 * sed, p, 0.01), math.sqrt(mse) / gm * 100 if gm else "NA",
                         t5, t1, dfe])
         for i in range(t):
             mean_se[i].append(f"{means[i]:.4f} ± {sem:.4f}")
@@ -302,6 +315,7 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
                "t (5%)", "t (1%)", "Error df"],
               [[row[0], f"{row[1]:.4f} ± {row[5]:.4f}", row[7], row[9], row[2], row[3], row[4], row[6], row[8],
                 row[10], row[11], row[12]] for row in summary])
+    cd_note(res)
     res.table("Treatment means ± SE(m)", ["Treatment"] + chars, mean_se)
     res.note("SE(m) = √(EMS/r) and SE(d) = √(2·EMS/r) use the pooled error mean square; C.D. = t × SE(d) with the "
              "table t at the error df (shown as t (5%) and t (1%)). In the per-treatment tables SD is the standard "

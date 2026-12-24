@@ -5,6 +5,7 @@ import pytest
 from e2e_helpers import assert_no_overflow
 from modules import MODULES
 from playwright.sync_api import expect
+from server import TEMPLATE_RULES
 
 pytestmark = pytest.mark.e2e
 IDS = [m["id"] for m in MODULES]
@@ -43,6 +44,10 @@ def test_every_module_runs_its_example(app_page, mid):
 
 def test_search_filters_and_slash_focuses(app_page):
     app_page.keyboard.press("/")
+    expect(app_page.locator("#homeSearch")).to_be_focused()      # the home page has its own search and no side menu
+    open_module(app_page, "rbd")
+    app_page.locator("#formCard h2").click()
+    app_page.keyboard.press("/")
     expect(app_page.locator("#search")).to_be_focused()
     app_page.keyboard.type("split")
     names = app_page.locator(".nav-item").all_inner_texts()
@@ -54,6 +59,7 @@ def test_search_filters_and_slash_focuses(app_page):
 
 
 def test_groups_start_collapsed_and_remember_expansion(app_page):
+    open_module(app_page, "crd")                                          # the home page has no side menu
     groups = app_page.locator(".nav-group")
     for i in range(groups.count()):
         expect(groups.nth(i)).to_have_class(re.compile("collapsed"))        # all collapsed by default
@@ -68,6 +74,7 @@ def test_groups_start_collapsed_and_remember_expansion(app_page):
 
 
 def test_group_names_are_left_aligned(app_page):
+    open_module(app_page, "crd")
     lefts = app_page.evaluate("""() => [...document.querySelectorAll('.nav-group .gname')].map(e => {
         const r = document.createRange(); r.selectNodeContents(e); return Math.round(r.getClientRects()[0].left); })""")
     assert max(lefts) - min(lefts) <= 1, lefts                             # every group name starts at the same x
@@ -130,7 +137,7 @@ def test_template_page_in_the_menu(app_page):
     expect(app_page.locator(".tpl-page h2")).to_have_text("The standard data sheet")
     expect(app_page.locator(".nav-foot a[href='#template']")).to_have_class(re.compile("active"))
     expect(app_page.locator(".tpl-page a[href='/api/template?blank=1']")).to_be_visible()
-    expect(app_page.locator(".tpl-rules li")).to_have_count(10)
+    expect(app_page.locator(".tpl-rules li")).to_have_count(len(TEMPLATE_RULES))
 
 
 def test_ctrl_enter_runs(app_page):
@@ -200,6 +207,20 @@ def test_upload_xlsx_with_sheet_choice(app_page, tmp_path):
     app_page.locator("#uploadOk").click()
     expect(app_page.locator("#f_data")).to_have_value("40\t42\t41\n45\t44\t46\n38\t39\t37.5")
     analyse(app_page)
+
+
+def test_upload_keeps_labels_where_rows_are_matched_by_name(app_page, tmp_path):
+    f = tmp_path / "coded.csv"
+    codes = [f"V{a}S{b}N{c}" for a in (1, 2) for b in (1, 2) for c in (1, 2)]
+    f.write_text("Treatments,R1,R2,R3\n" + "\n".join(f"{t},{40 + 3 * i + i % 3},{42 + 2 * i},{41 + 3 * i - i % 2}"
+                                                    for i, t in reversed(list(enumerate(codes)))), encoding="utf-8")
+    open_module(app_page, "splitsplit")
+    app_page.locator("#fileInput").set_input_files(str(f))
+    expect(app_page.locator("#upCol")).to_have_count(0)
+    app_page.locator("#uploadOk").click()
+    expect(app_page.locator("#f_data")).to_have_value(re.compile("^Treatments\tR1"))
+    analyse(app_page)
+    expect(app_page.locator("#out h3", has_text="Two-way means V x S")).to_be_visible()   # letters of the codes
 
 
 def test_upload_keeps_blank_rows_between_blocks(app_page, tmp_path):
@@ -489,7 +510,7 @@ def test_field_layout_map_and_book(app_page, tmp_path):
     open_module(app_page, "layout")
     analyse(app_page)
     fig = app_page.locator("#out .chart.graph").first
-    expect(fig.locator("svg g title")).to_have_count(20)              # 5 treatments x 4 blocks
+    expect(fig.locator("svg g[data-tip]")).to_have_count(20)              # 5 treatments x 4 blocks
     expect(fig.locator("svg")).to_contain_text("Block 4")
     expect(app_page.locator("#out")).to_contain_text("Re-use seed 2026")
     with app_page.expect_download() as dl:

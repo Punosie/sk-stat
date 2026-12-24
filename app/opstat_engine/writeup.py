@@ -156,6 +156,10 @@ def _grid_means(tables, label) -> list[tuple[str, float, str, str | None]] | Non
     return None
 
 
+# how the SE and C.D. table writes the row of an effect: its name, alone or followed by one of these
+_ROW_TAILS = ("", " means", " (main plot means)", " (sub plot means)", " (pooled, vs T x E)")
+
+
 def _cd_for(tables, label, summary_row, summary_cols) -> tuple[str, float] | None:
     if summary_row is not None and label == "Treatments" and "C.D. (5%)" in summary_cols:
         v = summary_row[summary_cols.index("C.D. (5%)")]
@@ -166,13 +170,7 @@ def _cd_for(tables, label, summary_row, summary_cols) -> tuple[str, float] | Non
         ci = t["columns"].index("C.D. (5%)")
         for r in t["rows"]:
             lab = _s(r[0]).strip()
-            if label == "Treatments":
-                ok = lab == "Treatments"
-            elif " x " in label:
-                ok = lab == label
-            else:
-                ok = lab.startswith(label) and "at same" not in lab and " x " not in lab
-            if ok and _num(r[ci]) is not None:
+            if lab in [label + tail for tail in _ROW_TAILS] and _num(r[ci]) is not None:
                 return _s(r[ci]), float(r[ci])
     return None
 
@@ -319,7 +317,10 @@ def build(res: Any) -> dict:
                     and t["columns"][0] == "Character"), None)
 
     blocks, first_effects, first_rows = [], None, None
-    any_cd = False
+    # the C.D. was the method of comparison even when every C.D. in the table reads NS
+    any_cd = any("C.D. (5%)" in t["columns"] and t["columns"][0] in ("Comparison", "Character")
+                 and any(_s(r[t["columns"].index("C.D. (5%)")]) == "NS" for r in t["rows"])
+                 for tb in groups.values() for h, t in tb)
     pairwise_cd = any("C.D. (5%)" in t["columns"] and t["columns"][0] == "Pair" for tb in groups.values() for h, t in tb)
     unequal = any("Replications" in t["columns"] and t["columns"][0] in ("Treatment", "Treatments")
                   and len({r[t["columns"].index("Replications")] for r in t["rows"]}) > 1

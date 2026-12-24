@@ -8,7 +8,8 @@ HEADINGS_OK = ("A heading row and a label column (treatment names) may be pasted
 FIELD_INFO = {
     "method": "How treatment means are compared after the ANOVA. LSD / C.D. (critical difference) is the usual "
               "choice in thesis tables; DMRT (Duncan) and Tukey HSD are stricter. Means sharing a letter do not "
-              "differ significantly.",
+              "differ significantly. When the F test of an effect is not significant, its C.D. is shown as NS and its "
+              "means are not separated.",
     "posthoc": "Test used to compare every pair of groups after the ANOVA. Tukey compares all pairs; Dunnett "
                "compares each group with one control; Šidák, Bonferroni and Holm adjust for many comparisons; "
                "Fisher's LSD does not adjust.",

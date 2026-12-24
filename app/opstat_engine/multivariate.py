@@ -127,8 +127,9 @@ def pca(columns: list[list[float]], names: list[str] | None = None, scores: bool
 def tocher(D2: np.ndarray):
     """Tocher's method (Rao 1952): returns (clusters as lists of indices, threshold θ).
     θ = maximum over genotypes of the smallest D² to any other genotype. A cluster starts from the closest
-    remaining pair; the genotype with the smallest average D² to the current members is added while the
-    mean intra-cluster D² of the enlarged cluster does not exceed θ."""
+    remaining pair; the genotype with the smallest average D² to the current members is added while that average
+    (the increase in total D² per new pair) does not exceed θ. Checked against the worked example of Vasconcelos et
+    al. (2007), Pesq. agropec. bras. 42: 1421-1428; same rule as R biotools::tocher."""
     n = D2.shape[0]
     off = D2 + np.diag(np.full(n, np.inf))
     theta = float(off.min(axis=1).max())
@@ -140,7 +141,7 @@ def tocher(D2: np.ndarray):
             break
         sub = off[np.ix_(left, left)]
         a, b = np.unravel_index(np.argmin(sub), sub.shape)
-        if sub[a, b] > theta + 1e-12:     # no pair can start a cluster: the rest are solitary
+        if sub[a, b] > theta * (1 + 1e-12):     # no pair can start a cluster: the rest are solitary
             clusters += [[g] for g in left]
             break
         cl = [left[a], left[b]]
@@ -148,9 +149,7 @@ def tocher(D2: np.ndarray):
         while rest:
             avg = [D2[g, cl].mean() for g in rest]
             g = rest[int(np.argmin(avg))]
-            new = cl + [g]
-            iu = np.triu_indices(len(new), 1)
-            if D2[np.ix_(new, new)][iu].mean() > theta + 1e-12:
+            if min(avg) > theta * (1 + 1e-12):
                 break
             cl.append(g)
             rest.remove(g)
@@ -240,7 +239,7 @@ def mahalanobis_d2(traits: list[list[list[float]]], names: list[str] | None = No
              "computation uses pivotal condensation (Cholesky factor of E, characters in the order given) to "
              "obtain uncorrelated variables, so D² is a simple sum of squared differences. Tocher's method "
              f"(Rao 1952): threshold θ = largest of the minimum D² values of each genotype = {theta:.4f}; a "
-             "genotype joins a cluster while the average intra-cluster D² stays ≤ θ. Contribution (Singh & "
+             "genotype joins a cluster while its average D² to the genotypes already in it is ≤ θ. Contribution (Singh & "
              "Chaudhary 1985): for each of the "
              f"{npairs} genotype pairs, the character with the largest transformed squared difference is ranked 1st.")
     res.data("D2", D2.tolist())

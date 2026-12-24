@@ -243,6 +243,9 @@ def test_every_example_runs_cleanly(client):
             if s["type"] != "note":
                 continue
             assert "Warning" not in (s.get("heading") or ""), (m["id"], s["text"][:150])
+            # these two explain the non-significant effects of a design with several F tests or a C.D. table
+            if s.get("heading") == "NS" or s["text"].startswith("Not significant in the ANOVA at 5%"):
+                continue
             if "not separated" in s["text"]:
                 assert m["id"] == "multichar" and s["text"].startswith("Grain"), (m["id"], s["text"][:150])
 

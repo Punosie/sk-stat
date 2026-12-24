@@ -335,6 +335,8 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
                         cell.alignment = Alignment(horizontal="right")
                     else:
                         cell.alignment = Alignment(horizontal="center" if j > 1 else "left")
+                        if v == "NS":                              # C.D. of a non-significant effect
+                            cell.font = Font(color=MUTED)
                     width(j, v if not isinstance(val, float) else f"{val:,.4f}")
                 row += 1
             row += 1

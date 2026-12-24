@@ -50,7 +50,7 @@ def _cols(text):
 
 def _ragged_cols(text):
     """Columns that may have different lengths (blank cells at the bottom)."""
-    lines = [l for l in text.strip().splitlines() if l.strip()]
+    lines = [l for l in text.strip("\r\n").splitlines() if l.strip()]      # a leading blank cell stays a cell
     sep = "\t" if any("\t" in l for l in lines) else ("," if any("," in l for l in lines) else None)
     rows = [(l.split(sep) if sep else l.split()) for l in lines]
     ncol = max(len(r) for r in rows)
@@ -80,7 +80,7 @@ def _split(line):
 def _missing_matrix(text):
     """Grid with missing cells marked *, NA, -, . or left blank (blank cells need tab/comma separators)."""
     rows = []
-    for i, line in enumerate([l for l in text.strip().splitlines() if l.strip()], 1):
+    for i, line in enumerate([l for l in text.strip("\r\n").splitlines() if l.strip()], 1):
         vals = []
         for j, c in enumerate(_split(line.rstrip("\r\n")), 1):
             c = c.strip()
@@ -103,13 +103,139 @@ def _label_grid(text):
 
 # ---- sheets pasted in long format (one row per plot, factor / replication label columns)
 def _plots(f, what, nfac=None):
-    """The plots of a long-format sheet, or None when the data is a plain grid of numbers."""
+    """The plots of a long-format sheet, or None when the data is a plain grid of numbers. One column of run-together
+    codes (V1S1N1, V1S1N2 ...) is split into its factors, named as typed in the form."""
     p = longform.parse(f["data"])
+    if p is not None and len(p.factor_names) == 1 and nfac != 1 and (nfac or what == "Factorial analysis"):
+        typed = str(f.get("names") or f.get("factors") or "").strip()
+        example = {str(fd.get("default", "")).strip() for i in ("factorial", "split", "strip", "splitsplit")
+                   for fd in BY_ID[i]["fields"] if fd["name"] in ("names", "factors")}
+        # the example's factor names belong to the example's data: the letters of the codes are used instead
+        p = longform.split_codes(p, nfac, _names("" if typed in example else typed)) or p
+        if len(p.factor_names) == 1 and nfac:
+            raise ValueError(f"{what} needs {nfac} factors, but the sheet has one label column ({p.factor_names[0]}) and its "
+                             f"labels could not be split into {nfac} factors. Write them as codes such as "
+                             f"{''.join(c + '1' for c in 'VSN'[:nfac])}, {''.join(c + '1' for c in 'VSN'[:nfac - 1])}"
+                             f"{'VSN'[nfac - 1]}2 … with every combination present once, or give each factor its own column.")
     if p is not None and nfac is not None and len(p.factor_names) != nfac:
         raise ValueError(f"{what} needs {nfac} factor column{'s' if nfac > 1 else ''}, but the sheet has "
                          f"{len(p.factor_names)} ({', '.join(p.factor_names)}). Put the replication column's heading "
                          "as Rep / Replication if it was taken as a factor.")
     return p
+
+
+def _in_pasted_order(res):
+    res.note("The label column could not be split into factors, so the rows were taken in the order pasted: the first "
+             "factor must change slowest (A1B1, A1B2, …, A2B1 …). To be safe, give each factor its own column.", "Warning")
+    return res
+
+
+GENERATIONS = ("P1", "P2", "F1", "F2", "BC1", "BC2")
+_GEN_ALIAS = {"B1": "BC1", "B2": "BC2", "BCP1": "BC1", "BCP2": "BC2"}
+
+
+def _by_label(rows, labels_, order, what):
+    """Rows put in `order` by their labels; rows without labels are taken as pasted."""
+    if not labels_ or not any(labels_):
+        return rows
+    missing = [x for x in order if x not in labels_]
+    if missing or len(set(labels_)) != len(labels_) or len(labels_) != len(order):
+        raise ValueError(f"{what}: the row labels should be {', '.join(order[:8])}{' …' if len(order) > 8 else ''}, each once"
+                         + (f"; {', '.join(missing[:5])} was not found" if missing else "")
+                         + ". Correct the labels, or remove the label column and paste the rows in that order.")
+    return [rows[labels_.index(x)] for x in order]
+
+
+def _generations(f):
+    """The six generation rows in the order of the analysis, and whether they were taken in the pasted order because
+    the parents have their own names (HD1, HD2). Any other unknown label is an error."""
+    M, given = parse_matrix(f["data"]), f.get("_labels", {}).get("data") or []
+    labels_ = [re.sub(r"[^A-Z0-9]", "", re.sub(r"\([^)]*\)", "", x.upper())) for x in given]        # BC1 (F1 x P1)
+    labels_ = [_GEN_ALIAS.get(x, x) for x in labels_]
+    if len(labels_) == len(GENERATIONS) and tuple(labels_[2:]) == GENERATIONS[2:] \
+            and all(x == g or x not in GENERATIONS for x, g in zip(labels_, GENERATIONS)) and labels_[:2] != ["P1", "P2"]:
+        return M, True
+    return _by_label(M, labels_, list(GENERATIONS), "Generation means"), False
+
+
+def _gma(f):
+    M, as_pasted = _generations(f)
+    res = breeding.generation_mean(M, f.get("spread", "var"))
+    if as_pasted:
+        res.note("The parents have their own names, so the rows were taken in the order pasted: P1, P2, F1, F2, BC1 "
+                 "(F1 x P1), BC2 (F1 x P2). Check that your rows are in this order.", "Warning")
+    return res
+
+
+def _crosses(f):
+    """Line x Tester crosses: labels such as L2xT1 are put in the order the analysis needs. Other names are taken in
+    the pasted order (first line with every tester, then the second line ...)."""
+    M, nl, nt = parse_matrix(f["data"]), _num(f["l"]), _num(f["t"])
+    codes = [re.fullmatch(r"L\D*?(\d+)\W*[x×*]?\W*T\D*?(\d+)", x.strip(), re.I) for x in f.get("_labels", {}).get("data") or []]
+    if not codes or not all(codes):
+        return M
+    have = [f"L{int(c[1])}xT{int(c[2])}" for c in codes]
+    return _by_label(M, have, [f"L{i + 1}xT{j + 1}" for i in range(nl) for j in range(nt)], "Line x Tester")
+
+
+def _lxt_parents(f):
+    if not str(f.get("parents", "")).strip():
+        return None
+    M, labels_ = parse_matrix(f["parents"]), f.get("_labels", {}).get("parents") or []
+    codes = [re.fullmatch(r"(L|T)\D*?(\d+)", x.strip(), re.I) for x in labels_]
+    if not codes or not all(codes):
+        return M
+    order = [f"L{i + 1}" for i in range(_num(f["l"]))] + [f"T{j + 1}" for j in range(_num(f["t"]))]
+    return _by_label(M, [f"{c[1].upper()}{int(c[2])}" for c in codes], order, "Parents")
+
+
+def _two_only(cols, res):
+    """A note when a two-sample test was given more than two columns."""
+    if len(cols) > 2:
+        res.note(f"The data has {len(cols)} columns; only the first two were compared. To compare more groups use one-way "
+                 "ANOVA or the Kruskal-Wallis / Friedman test.", "Warning")
+    return res
+
+
+def _one_sample(f, what, test):
+    """test(values) of a single sample. '4,17' on every line is a decimal comma here: there is only one column to read."""
+    text = str(f["data"])
+    lines = [l.strip() for l in text.splitlines() if l.strip()]
+    if len(lines) > 1 and all(re.fullmatch(r"-?\d+(,\d+)?", l) for l in lines):
+        comma = [l for l in lines if "," in l]
+        if comma and all(re.search(r",\d{3}$", l) for l in comma):
+            raise ValueError(f"'{comma[0]}' can mean {comma[0].replace(',', '')} or {comma[0].replace(',', '.')}. Write the "
+                             "values without a thousands separator and with a point for decimals.")
+        text = "\n".join(l.replace(",", ".") for l in lines)
+    else:
+        comma = []
+    cols = _ragged_cols(text)
+    if len(cols) > 1 and max(map(len, cols)) > 1:
+        raise ValueError(f"{what} takes one sample, but the data has {len(cols)} columns. Paste one column of values.")
+    res = test([v for c in cols for v in c])
+    if comma:
+        res.note(f"Commas were read as decimal commas ({comma[0]} = {comma[0].replace(',', '.')}), one value per row. If they "
+                 "separate values, paste one value per row instead.", "Warning")
+    return res
+
+
+def _stability_means(f):
+    """(replications, error MS) for a pasted table of means. The example's own values belong to the example's data, so
+    they are not used with other data."""
+    default = {fd["name"]: fd.get("default") for fd in BY_ID["stability"]["fields"]}
+    stale = str(f.get("mse", "")).strip() == default["mse"] and \
+        parse_blocks(f["data"]) != parse_blocks(default["data"])
+    return (None, None, True) if stale else (_opt_num(f.get("reps"), int), _opt_num(f.get("mse")), False)
+
+
+def _stability(f):
+    blocks = parse_blocks(f["data"])
+    reps, mse, stale = _stability_means(f)
+    res = breeding.eberhart_russell(blocks, _names(f.get("names")), reps, mse)
+    if stale and len(blocks) == 1:
+        res.note("The replications and pooled error MS boxes still held the values of the example, so they were not used and "
+                 "S²di is not tested. Enter the values of your own trial to test it.", "Warning")
+    return res
 
 
 def _read_as(res, p):
@@ -623,19 +749,20 @@ MODULES = [
          help='Paste the observations in a single column, one value per line, and enter the hypothesised mean.',
          fields=[dict(name="data", label="Observations (one column)", type="textarea", default="5.1\n4.9\n5.6\n5.8\n6.0\n5.4"),
                  dict(name="mu", label="Hypothesised mean", type="number", default="5")],
-         run=lambda f: basic.t_one_sample(_ragged_cols(f["data"])[0], _num(f["mu"], float))),
+         run=lambda f: _one_sample(f, "The one-sample t-test", lambda x: basic.t_one_sample(x, _num(f["mu"], float)))),
     dict(id="t2", group="Basic Statistics", name="Two-sample t-test",
          desc="Independent samples: F-test for variances, pooled and Welch t-tests.",
          help='Paste the two groups side by side in two columns; a shorter column may simply end early. A heading row is fine.',
          fields=[dict(name="data", label="Two columns (Group 1, Group 2) — unequal lengths allowed", type="textarea",
                       default="20\t25\n22\t27\n19\t26\n24\t28\n21\t24\n\t29")],
-         run=lambda f: basic.t_two_sample(*_ragged_cols(f["data"])[:2])),
+         run=lambda f: (lambda c: _two_only(c, basic.t_two_sample(*c[:2])))(
+             _min_cols(_ragged_cols(f["data"]), 2, "The two-sample t-test"))),
     dict(id="tpaired", group="Basic Statistics", name="Paired t-test",
          desc="Before/after or matched pairs.",
          help='Paste two columns with one row per pair (e.g. Before in column 1, After in column 2). A heading row is fine.',
          fields=[dict(name="data", label="Two columns (Before, After)", type="textarea",
                       default="10\t12\n11\t13\n9\t11\n12\t12\n10\t13")],
-         run=lambda f: basic.t_paired(*_cols(f["data"])[:2])),
+         run=lambda f: (lambda c: _two_only(c, basic.t_paired(*c[:2])))(_min_cols(_cols(f["data"]), 2, "The paired t-test"))),
     dict(id="chisq", group="Basic Statistics", name="Chi-square (contingency table)",
          desc="Test of independence for an r x c table (Yates correction for 2x2).",
          help='Paste the table of observed counts (rows = classes of one character, columns = classes of the other). A heading row and a label column are fine.',
@@ -707,9 +834,9 @@ MODULES = [
          run=_long("Factorial analysis", None,
                    lambda f, p: designs.factorial(p.grid("Factorial"), [len(l) for l in p.levels], p.factor_names,
                                                   f.get("design", "rbd"), f.get("method", "lsd"), p.levels)
-                   if len(p.levels) > 1 else  # one label column naming the combinations: levels as typed
-                   designs.factorial(p.grid("Factorial"), [int(x) for x in _names(f["levels"])], _names(f.get("names")),
-                                     f.get("design", "rbd"), f.get("method", "lsd")),
+                   if len(p.levels) > 1 else  # names that are not codes: rows in the pasted order, levels as typed
+                   _in_pasted_order(designs.factorial(p.grid("Factorial"), [int(x) for x in _names(f["levels"])], _names(f.get("names")),
+                                     f.get("design", "rbd"), f.get("method", "lsd"))),
                    lambda f: designs.factorial(parse_matrix(f["data"]), [int(x) for x in _names(f["levels"])],
                                                _names(f.get("names")), f.get("design", "rbd"), f.get("method", "lsd")))),
     dict(id="split", group="Experimental Designs", name="Split Plot Design",
@@ -833,8 +960,7 @@ MODULES = [
                       default="35\t36\t34\n38\t37\t39\n33\t34\t35\n36\t35\t37\n40\t41\t39\n37\t38\t36"),
                  dict(name="l", label="Number of lines", type="number", default="4"),
                  dict(name="t", label="Number of testers", type="number", default="2")],
-         run=lambda f: genetics.line_tester(parse_matrix(f["data"]), _num(f["l"]), _num(f["t"]),
-                                            parse_matrix(f["parents"]) if f.get("parents", "").strip() else None)),
+         run=lambda f: genetics.line_tester(_crosses(f), _num(f["l"]), _num(f["t"]), _lxt_parents(f))),
     dict(id="diallel", group="Plant Breeding & Genetics", name="Diallel Analysis (Griffing)",
          desc="One row per entry: female number, male number, then replication values. Method 1: all p² entries; "
               "2: parents + F1s (i ≤ j); 3: F1s + reciprocals; 4: F1s only.",
@@ -861,8 +987,7 @@ MODULES = [
                  dict(name="mse", label="Pooled error MS, plot basis (means table only)", type="number",
                       default="24659.48")],
          run=_sheet(lambda f, p: _per_env(f, p, "Stability analysis", lambda b, n, e: breeding.eberhart_russell(b, n, env_names=e)),
-                    lambda f: breeding.eberhart_russell(parse_blocks(f["data"]), _names(f.get("names")),
-                                                        _opt_num(f.get("reps"), int), _opt_num(f.get("mse"))))),
+                    _stability)),
     dict(id="d2", group="Plant Breeding & Genetics", name="Mahalanobis D² & Tocher Clustering",
          desc="Genetic divergence (Rao 1952): D² between genotypes from replicated data, Tocher's clusters, "
               "intra/inter-cluster distances, cluster means and contribution of each character.",
@@ -875,7 +1000,7 @@ MODULES = [
                                                              _char_names(f, p, EX_TRAITS),
                                                              _names(f.get("genotypes")) or p.combos),
                     lambda f: multivariate.mahalanobis_d2(parse_blocks(f["data"]), _names(f.get("names")),
-                                                          _names(f.get("genotypes"))))),
+                                                          _names(f.get("genotypes")) or f.get("_labels", {}).get("data")))),
     dict(id="gma", group="Plant Breeding & Genetics", name="Generation Mean Analysis",
          desc="Scaling tests A, B, C, D; Cavalli's joint scaling test; Hayman's six-parameter model and type of epistasis.",
          help="Paste six rows in this order: P1, P2, F1, F2, BC1 (F1 x P1), BC2 (F1 x P2). Each row: mean, "
@@ -885,7 +1010,7 @@ MODULES = [
                  dict(name="spread", label="Second column is", type="select",
                       options=[["var", "Variance among plants (n used)"], ["vmean", "Variance of the mean"],
                                ["se", "Standard error of the mean"]], default="var")],
-         run=lambda f: breeding.generation_mean(parse_matrix(f["data"]), f.get("spread", "var"))),
+         run=_gma),
     # ------------------------------------------------ non-parametric
     dict(id="mannwhitney", group="Non-parametric Tests", name="Mann-Whitney U Test",
          desc="Two independent samples (non-parametric alternative to the two-sample t-test).",
@@ -894,15 +1019,15 @@ MODULES = [
          fields=[dict(name="data", label="Two columns (Group 1, Group 2) — unequal lengths allowed", type="textarea",
                       default=SAMPLE_PG2),
                  dict(name="names", label="Group names", type="text", default="Control, Treatment 2")],
-         run=lambda f: nonparametric.mann_whitney(*_min_cols(_ragged_cols(f["data"]), 2, "Mann-Whitney test")[:2],
-                                                  _names(f.get("names")))),
+         run=lambda f: (lambda c: _two_only(c, nonparametric.mann_whitney(*c[:2], (_names(f.get("names")) or [])[:2] or None)))(
+             _min_cols(_ragged_cols(f["data"]), 2, "Mann-Whitney test"))),
     dict(id="wilcoxon", group="Non-parametric Tests", name="Wilcoxon Signed-Rank Test",
          desc="Paired samples (non-parametric alternative to the paired t-test).",
          help="Paste two columns with one row per pair (e.g. Before in column 1, After in column 2). A heading row is fine.",
          fields=[dict(name="data", label="Two columns (paired values)", type="textarea", default=SAMPLE_SLEEP),
                  dict(name="names", label="Column names", type="text", default="Drug 1, Drug 2")],
-         run=lambda f: nonparametric.wilcoxon_signed_rank(*_min_cols(_cols(f["data"]), 2, "Wilcoxon test")[:2],
-                                                          _names(f.get("names")))),
+         run=lambda f: (lambda c: _two_only(c, nonparametric.wilcoxon_signed_rank(*c[:2], (_names(f.get("names")) or [])[:2] or None)))(
+             _min_cols(_cols(f["data"]), 2, "Wilcoxon test"))),
     dict(id="kruskal", group="Non-parametric Tests", name="Kruskal-Wallis H Test",
          desc="k independent samples (non-parametric one-way ANOVA / CRD); groups may have different sizes.",
          help="Paste one column per group (treatment), with the observations going down the column; columns can "
@@ -1009,7 +1134,7 @@ MODULES = [
          fields=[dict(name="data", label="Values", type="textarea", default="4.17\n5.58\n5.18\n6.11\n4.5\n4.61\n5.17\n4.53\n5.33\n9.85"),
                  dict(name="alpha", label="Significance level", type="select",
                       options=[["0.05", "0.05"], ["0.01", "0.01"]], default="0.05")],
-         run=lambda f: prism.grubbs(list(np.asarray(parse_matrix(f["data"]), float).ravel()), float(f.get("alpha", 0.05)))),
+         run=lambda f: _one_sample(f, "Grubbs' test", lambda x: prism.grubbs(x, float(f.get("alpha", 0.05))))),
     dict(id="fisher", group="Advanced Analysis & Graphs", name="Fisher's Exact Test (2 x 2)",
          desc="Exact two-sided P value, conditional odds ratio with exact 95% CI (as R's fisher.test), relative risk.",
          help="Paste the 2 × 2 table of counts: rows = groups, columns = outcomes (e.g. affected / not affected).",
@@ -1218,6 +1343,11 @@ NAMES_FROM = {"descriptive": "header", "corr": "header", "regression": "header_x
               "rbd": "labels", "pooled": "labels", "missrbd": "labels", "friedman": "labels", "stability": "labels"}
 # these read text in the body themselves (entry names, group names) and skip their own heading row
 OWN_HEADINGS = {"augmented", "survival"}
+# every column is a group of measurements here, so whole numbers under "Treatment" are not row codes
+COLUMN_GROUPS = {"t2", "tpaired", "mannwhitney", "wilcoxon", "oneway", "kruskal", "colstats"}
+# rows are matched by their labels here, so an uploaded file keeps its label column
+MATCH_LABELS = {"genparam", "gcorr", "path", "d2", "pooled", "stability", "gma", "lxt", "factorial", "split", "strip",
+                "splitsplit"}
 
 
 def _is_label_field(fd):
@@ -1318,8 +1448,9 @@ def _accept_headings(m, run):
         for fd in m["fields"]:
             if fd["type"] != "textarea" or _is_label_field(fd) or not str(f.get(fd["name"], "")).strip():
                 continue
-            text, header, labels_ = strip_headings(f[fd["name"]])
+            text, header, labels_ = strip_headings(f[fd["name"]], m["id"] in MATCH_LABELS, m["id"] in COLUMN_GROUPS)
             f[fd["name"]] = text
+            f.setdefault("_labels", {})[fd["name"]] = labels_       # for analyses that match rows by name
             if fd["name"] == "data":
                 found = (header, labels_)
         note = None
@@ -1343,6 +1474,8 @@ def _accept_headings(m, run):
 
 
 for m_ in MODULES:
+    if m_["id"] in MATCH_LABELS:
+        m_["match_labels"] = True
     if m_["id"] in OWN_HEADINGS:
         m_["own_headings"] = True   # the page imports an uploaded file unchanged (no heading/label column cut)
     if not m_.get("raw") and m_["id"] not in OWN_HEADINGS and any(fd["type"] == "textarea" for fd in m_["fields"]):

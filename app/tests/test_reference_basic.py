@@ -178,14 +178,15 @@ def test_wilcoxon_z_and_p():
     y = (x + RNG.normal(0.3, 0.6, 20)).round(1)
     res = nonparametric.wilcoxon_signed_rank(x.tolist(), y.tolist())
     row = res.raw_rows("Result")[0]
-    d = (x - y)[(x - y) != 0]
+    diff = np.round(x - y, 1)             # one-decimal data: without this, equal differences are not seen as ties
+    d = diff[diff != 0]
     n = len(d)
     rk = stats.rankdata(np.abs(d))
     Wp = rk[d > 0].sum()
     _, counts = np.unique(np.abs(d), return_counts=True)
     var = n * (n + 1) * (2 * n + 1) / 24 - (counts ** 3 - counts).sum() / 48
     z = (abs(Wp - n * (n + 1) / 4) - 0.5) / math.sqrt(var)
-    ref = stats.wilcoxon(x, y, method="approx", correction=True)
+    ref = stats.wilcoxon(diff, method="approx", correction=True)
     assert row[0] == pytest.approx(Wp, abs=1e-12) and row[3] == n
     assert row[4] == pytest.approx(z, abs=1e-10)
     assert row[5] == pytest.approx(ref.pvalue, **TOL) and row[5] == pytest.approx(2 * stats.norm.sf(z), abs=1e-12)

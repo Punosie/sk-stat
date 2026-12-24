@@ -11,7 +11,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, f_test, labels, p_text, sig_mark
+from .common import CD_NOTE, Cd, Result, f_test, labels, p_text, sig_mark
 from .designs import ANOVA_COLS, rbd_core
 
 
@@ -115,9 +115,11 @@ def eberhart_russell(envs: list[list[list[float]]], names: list[str] | None = No
                for j in range(e)])
     gm = Y.mean()
     se_mean = math.sqrt(ms_pd / e)
-    cd = float(stats.t.ppf(0.975, df_pd)) * math.sqrt(2) * se_mean
+    cd = Cd(float(stats.t.ppf(0.975, df_pd)) * math.sqrt(2) * se_mean, rows[0][5], 0.05)
     res.table("Comparison of genotype means (vs pooled deviation)", ["Grand mean", "SE(m) ±", "C.D. (5%)", "df"],
               [[gm, se_mean, cd, df_pd]])
+    if cd.ns:
+        res.note(CD_NOTE, "NS")
     res.note(f"Data: {source}. Model Yᵢⱼ = μᵢ + bᵢIⱼ + δᵢⱼ, where Iⱼ = (environment mean − grand mean). "
              "bᵢ = ΣYᵢⱼIⱼ/ΣIⱼ²; SE(bᵢ) = √(pooled deviation MS / ΣIⱼ²); t for H₀: bᵢ = 1 on the pooled-deviation df. "
              "S²di = Σδ²ᵢⱼ/(e − 2) − σ²e/r, tested by F = deviation MS / pooled error (mean basis). Genotypes and "

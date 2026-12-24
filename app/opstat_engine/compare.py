@@ -12,6 +12,8 @@ from functools import lru_cache
 import numpy as np
 from scipy import optimize, special, stats
 
+from .common import CD_NOTE, p_text
+
 METHODS = ("lsd", "dmrt", "tukey")
 
 # ---------------------------------------------------------------- studentized range
@@ -142,9 +144,9 @@ def letter_groups(means: list[float], crit) -> list[str]:
     sm = [means[i] for i in order]
     groups: list[tuple[int, int]] = []
     for i in range(k):
-        j = i
-        while j + 1 < k and (sm[i] - sm[j + 1]) < crit(j + 1 - i + 1):
-            j += 1
+        # the farthest mean whose range with i is not significant: nothing inside that range is declared different
+        # (Duncan's rule; with one critical difference for all spans this is simply the first significant gap)
+        j = next(j for j in range(k - 1, i - 1, -1) if j == i or sm[i] - sm[j] < crit(j - i + 1))
         if not groups or j > groups[-1][1]:
             groups.append((i, j))
     letters = _letters_for(len(groups))
@@ -263,15 +265,32 @@ METHOD_LABEL = {"lsd": "LSD / C.D.", "dmrt": "Duncan's Multiple Range Test", "tu
 NOT_SEPARATED = "—"                      # not separated: shown instead of letters
 
 
-def protect(rows, p):
+def protect(rows, p, col=2):
     """Protected comparison: when the treatment F test is not significant at 5% the means are not separated, as in
-    Indian agricultural theses (C.D. reported as NS); every group shows a dash instead of unprotected letters."""
+    Indian agricultural theses (C.D. reported as NS); every group shows a dash instead of unprotected letters.
+    col is the position of the letters in each row."""
     if p is None or p < 0.05:
         return rows, False
-    return [[r[0], r[1], NOT_SEPARATED] + list(r[3:]) for r in rows], True
+    return [list(r[:col]) + [NOT_SEPARATED] + list(r[col + 1:]) for r in rows], True
 
 
 def protect_note(res, p, what="Treatments"):
     res.note(f"{what} do not differ significantly in the ANOVA (F test p = {p:.4f}), so the means are not separated: "
              "report the C.D. as NS. Letters from an LSD, DMRT or Tukey test after a non-significant F would be "
              "unprotected comparisons.", "Note")
+
+
+def unseparated_note(res, effects):
+    """One note naming every effect (name, p) whose F test is not significant, for designs with several F tests."""
+    ns = [f"{name} (p = {p_text(p)})" for name, p in effects if p is not None and p >= 0.05]
+    if ns:
+        res.note(f"Not significant in the ANOVA at 5%: {', '.join(ns)}. The means of these effects are not separated: "
+                 "report the C.D. as NS. For an interaction this includes the comparisons within each level of the "
+                 "other factors. Letters from an LSD, DMRT or Tukey test after a non-significant F would be "
+                 "unprotected comparisons.", "Note")
+
+
+def cd_note(res):
+    """Explain NS under the table just added, when any of its C.D. cells shows it."""
+    if any(getattr(c, "ns", False) for row in res.sections[-1]["_raw"] for c in row):
+        res.note(CD_NOTE, "NS")

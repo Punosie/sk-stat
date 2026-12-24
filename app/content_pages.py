@@ -93,6 +93,24 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.6.0", "24 December 2026", [
+        "The C.D. is shown as NS when the F test of that effect is not significant, in every design analysis and in "
+        "stability analysis; SE(m), SE(d) and the error df are still shown. Factorial, split, strip and split-split plot "
+        "no longer give letters to means whose F test is not significant.",
+        "A single label column with codes such as V1S1N1 is split into its factors in factorial, split, strip and "
+        "split-split plot analyses, also when the rows are in a different order.",
+        "Rows are matched by their labels: character and environment blocks in a different genotype order, generation "
+        "means (P1, P2, F1 …) and Line x Tester crosses. Names that do not match are reported instead of being mixed up.",
+        "Whole-number treatment codes under a Treatment, Genotype or Replication heading are read as names, not data.",
+        "Corrected: Tocher clusters in the D² analysis (a genotype now joins on its average D² to the cluster, which "
+        "reproduces a published worked example; clusters can change); Wilcoxon signed-rank ties in decimal data; median survival when the curve is exactly 0.5; SE(d) of a "
+        "test entry against a check mean in the augmented design; a rare DMRT lettering error; the economic optimum of "
+        "the response surface. A Latin square with a treatment repeated in a row or column is refused.",
+        "If you used one of the corrected analyses before, please run it again.",
+        "Stability analysis no longer uses the example's error mean square with your own data. Clearer messages for "
+        "data without error variation, collinear regressors, missing concentrations and unreadable values.",
+        "Result tables no longer push the page sideways on a phone.",
+    ]),
     ("0.5.9", "21 December 2026", [
         "Split plot, strip plot and split-split plot read from a one-row-per-plot sheet keep your own level names "
         "(V1, 45x15, N60 …) in every mean and comparison table, instead of Variety1, Spacing1, Nitrogen1.",

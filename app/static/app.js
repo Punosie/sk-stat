@@ -1531,6 +1531,7 @@ function cellClass(col, v) {
   if (/^significant\?$/i.test(col)) return 'mark';
   if (/^group$/i.test(col) && /^[a-z]{1,8}$/.test(s)) return 'grp';      // letter groupings only
   if (s === 'NA') return 'na';
+  if (s === 'NS' && /^C\.D\./.test(col)) return 'mark ns';                  // the effect's F test is not significant
   return '';
 }
 
@@ -1542,8 +1543,10 @@ function chartItems(sec) {
   const gi = sec.columns.findIndex(c => c === 'Group');
   // a mean-comparison table: Group comes after Mean and holds letter groupings (a, ab, bc ...)
   if (mi < 1 || gi <= mi || sec.rows.length < 2 || sec.rows.length > 40) return null;
-  if (!sec.rows.every(r => /^[a-z]{1,8}$/.test(String(r[gi])))) return null;
-  const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: String(r[gi]), parts: r.slice(0, mi).map(String) }));
+  // a dash in every row: the F test is not significant, so the bars carry no letters
+  const plain = sec.rows.every(r => String(r[gi]) === '—');
+  if (!plain && !sec.rows.every(r => /^[a-z]{1,8}$/.test(String(r[gi])))) return null;
+  const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: plain ? '' : String(r[gi]), parts: r.slice(0, mi).map(String) }));
   if (items.some(x => !Number.isFinite(x.v))) return null;
   const secs = (state.lastResult && state.lastResult.sections) || [];
   const cm = /^(?:\d+\.\s*)?(?:.*—\s*)?([^:—]+?):\s*mean comparison/i.exec(sec.heading || '');
@@ -1700,10 +1703,10 @@ function chartSVG(items, W) {
         <line x1="${cx - cap2}" x2="${cx + cap2}" y1="${e2}" y2="${e2}" stroke="${st}" stroke-width="${sw}" stroke-linecap="round"/>`;
       whisk = `<g class="whisker" data-se="${x.se}" data-len="${+Math.abs(e2 - e1).toFixed(3)}">${wl(halo, 3.6)}${wl(ink, 1.4)}</g>`;
     }
-    body += `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}${x.se ? `\n± SE(m): ${esc(x.se)}` : ''}\nGroup: ${esc(x.g)} (means sharing a letter do not differ at 5%)</title>
+    body += `<g><title>${esc(x.label)}\nMean: ${esc(x.v)}${x.se ? `\n± SE(m): ${esc(x.se)}` : ''}\n${x.g ? `Group: ${esc(x.g)} (means sharing a letter do not differ at 5%)` : 'F test not significant: means not separated'}</title>
       <rect class="gbar" style="--i:${i}" x="${cx - w / 2}" y="${Math.min(top, zero)}" width="${w}" height="${Math.max(Math.abs(zero - top), 1)}" rx="4" fill="${col}" fill-opacity="${nested ? 0.9 : 0.85}"></rect>
-      <g class="gpt" style="--i:${i}">${whisk}<rect x="${cx - bwid / 2}" y="${by - 6 - bh}" width="${bwid}" height="${bh}" rx="${bh / 2}" fill="${pill}" stroke="${pillLn}" stroke-width="0.8"></rect>
-      <text x="${cx}" y="${by - 6 - bh / 2 + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${pillTx}">${esc(x.g)}</text></g></g>`;
+      <g class="gpt" style="--i:${i}">${whisk}${x.g ? `<rect x="${cx - bwid / 2}" y="${by - 6 - bh}" width="${bwid}" height="${bh}" rx="${bh / 2}" fill="${pill}" stroke="${pillLn}" stroke-width="0.8"></rect>
+      <text x="${cx}" y="${by - 6 - bh / 2 + 4}" text-anchor="middle" font-size="11.5" font-weight="700" fill="${pillTx}">${esc(x.g)}</text>` : ''}</g></g>`;
   });
   const base = H - m.b;
   const lab = names.map((n, k) => {
@@ -1713,9 +1716,10 @@ function chartSVG(items, W) {
       : `<text x="${c}" y="${base + 16}" text-anchor="middle" font-size="11" fill="${ink}">${esc(String(n).length > 22 ? String(n).slice(0, 21) + '…' : n)}</text>`;
   }).join('');
   const xt = nested ? `<text x="${(m.l + Math.min(Wd, W) - m.r) / 2}" y="${H - m.b + 34 + xl.extra}" text-anchor="middle" font-size="12" fill="${ink}">${esc(meta.gname)}</text>` : '';
+  const key = items.some(x => x.g) ? 'Letters: means sharing a letter do not differ.' : 'NS: means not separated.';
   const note = !meta.se ? '' : narrow
-    ? `<text x="${m.l}" y="${H - 18}" font-size="10.5" fill="${muted}">Error bars: ± SE(m).</text><text x="${m.l}" y="${H - 5}" font-size="10.5" fill="${muted}">Letters: means sharing a letter do not differ.</text>`
-    : `<text x="${Wd - m.r}" y="${H - 5}" text-anchor="end" font-size="10.5" fill="${muted}">Error bars: ± SE(m). Letters: means sharing a letter do not differ.</text>`;
+    ? `<text x="${m.l}" y="${H - 18}" font-size="10.5" fill="${muted}">Error bars: ± SE(m).</text><text x="${m.l}" y="${H - 5}" font-size="10.5" fill="${muted}">${key}</text>`
+    : `<text x="${Wd - m.r}" y="${H - 5}" text-anchor="end" font-size="10.5" fill="${muted}">Error bars: ± SE(m). ${key}</text>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Wd}" height="${H}" viewBox="0 0 ${Wd} ${H}" font-family="system-ui, Segoe UI, sans-serif">
       <rect width="${Wd}" height="${H}" fill="${css('--surface')}"/>${legend}${f.g}${body}${lab}${xt}${note}</svg>`;
 }
@@ -2630,7 +2634,8 @@ async function startUpload(file, target, sheet = null) {
   }
   const hasNames = state.current.fields.some(f => f.name === 'names');
   state.upload = { file, target, data: j, skipHeader: j.header_guess, skipCol: j.label_col_guess, namesFrom: 'none', hasNames };
-  if (state.current.raw || state.current.own_headings || (state.current.long && j.long_guess)) {
+  if (state.current.raw || state.current.own_headings || (state.current.long && j.long_guess)
+      || (state.current.match_labels && j.label_col_guess)) {
     // this module reads headings and label columns itself, so import the sheet unchanged
     Object.assign(state.upload, { skipHeader: false, skipCol: false, hasNames: false, keepAll: true });
   } else if (hasNames && !isLabelField(state.current.fields.find(f => f.name === target))) {
@@ -2707,7 +2712,7 @@ function insertUpload() {
     if (names.length) $('#f_names').value = names.join(', ');
   }
   // counts typed for the previous data (or the example) would not fit the new sheet; blank means "read from the sheet"
-  const counts = u.keepAll ? AUTO_COUNTS.filter(k => $('#f_' + k) && $('#f_' + k).value) : [];
+  const counts = u.keepAll && state.current.id === 'multichar' ? AUTO_COUNTS.filter(k => $('#f_' + k) && $('#f_' + k).value) : [];
   counts.forEach(k => { $('#f_' + k).value = ''; });
   updateStatus(ta);
   saveDraft();

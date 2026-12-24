@@ -77,6 +77,8 @@ class Result:
 def fmt(v: Any, nd: int = 4):
     if v is None:
         return ""
+    if isinstance(v, Cd) and v.ns:
+        return "NS"
     if isinstance(v, (bool, np.bool_)):
         return "Yes" if v else "No"
     if isinstance(v, (int, np.integer)):
@@ -95,10 +97,26 @@ def fmt(v: Any, nd: int = 4):
     return v
 
 
-def clean_ss(ss: float, scale: float) -> float:
+def clean_ss(ss: float, scale: float, raw: float = 0.0) -> float:
     """A sum of squares obtained by subtraction comes out as ±1e-13 when the true value is 0 (perfectly
-    additive data); treat such rounding noise as 0 so square roots and F ratios stay meaningful."""
-    return 0.0 if abs(ss) <= 1e-10 * max(abs(scale), 1.0) else ss
+    additive data); treat such rounding noise as 0 so square roots and F ratios stay meaningful. scale is the total
+    SS; raw is the uncorrected sum of y², which sets the rounding noise when the values are large and nearly equal.
+    The rule has no absolute floor, so data recorded in very small units are not mistaken for noise."""
+    return 0.0 if abs(ss) <= max(1e-10 * abs(scale), 1e-14 * abs(raw)) else ss
+
+
+class Cd(float):
+    """A critical difference that remembers the F test it belongs to. It is an ordinary number for calculations and
+    tests; the report shows NS when that F test is not significant at the level of the C.D. (thesis convention)."""
+
+    def __new__(cls, value: float, p: float | None, alpha: float = 0.05):
+        obj = super().__new__(cls, value)
+        obj.ns = p is not None and not math.isnan(p) and p >= alpha
+        return obj
+
+
+CD_NOTE = ("Not significant: the F test of that effect is not significant at the level of the C.D. (5% or 1%), so "
+           "no C.D. applies and the means are not separated. Report NS in place of the C.D.")
 
 
 class Sig(str):
@@ -273,7 +291,7 @@ def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:
     check_text_size(text)
     rows: list[list[float]] = []
     n_cells = 0
-    for i, line in enumerate(text.strip().splitlines(), 1):
+    for i, line in enumerate(text.strip("\r\n").splitlines(), 1):
         if not line.strip():
             continue
         if "\t" in line:
@@ -352,6 +370,72 @@ def labels(prefix: str, n: int, given: list[str] | None = None) -> list[str]:
 MISSING_MARKS = {"", "*", "na", "nan", "-", ".", "?"}
 
 
+# headings of a column that names the rows, so that whole-number codes (1, 2, 3 ...) under it are names, not data
+_LABEL_HEAD = re.compile(r"^(treatments?|trts?|tr|genotypes?|gen|variet(y|ies)|var|entry|entries|cultivars?|hybrids?|"
+                         r"accessions?|combinations?|treatment combinations?|s\.?\s*(no|number)\.?|(sl|sr|serial)\.?\s*(no|number)?\.?)"
+                         r"(\s*(no|number|code|id)\.?)?$", re.I)
+
+
+def is_label_heading(h: str) -> bool:
+    """'Treatment', 'Genotype', 'Entry No.', 'S. No.' ...: a column under this heading names the rows."""
+    return bool(_LABEL_HEAD.match(str(h).strip()))
+
+
+def heading_row(row: list[str], body: list[list[str]], known=is_label_heading) -> bool:
+    """Is a first row that holds numbers a heading ("Trt, 1, 2, 3") or the first treatment ("Hybrid, 50, 52, 51")? The
+    word alone cannot tell, so the row has to give other evidence. known(cell) recognises a heading word."""
+    cells = [c.strip() for c in row]
+    if not cells or _numeric_cell(cells[0]):
+        return False
+    if "\\" in cells[0] or sum(known(c) for c in cells) > 1:
+        return True
+    for j, c in enumerate(cells):                        # "Treatment" over 1, 2, 3
+        col = [r[j].strip() for r in body if j < len(r) and r[j].strip()]
+        if known(c) and col and all(_numeric_cell(x) for x in col):
+            return True
+    nums = [float(c) for c in cells if c.lower() not in MISSING_MARKS and _numeric_cell(c)]
+    if len(nums) < 2:
+        return False
+    if nums == list(range(1, len(nums) + 1)) \
+            or (1900 <= nums[0] <= 2100 and nums == [nums[0] + i for i in range(len(nums))]):
+        return True                                      # replication numbers, or years
+    levels = sorted(set(nums))
+    each = len(nums) // len(levels)
+    if len(levels) > 1 and each > 1 and nums == [v for v in levels for _ in range(each)]:
+        return True                                      # doses with replicates: 0, 0, 40, 40
+    # "Dose, 0, 40, 80" over V1, V2, V3: equal steps, and the corner is not a code like the names below it
+    steps = {round(b - a, 9) for a, b in zip(nums, nums[1:])}
+    names = [r[0] for r in body if r and r[0].strip()]
+    return len(nums) > 2 and len(steps) == 1 and steps.pop() > 0 and not re.search(r"\d", cells[0]) \
+        and bool(names) and all(re.search(r"\d", n) for n in names)
+
+
+def _codes(cells: list[str]) -> bool:
+    """Distinct whole numbers: row codes rather than measurements."""
+    return len(cells) > 1 and all(re.fullmatch(r"\d+", c) for c in cells) and len(set(cells)) == len(cells)
+
+
+def _row_codes(cells: list[str], heads: list[str]) -> bool:
+    """Two groups headed "Treatment, Control" hold measurements, not codes: codes run on (1, 2, 3 or 101, 102) or stand
+    beside numbered headings (R1, R2 or 1, 2)."""
+    nums = sorted(map(int, cells))
+    return nums == list(range(nums[0], nums[0] + len(nums))) or all(re.search(r"\d", h) for h in heads)
+
+
+def _same_order(first: list[str], other: list[str], what: str, block: int) -> list[int] | None:
+    """Positions that put `other` in the order of `first`; None when nothing has to move. Blocks are paired row by
+    row, so names that do not match are an error instead of a silent mix-up."""
+    a, b = ([re.sub(r"\s+", " ", x).strip().lower() for x in names] for names in (first, other))
+    if a == b or not all(a) or not all(b):
+        return None
+    if len(set(a)) == len(a) and sorted(a) == sorted(b):
+        return [b.index(x) for x in a]
+    i = next((i for i, x in enumerate(b) if x not in a), None)
+    odd = f"'{other[i]}' is not in block 1" if i is not None else "some names are repeated or missing"
+    raise ValueError(f"Block {block} does not have the same {what} names as block 1 ({odd}). The blocks are matched by "
+                     f"name, so every block needs the same {what}s; check the spelling of the names.")
+
+
 def _numeric_cell(c: str) -> bool:
     c = c.strip()
     if c.lower() in MISSING_MARKS:
@@ -363,10 +447,12 @@ def _numeric_cell(c: str) -> bool:
         return False
 
 
-def strip_headings(text: str) -> tuple[str, list[str] | None, list[str] | None]:
+def strip_headings(text: str, pair: bool = True, groups: bool = False) -> tuple[str, list[str] | None, list[str] | None]:
     """Remove a heading row and a label column from pasted data, block by block (blocks are separated by blank
     rows). Returns the numbers-only text, the heading cells over the value columns and the row labels, both taken
-    from the first block."""
+    from the first block. Later blocks are put in the row and column order of the first block by their names.
+    pair=False: the analysis reads one plain table, so a blank row in it is only a spacer. groups=True: every column is
+    a group to compare, so whole numbers under "Treatment" are measurements; only a serial number is taken out."""
     def split(line):
         return line.split("\t") if "\t" in line else line.split(",") if "," in line else line.split()
 
@@ -388,11 +474,26 @@ def strip_headings(text: str) -> tuple[str, list[str] | None, list[str] | None]:
             and all(not _numeric_cell(r[0]) for r in body if r[0])
         first = 1 if lab else 0
         head = None
-        if len(rows) > 1 and any(not _numeric_cell(c) for c in rows[0][first:]):
+        if len(rows) > 1 and (any(not _numeric_cell(c) for c in rows[0][first:])
+                              or heading_row(rows[0], rows[1:])):     # "Trt, 1, 2, 3"
             head, rows = rows[0], rows[1:]
+        if not lab and head and len(head) > 1 and is_label_heading(head[0]) and _codes([r[0] for r in rows]) \
+                and (re.match(r"s", head[0].strip(), re.I) if groups else _row_codes([r[0] for r in rows], head[1:])):
+            lab, first = True, 1                 # numeric codes under "Treatment", "S. No." ... name the rows
         if b == 0:
             header = list(head[first:]) if head else None
             labels_ = [r[0] for r in rows] if lab else None
             CELL_OFFSET.set((1 if head else 0, first))
+        elif not pair:
+            labels_ = labels_ + [r[0] for r in rows] if lab and labels_ else labels_
+        else:
+            move = _same_order(labels_, [r[0] for r in rows], "row", b + 1) if lab and labels_ else None
+            if move:
+                rows = [rows[i] for i in move]
+            width = {len(r) for r in rows}
+            if head and header and len(width) == 1 and len(head) == width.pop() and len(head) - first == len(header) \
+                    and sorted(head[first:]) == sorted(header) and len(set(header)) == len(header):
+                cols = [first + head[first:].index(h) for h in header]
+                rows = [r[:first] + [r[j] for j in cols] for r in rows]
         out.append("\n".join(sep.join(r[first:]) for r in rows))
     return "\n\n".join(out), header, labels_

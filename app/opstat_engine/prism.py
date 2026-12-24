@@ -9,7 +9,7 @@ import math
 import numpy as np
 from scipy import optimize, stats
 
-from .common import Result, Sig, labels
+from .common import CELL_OFFSET, Result, Sig, clean_ss, labels
 from .compare import dunnett_crit, dunnett_pvalue, srange_cdf, srange_ppf
 
 _Z975 = float(stats.norm.ppf(0.975))  # exact 97.5% normal quantile (1.959964...), not the rounded 1.96
@@ -82,19 +82,25 @@ def column_stats(columns: list[list[float]], names: list[str] | None = None, err
     rows = []
     for nm, g in zip(names, gs):
         n = len(g)
-        sd = g.std(ddof=1)
+        flat = np.ptp(g) == 0
+        sd = 0.0 if flat else g.std(ddof=1)
         sem = sd / math.sqrt(n)
         h = stats.t.ppf(0.975, n - 1) * sem
         q1, med, q3 = np.percentile(g, [25, 50, 75])
         gmean = float(stats.gmean(g)) if (g > 0).all() else "NA"
         rows.append([nm, n, g.min(), q1, med, q3, g.max(), g.max() - g.min(), g.mean(), sd, sem, g.mean() - h,
                      g.mean() + h, sd / g.mean() * 100 if g.mean() else "NA", gmean,
-                     float(stats.skew(g, bias=False)), float(stats.kurtosis(g, bias=False)) if n > 3 else "NA", g.sum()])
+                     "NA" if flat else float(stats.skew(g, bias=False)),
+                     float(stats.kurtosis(g, bias=False)) if n > 3 and not flat else "NA", g.sum()])
     res.table("Descriptive statistics", ["Column", "N", "Minimum", "25% percentile", "Median", "75% percentile",
                                          "Maximum", "Range", "Mean", "SD", "SEM", "Lower 95% CI", "Upper 95% CI",
                                          "CV (%)", "Geometric mean", "Skewness", "Kurtosis", "Sum"], rows)
-    nrows = []
+    nrows, flat = [], []
     for nm, g in zip(names, gs):
+        if np.ptp(g) == 0:
+            flat.append(nm)
+            nrows.append([nm] + ["NA (no variation)", "NA", "NA"] * 3)
+            continue
         sw = stats.shapiro(g)
         a2, pad = _anderson_darling(g)
         if len(g) >= 8:
@@ -109,6 +115,8 @@ def column_stats(columns: list[list[float]], names: list[str] | None = None, err
     res.note("“Passed” means the data are consistent with a normal distribution (p > 0.05); it does not prove "
              "normality. Percentiles use linear interpolation. 95% CI of the mean uses t on n − 1 df. Anderson-Darling p: "
              "D'Agostino & Stephens (1986) formula on A²* = A²(1 + 0.75/n + 2.25/n²), as in R nortest::ad.test.")
+    if flat:
+        res.note(f"Normality could not be tested for {', '.join(flat)}: every value is the same.", "Warning")
     _bars_chart(res, "Column means", names, gs, err)
     res.chart("box", "Box and whiskers (min to max)", {"groups": [
         {"name": nm, "min": float(g.min()), "q1": float(np.percentile(g, 25)), "median": float(np.median(g)),
@@ -222,9 +230,17 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
     if dfw < 1:
         raise ValueError("Each group has only one value, so the variation within groups cannot be estimated. "
                          "Add replicate values (more rows in each column).")
+    if np.ptp(allv) == 0:
+        raise ValueError("All the values are the same, so there is nothing to compare. Check the data.")
+    if all(np.ptp(g) == 0 for g in gs):
+        raise ValueError("Every value within each group is the same, so the variation within groups is zero and F "
+                         "cannot be calculated. Enter the individual replicate values, not the mean repeated.")
+    if posthoc == "dunnett" and not 1 <= int(control) <= k:
+        raise ValueError(f"The control group for Dunnett's test must be a number from 1 to {k} (the position of the "
+                         f"control column); {control} was given.")
     msb, msw = ssb / dfb, ssw / dfw
-    F = msb / msw if msw > 0 else float("inf")
-    p = float(stats.f.sf(F, dfb, dfw)) if msw > 0 else 0.0
+    F = msb / msw
+    p = float(stats.f.sf(F, dfb, dfw))
     res = Result("One-way ANOVA")
     res.table("Data summary", ["Group", "N", "Mean", "SD", "SEM", "Lower 95% CI", "Upper 95% CI"],
               [[nm, len(g), g.mean(), g.std(ddof=1), g.std(ddof=1) / math.sqrt(len(g)),
@@ -236,7 +252,7 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
     # Welch's ANOVA (unequal variances)
     var = np.array([g.var(ddof=1) for g in gs])
     rows_v = []
-    if (var > 0).all():
+    if all(np.ptp(g) > 0 for g in gs):
         w = ns / var
         mw = (w * means).sum() / w.sum()
         A = (w * (means - mw) ** 2).sum() / (k - 1)
@@ -254,7 +270,7 @@ def one_way_anova(groups: list[list[float]], names: list[str] | None = None, pos
     if posthoc and posthoc != "none":
         title = f"Multiple comparisons — {POSTHOC[posthoc]}"
         if posthoc == "dunnett":
-            ci = max(1, min(int(control), k)) - 1
+            ci = int(control) - 1
             others = [i for i in range(k) if i != ci]
             ratios = [ns[i] / ns[ci] for i in others]
             crit = dunnett_crit(ratios, dfw, 0.95)
@@ -287,6 +303,11 @@ def _effect_coding(levels: np.ndarray, k: int) -> np.ndarray:
     for c in range(k - 1):
         X[:, c] = (levels == c).astype(float) - (levels == k - 1).astype(float)
     return X
+
+
+def _mean_sd(v) -> str:
+    """'mean ± SD (n)'; a single value has no SD."""
+    return f"{v.mean():.4f}" + (f" ± {v.std(ddof=1):.4f}" if len(v) > 1 else "") + f" (n={len(v)})"
 
 
 def _sse(X, y):
@@ -334,8 +355,16 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
     dfe = N - full.shape[1]
     if dfe < 1:
         raise ValueError("Each combination has only one value, so the error cannot be estimated. Add replicates.")
-    mse = sse / dfe
     sst = float(((y - y.mean()) ** 2).sum())
+    if np.ptp(y) == 0:
+        raise ValueError("All the values are the same, so there is nothing to compare. Check the data.")
+    if interaction and all(np.ptp(v) == 0 for v in cells.values()):
+        raise ValueError("Every value within each combination is the same, so the error is zero and F cannot be "
+                         "calculated. Enter the individual replicate values, not the mean repeated.")
+    if not interaction and clean_ss(sse, sst, float((y ** 2).sum())) == 0:
+        raise ValueError("The two factors explain the data exactly, so the error is zero and F cannot be calculated. "
+                         "Check the data, or add replicates.")
+    mse = sse / dfe
     if interaction:
         ss_ab = _sse(np.hstack([one, XA, XB]), y) - sse
         ss_a = _sse(np.hstack([one, XB, XAB]), y) - sse
@@ -361,8 +390,7 @@ def two_way_anova(grid: np.ndarray, reps: int, row_names: list[str] | None = Non
     res.table("Data summary", ["Number of rows", "Number of column groups", "Total values", "Balanced"],
               [[a, b, N, "Yes" if balanced else "No (Type III SS used)"]])
     res.table("Cell means", [f"{A} \\ {B}"] + [f"{c} (mean ± SD, n)" for c in cn],
-              [[rn[i]] + [f"{cells[(i, j)].mean():.4f} ± {cells[(i, j)].std(ddof=1) if len(cells[(i, j)]) > 1 else 0:.4f} "
-                           f"(n={len(cells[(i, j)])})" for j in range(b)] for i in range(a)])
+              [[rn[i]] + [_mean_sd(cells[(i, j)]) for j in range(b)] for i in range(a)])
     if posthoc and posthoc != "none" and posthoc in ("tukey", "sidak", "bonferroni", "fisher"):
         out = []
         if compare == "rows_in_cols":
@@ -435,9 +463,12 @@ def dose_response(x: list[float], ys: list[list[float]], x_is_log: bool = False)
     x: concentrations (zero allowed: the curve's limit is used, as in R's drc) or log10 concentrations;
     ys: replicate responses per x (NaN allowed)."""
     xv, yv = [], []
-    for xi, row in zip(x, ys):
+    for i, (xi, row) in enumerate(zip(x, ys), 1):
         for v in row:
             if not math.isnan(v):
+                if math.isnan(xi):
+                    raise ValueError(f"Row {i + CELL_OFFSET.get()[0]} has no concentration but has a response. Enter its "
+                                     "concentration (0 for the untreated control) or remove that row.")
                 if not x_is_log and xi < 0:
                     raise ValueError("Concentrations cannot be negative.")
                 xv.append(xi if x_is_log else (math.log10(xi) if xi > 0 else -math.inf))
@@ -506,7 +537,7 @@ def _km(times, events):
             cens.append([float(u), S])
     median = "Undefined"
     for u, s in curve[1:]:
-        if s <= 0.5:
+        if s <= 0.5 + 1e-9:              # S is a product of fractions: 0.5 can come out as 0.5000000000000001
             median = u
             break
     return rows, curve, cens, median, uniq

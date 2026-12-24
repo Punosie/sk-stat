@@ -39,6 +39,10 @@ def field_layout(design: str, treatments: list[str], reps: int, seed: int | None
             raise ValueError("Enter at least two different sub-plot (factor B) treatment names.")
     rng, seed = _rng(seed)
     book = []          # plot, rep/block, row, column, treatment(s)
+    per_block = len(T) * (len(S) if design in ("split", "factorial") else 1)
+    base = 100         # plot number = block × base + position; a larger base keeps numbers unique in big blocks
+    while per_block >= base:
+        base *= 10
     if design == "crd":
         units = [t for t in T for _ in range(reps)]
         rng.shuffle(units)
@@ -52,16 +56,16 @@ def field_layout(design: str, treatments: list[str], reps: int, seed: int | None
         for b in range(reps):
             order = rng.permutation(T)
             for j, t in enumerate(order):
-                book.append([(b + 1) * 100 + j + 1, b + 1, b + 1, j + 1, t])
+                book.append([(b + 1) * base + j + 1, b + 1, b + 1, j + 1, t])
         head = ["Plot", "Block", "Row", "Column", "Treatment"]
     elif design == "lsd":
         m = len(T)
-        base = np.array([[(i + j) % m for j in range(m)] for i in range(m)])
-        sq = base[rng.permutation(m)][:, rng.permutation(m)]
+        cyclic = np.array([[(i + j) % m for j in range(m)] for i in range(m)])
+        sq = cyclic[rng.permutation(m)][:, rng.permutation(m)]
         labs = rng.permutation(T)
         for i in range(m):
             for j in range(m):
-                book.append([(i + 1) * 100 + j + 1, i + 1, i + 1, j + 1, labs[sq[i, j]]])
+                book.append([(i + 1) * base + j + 1, i + 1, i + 1, j + 1, labs[sq[i, j]]])
         head = ["Plot", "Row block", "Row", "Column", "Treatment"]
     elif design == "split":
         for b in range(reps):
@@ -69,14 +73,14 @@ def field_layout(design: str, treatments: list[str], reps: int, seed: int | None
             for a in rng.permutation(T):
                 for s in rng.permutation(S):
                     col += 1
-                    book.append([(b + 1) * 100 + col, b + 1, b + 1, col, f"{a} {s}", a, s])
+                    book.append([(b + 1) * base + col, b + 1, b + 1, col, f"{a} {s}", a, s])
         head = ["Plot", "Block", "Row", "Column", "Treatment", "Main plot", "Sub plot"]
     else:  # factorial in RBD
         combos = [(a, s) for a in T for s in S]
         for b in range(reps):
             for j, k in enumerate(rng.permutation(len(combos))):
                 a, s = combos[k]
-                book.append([(b + 1) * 100 + j + 1, b + 1, b + 1, j + 1, f"{a} {s}", a, s])
+                book.append([(b + 1) * base + j + 1, b + 1, b + 1, j + 1, f"{a} {s}", a, s])
         head = ["Plot", "Block", "Row", "Column", "Treatment", "Factor A", "Factor B"]
     if design == "crd":
         head = [h for h in head if h]
@@ -98,7 +102,7 @@ def field_layout(design: str, treatments: list[str], reps: int, seed: int | None
              + {"crd": "Treatments are allotted completely at random to all plots; plots are numbered 101, 102 … "
                        + ("in serpentine (zig-zag) order." if serpentine else "row by row."),
                 "rbd": "Each block (one row of the field) contains every treatment once, in an independent random "
-                       "order; plot numbers are block × 100 + position.",
+                       f"order; plot numbers are block × {base} + position.",
                 "lsd": "A cyclic Latin square with rows, columns and treatment labels randomized: every treatment "
                        "appears once in each row and each column.",
                 "split": "Main-plot treatments are randomized within each block and sub-plot treatments are "

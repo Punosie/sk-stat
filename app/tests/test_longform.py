@@ -100,7 +100,7 @@ def test_errors_are_clear():
                             ["b", "p", 2, 4]]))
     with pytest.raises(ValueError, match="appears twice"):
         longform.parse(tsv([["T", "Rep", "Y"], ["a", 1, 1], ["a", 1, 2], ["b", 1, 3], ["b", 2, 4]]))
-    with pytest.raises(ValueError, match="needs 2 factor columns"):
+    with pytest.raises(ValueError, match="needs 2 factors"):
         run("split", data=tsv([["T", "Rep", "Y"], ["a", 1, 1], ["a", 2, 2], ["b", 1, 3], ["b", 2, 4]]))
 
 

@@ -104,8 +104,9 @@ def test_no_significance_marks_in_any_example(mid):
     res = run(mid)
     for s in res["sections"]:
         if s["type"] == "table":
-            for r in s["rows"]:
-                assert not any(str(v) in ("*", "**", "***", "****", "NS", "ns") for v in r), (mid, s["heading"], r)
+            for r in s["rows"]:      # NS stands only in a C.D. column (no C.D. applies when the F test is not significant)
+                assert not any(str(v) in ("*", "**", "***", "****", "NS", "ns") and not (v == "NS" and c.startswith("C.D."))
+                               for c, v in zip(s["columns"], r)), (mid, s["heading"], r)
 
 
 # ------------------------------------------------------------------ blank template

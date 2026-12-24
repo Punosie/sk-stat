@@ -16,6 +16,7 @@ import math
 import numpy as np
 from scipy import stats
 
+from .basic import paired_diff
 from .common import Result, labels, sig_mark
 
 
@@ -109,7 +110,7 @@ def wilcoxon_signed_rank(x: list[float], y: list[float], names: list[str] | None
     if len(x) != len(y):
         raise ValueError("Paired data need the same number of values in both columns.")
     names = labels("Column ", 2, names)
-    d = x - y
+    d = paired_diff(x, y)
     nz = d[d != 0]
     n = len(nz)
     if n == 0:

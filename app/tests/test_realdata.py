@@ -169,8 +169,16 @@ def test_factorial_npk_crd(analyze):
 def test_factorial_interaction_letters_match_pairwise_lsd(analyze):
     oa = load("Oats").sort_values(["Variety", "nitro", "Block"])
     rows = [g.sort_values("Block")["yield"].tolist() for _, g in oa.groupby(["Variety", "nitro"])]
-    res = analyze("factorial", data=tsv(rows), levels="3,4", names="V, N", design="rbd", method="lsd")
     a = anova("Q('yield') ~ C(Block) + C(Variety) * C(nitro)", oa)
+    plain = analyze("factorial", data=tsv(rows), levels="3,4", names="V, N", design="rbd", method="lsd")
+    assert all(g == {"—"} for g in groups(plain, "V x N (combination means)").values())          # V x N is not significant here
+    # raising one cell by a constant leaves the error as it is and makes the interaction significant
+    oa.loc[(oa.Variety == sorted(oa.Variety.unique())[0]) & (oa.nitro == oa.nitro.min()), "yield"] += 60
+    rows[0] = [v + 60 for v in rows[0]]
+    res = analyze("factorial", data=tsv(rows), levels="3,4", names="V, N", design="rbd", method="lsd")
+    a2 = anova("Q('yield') ~ C(Block) + C(Variety) * C(nitro)", oa)
+    assert a2.loc["Residual", "sum_sq"] == approx(a.loc["Residual", "sum_sq"]) and a2.iloc[2]["PR(>F)"] < 0.05
+    a = a2
     assert cell(res, "ANOVA", "V x", "SS") == approx(a.loc["C(Variety):C(nitro)", "sum_sq"])
     mse, dfe = a.loc["Residual", "mean_sq"], a.loc["Residual", "df"]
     cd = stats.t.ppf(0.975, dfe) * math.sqrt(2 * mse / 6)
@@ -195,6 +203,11 @@ def test_split_plot_yates_oats_published(analyze):
     assert cell(res, "ANOVA", "Main plot", "F cal.") == published((1786.36 / 2) / (6013.31 / 10))
     assert cell(res, "ANOVA", "Sub plot", "F cal.") == approx((20020.5 / 3) / (7968.75 / 45))
     # B within each A: letters agree with pairwise LSD on Error (b), r = 6
+    assert all(g == {"—"} for g in groups(res, "Nitrogen within Variety1").values())       # Variety x Nitrogen: F < 1
+    oa.loc[(oa.Variety == sorted(oa.Variety.unique())[0]) & (oa.nitro == oa.nitro.min()), "yield"] += 60     # now significant
+    rows[0] = [v + 60 for v in rows[0]]
+    res = analyze("split", data=tsv(rows), a=3, b=4, names="Variety, Nitrogen", method="lsd")
+    assert cell(res, "ANOVA", "Error (b)", "SS") == pytest.approx(7968.75, abs=0.01)
     eb, dfb = 7968.75 / 45, 45
     cd = stats.t.ppf(0.975, dfb) * math.sqrt(2 * eb / 6)
     for vi, var in enumerate(sorted(oa.Variety.unique())):
@@ -287,9 +300,13 @@ def _ss_errors(a):
     return (tuple(float(a.loc[t, "mean_sq"]) for t in SS_ERR), tuple(float(a.loc[t, "df"]) for t in SS_ERR))
 
 
-def _ss_gomez():
+def _ss_gomez(shift=0.0):
+    """shift: added to one cell. It leaves every error term as it is and can make N x M x V significant."""
     from opstat_engine import designs
     s, rows = _splitsplit_rows()
+    first = (s.nitro == s.nitro.min()) & (s.m == 0) & (s.gen == s.gen.min())
+    s.loc[first, "yield"] = s.loc[first, "yield"] + shift
+    rows[0] = [v + shift for v in rows[0]]
     res = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "tukey")
     return s, rows, res, anova(SS_FORMULA, s)
 
@@ -303,7 +320,9 @@ def _ss_slice(res, label):
 
 
 def test_split_split_tukey_b_within_a_x_c_gomez():
-    s, rows, res, a = _ss_gomez()
+    plain = _ss_slice(_ss_gomez()[2], "M within each N x V")[0]
+    assert {x[3] for x in plain} == {"—"}                                      # N x M x V is not significant here
+    s, rows, res, a = _ss_gomez(shift=5)
     (Ea, Eb, Ec), (dfa, dfb, dfc) = _ss_errors(a)
     r, c = 3, 3
     tot = (c - 1) * Ec + Eb
@@ -456,6 +475,7 @@ def test_split_split_simple_all_slices_and_lsd_cd():
     assert not any(x["heading"].startswith(("Tukey's HSD — N within", "Tukey's HSD — V within N"))
                    for x in resd.sections if x["type"] == "table")
     # LSD: C.D. equals the weighted-t C.D. of the SE table
+    rows[0] = [v + 5 for v in rows[0]]            # one cell raised: N x M x V significant, errors unchanged
     lsd = designs.split_split_plot(rows, 5, 3, 3, ("N", "M", "V"), "lsd")
     cd = [x for x in lsd.raw_rows("SE and C.D.") if x[0] == "M at same N x V"][0][3]
     tbl = [x for x in lsd.sections if x["type"] == "table" and x["heading"].startswith("LSD — M within each N x V")]

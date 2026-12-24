@@ -408,7 +408,7 @@ td.pval.ns { color: var(--muted); }
 .bento > .note { margin: 0; }
 .bento .sec-head { align-items: flex-start; flex-wrap: wrap; }
 .bento .sec-head h3 { font-size: 14.5px; flex: 1 1 180px; }
-.bento .sec-tools { flex-wrap: wrap; justify-content: flex-end; }
+.bento .sec-tools { flex: 0 1 auto; flex-wrap: wrap; justify-content: flex-end; }   /* the buttons wrap on a phone instead of widening the page */
 .bento .tbl { width: fit-content; max-width: 100%; }     /* a table is as wide as its content, not stretched across the tile */
 .bento table { width: auto; min-width: 0; }
 .bento .sig-key { margin-top: auto; padding-top: 8px; }
@@ -867,6 +867,7 @@ td.has-tip { text-decoration: underline dotted var(--line-strong); text-underlin
 @keyframes sparkle { 0% { opacity: 0; transform: scale(0) rotate(-40deg); } 30% { opacity: 1; transform: scale(1.25) rotate(10deg); }
   60% { opacity: 1; transform: scale(.9) rotate(0); } 100% { opacity: 0; transform: scale(1.1) translateY(-6px); } }
 @media (prefers-reduced-motion: reduce) { .sparkle { display: none; } }
+@media (max-width: 640px) { .sparkle { left: auto; right: 0; top: -22px; margin-left: 0; } }   /* beside a full-width heading it would leave the screen */
 @media print { .sparkle, .run-loader { display: none; } }
 .toast.celebrate { background: var(--brand-deep); color: #fdfbe8; border: 2px solid var(--sprout); box-shadow: 3px 3px 0 var(--sprout); font-weight: 650; }
 .toast.celebrate .toast-btn { color: var(--sprout); }

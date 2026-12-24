@@ -7,7 +7,7 @@ import re
 import numpy as np
 
 from . import longform
-from .common import Result
+from .common import Result, heading_row
 
 LAYOUTS = {
     "auto": "Identify automatically",
@@ -42,8 +42,11 @@ def _numeric_block(rows: list[list[str]]):
     rows = [r + [""] * (width - len(r)) for r in rows]
     is_num = lambda c: c.lower() in longform.MISSING or longform._is_num(c)
     header = None
-    if len(rows) > 1 and not all(is_num(c) for c in rows[0]) and \
-            sum(is_num(c) for c in rows[1]) >= sum(is_num(c) for c in rows[0]):
+    n0, n1 = (sum(is_num(c) for c in r) for r in rows[:2]) if len(rows) > 1 else (0, 0)
+    # as many numbers as the next row: a heading only when it says so ("Trt, 1, 2, 3"), else the first treatment
+    named = heading_row(rows[0], rows[1:], lambda c: longform.is_name_heading(c) or longform.is_serial_heading(c)
+                        or longform.is_rep_heading(c))
+    if len(rows) > 1 and not all(is_num(c) for c in rows[0]) and (n1 > n0 or (n1 == n0 and named)):
         header, rows = rows[0], rows[1:]
     lead = 0
     while lead < width - 1 and sum(not is_num(r[lead]) for r in rows) >= 0.5 * len(rows):

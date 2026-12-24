@@ -6,7 +6,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, fmt_p, labels, sig_mark
+from .common import Result, clean_ss, fmt_p, labels, sig_mark
 
 
 # ---------------------------------------------------------------- descriptive
@@ -43,6 +43,13 @@ def _not_constant(x, what: str):
     if len(x) and np.ptp(x) == 0:
         raise ValueError(f"All values of {what} are the same ({x[0]:g}), so there is no variation and t cannot be "
                          "calculated. Check the data.")
+
+
+def paired_diff(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    """x − y without rounding noise: 4.6 − 4.8 and 6.0 − 6.2 differ in the 16th digit, which would hide ties and
+    zeros. Differences are rounded to 12 significant digits of the largest value in the data."""
+    scale = max(float(np.abs(x).max()), float(np.abs(y).max())) if len(x) else 0.0
+    return x - y if scale == 0 else np.round((x - y) / scale, 12) * scale
 
 
 def t_one_sample(x: list[float], mu: float = 0.0) -> Result:
@@ -89,7 +96,7 @@ def t_two_sample(x: list[float], y: list[float]) -> Result:
 
 def t_paired(x: list[float], y: list[float]) -> Result:
     x, y = np.asarray(x, float), np.asarray(y, float)
-    d = x - y
+    d = paired_diff(x, y)
     _need(d, 2, "The paired t-test")
     _not_constant(d, "the differences")
     t, p = stats.ttest_rel(x, y)
@@ -135,6 +142,9 @@ def chi_goodness(observed: list[float], ratio: list[float]) -> Result:
     obs = np.asarray(observed, float)
     _check_counts(obs)
     ratio = np.asarray(ratio, float)
+    if (ratio <= 0).any():
+        raise ValueError("Every number of the expected ratio must be more than 0 (for example 9:3:3:1). A class that "
+                         "is expected to have no plants cannot be tested; remove that class or correct the ratio.")
     exp = ratio / ratio.sum() * obs.sum()
     chi2, p = stats.chisquare(obs, exp)
     res = Result("Chi-square goodness of fit")
@@ -187,31 +197,58 @@ def _r_crit(alpha, n):
     return t / math.sqrt(n - 2 + t * t)
 
 
+def _check_x(X: np.ndarray, Z: np.ndarray, names: list[str]):
+    """Plain error when an X is constant or an exact combination of the X variables before it. Z is centred X; the
+    test uses the part of each column not explained by the others, relative to the column, so units do not matter."""
+    for j, nm in enumerate(names):
+        if np.ptp(X[:, j]) == 0:
+            raise ValueError(f"{nm} has the same value in every row, so its effect cannot be estimated. Remove it.")
+    U = Z / np.sqrt((Z ** 2).sum(axis=0))
+    for j in range(1, len(names)):
+        fit, *_ = np.linalg.lstsq(U[:, :j], U[:, j], rcond=None)
+        if np.linalg.norm(U[:, j] - U[:, :j] @ fit) < 1e-10:
+            raise ValueError(f"{names[j]} can be calculated exactly from the other X variables (for example a total of "
+                             "other columns, or the same character in another unit), so separate coefficients cannot "
+                             f"be estimated. Remove {names[j]} or one of the variables it is made of.")
+
+
 def regression(y: list[float], xs: list[list[float]], names: list[str] | None = None) -> Result:
     """Multiple linear regression Y = b0 + b1 X1 + ... (simple when one X)."""
     y = np.asarray(y, float)
     X = np.column_stack([np.ones(len(y))] + [np.asarray(x, float) for x in xs])
     n, p = X.shape
     names = ["Intercept"] + labels("X", p - 1, names)
-    beta, *_ = np.linalg.lstsq(X, y, rcond=None)
-    fitted = X @ beta
-    resid = y - fitted
-    sse = float(resid @ resid)
+    if n <= p:
+        raise ValueError(f"Regression with {p - 1} X variable{'s' if p > 2 else ''} needs at least {p + 1} observations "
+                         f"(rows); the data has {n}. Add rows or use fewer X variables.")
+    if np.ptp(y) == 0:
+        raise ValueError("Y has the same value in every row, so there is nothing to explain. Check the data.")
+    # fitted on centred X scaled to length 1, so the units of X do not matter; then put back in the original units
+    xbar = X[:, 1:].mean(axis=0)
+    Z = X[:, 1:] - xbar
+    _check_x(X[:, 1:], Z, names[1:])
+    s = np.sqrt((Z ** 2).sum(axis=0))
+    Q, R = np.linalg.qr(Z / s)
+    slope = np.linalg.solve(R, Q.T @ (y - y.mean())) / s
+    beta = np.r_[y.mean() - slope @ xbar, slope]
+    resid = y - y.mean() - Z @ slope
     sst = float(((y - y.mean()) ** 2).sum())
+    sse = clean_ss(float(resid @ resid), sst, float(y @ y))
+    exact = sse == 0                                   # every point on the fitted line or plane
     ssr = sst - sse
     df_r, df_e = p - 1, n - p
     mse = sse / df_e
-    cov = mse * np.linalg.inv(X.T @ X)
-    se = np.sqrt(np.diag(cov))
-    tvals = beta / se
-    pvals = 2 * stats.t.sf(np.abs(tvals), df_e)
+    Ri = np.linalg.inv(R) / s[:, None]                 # (Z'Z)⁻¹ = Ri Ri'
+    se = np.sqrt(mse * np.r_[1 / n + ((xbar @ Ri) ** 2).sum(), (Ri ** 2).sum(axis=1)])
+    tvals = [None] * p if exact else beta / se
+    pvals = [None] * p if exact else 2 * stats.t.sf(np.abs(tvals), df_e)
     res = Result("Linear Regression" if p == 2 else "Multiple Linear Regression")
     res.table("Coefficients", ["Term", "Estimate", "SE", "t", "p-value", "Sig."],
-              [[nm, b, s, t, pv, sig_mark(pv)] for nm, b, s, t, pv in zip(names, beta, se, tvals, pvals)])
-    F = (ssr / df_r) / mse
-    pF = stats.f.sf(F, df_r, df_e)
+              [[nm, b, s, t, pv, None if exact else sig_mark(pv)] for nm, b, s, t, pv in zip(names, beta, se, tvals, pvals)])
+    F = None if exact else (ssr / df_r) / mse
+    pF = None if exact else stats.f.sf(F, df_r, df_e)
     res.table("ANOVA", ["Source", "df", "SS", "MSS", "F", "p-value", "Sig."],
-              [["Regression", df_r, ssr, ssr / df_r, F, pF, sig_mark(pF)],
+              [["Regression", df_r, ssr, ssr / df_r, F, pF, None if exact else sig_mark(pF)],
                ["Residual", df_e, sse, mse, None, None, None],
                ["Total", n - 1, sst, None, None, None, None]])
     r2 = ssr / sst
@@ -219,6 +256,9 @@ def regression(y: list[float], xs: list[list[float]], names: list[str] | None = 
     res.table("Fit", ["R²", "Adjusted R²", "Multiple R", "SE of estimate"], [[r2, adj, math.sqrt(r2), math.sqrt(mse)]])
     eq = " + ".join([f"{beta[0]:.4f}"] + [f"{b:.4f}·{nm}" for b, nm in zip(beta[1:], names[1:])])
     res.note(f"Y = {eq}", "Fitted equation")
+    if exact:
+        res.note("Y is reproduced exactly by the X variables (residual SS = 0), so F, t and p cannot be calculated. Check "
+                 "that Y was not computed from X.", "Warning")
     res.data("beta", beta.tolist())
     return res
 
@@ -228,10 +268,13 @@ def transform(columns: list[list[float]], kind: str) -> Result:
     kind = kind.lower()
     X = np.asarray(columns, float)
     if kind == "sqrt":
-        T = np.sqrt(X + 0.5)
+        with np.errstate(invalid="ignore"):
+            T = np.sqrt(X + 0.5)
         label = "Square root sqrt(x + 0.5)"
     elif kind == "log":
-        T = np.log10(X + 1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            T = np.log10(X + 1)
+        T[np.isinf(T)] = np.nan                       # x = −1: log 0
         label = "Logarithmic log10(x + 1)"
     elif kind == "arcsine":
         if (X < 0).any() or (X > 100).any():
@@ -240,7 +283,15 @@ def transform(columns: list[list[float]], kind: str) -> Result:
         label = "Angular arcsin(sqrt(p/100)) in degrees"
     else:
         raise ValueError("kind must be sqrt, log or arcsine")
+    bad = int((np.isfinite(X) & ~np.isfinite(T)).sum())
+    why = "the square root transformation sqrt(x + 0.5) needs values of -0.5 or more" if kind == "sqrt" else \
+        "the logarithmic (log) transformation log10(x + 1) needs values above -1"
+    if bad and not np.isfinite(T).any():
+        raise ValueError(f"None of the values can be transformed: {why}. Check the data.")
     res = Result(f"Data transformation: {label}")
     rows = [list(r) for r in T.T]
     res.table("Transformed data (same layout as input rows)", [f"C{j + 1}" for j in range(T.shape[0])], rows)
+    if bad:
+        res.note(f"{bad} value{'s' if bad > 1 else ''} could not be transformed and {'are' if bad > 1 else 'is'} left "
+                 f"blank: {why}. Check the data, or use another transformation.", "Warning")
     return res

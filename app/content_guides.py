@@ -451,13 +451,13 @@ GUIDES: list[dict] = [
          desc="Calculate SE(m), SE(d), critical difference (C.D.) at 5% and 1% and C.V. from an ANOVA table, with formulas, a worked RBD example and Excel steps.",
          h1="How to calculate the critical difference (C.D.), SE(m) and C.V.",
          intro="The critical difference is C.D. = t × SE(d), where SE(d) = √(2 × error mean square / r) and t is the two-tailed Student's t "
-               "for the error degrees of freedom. Treatment means differing by more than the C.D. are significantly different. "
-               "SK Stat's RBD and CRD analyses print SE(m), SE(d), C.D. and C.V.",
+               "for the error degrees of freedom. When the F test is significant, means differing by more than the C.D. are "
+               "significantly different; otherwise write NS. SK Stat prints all of these.",
          open="rbd", analyses=["rbd", "crd", "factorial", "split"], terms=["cd", "sem", "sed", "cv", "ems"],
          steps=["Run the ANOVA of your design and note the error mean square (EMS) and its degrees of freedom.",
                 "Compute SE(m) = √(EMS/r) and SE(d) = √(2·EMS/r), with r = replications per treatment mean.",
                 "Look up t (two-tailed, 5% or 1%) at the error df, for example with <code>=T.INV.2T(0.05, df)</code> in Excel.",
-                "C.D. = t × SE(d). Compare each pair of means with it.",
+                "C.D. = t × SE(d). If the F test of the effect is significant, compare each pair of means with it; if not, write NS.",
                 "C.V. (%) = √EMS / grand mean × 100."],
          formulas=[("Standard errors", "SE(m) = √(EMS/r), &nbsp; SE(d) = √(2·EMS/r)"), ("Critical difference", "C.D. = t<sub>α, error df</sub> × SE(d)"),
                    ("Unequal replication", "SE(d) = √(EMS(1/r<sub>i</sub> + 1/r<sub>j</sub>))"), ("C.V.", "C.V. (%) = √EMS / grand mean × 100"),
@@ -467,6 +467,8 @@ GUIDES: list[dict] = [
                 "In split-plot designs each comparison has its own SE(d) and C.D.; see the split plot guide."],
          qa=[("Is C.D. the same as LSD?",
               "Yes. The critical difference is the least significant difference, t × SE(d). Many Indian texts call it C.D."),
+             ("Why does SK Stat show NS instead of a C.D.?",
+              "NS means the F test of that effect is not significant at 5% (or at 1% in the 1% column), so no C.D. applies and its means are not separated. This is the usual rule in Indian theses. SE(m), SE(d) and the error df are still shown."),
              ("Which C.D. do I use for a factorial experiment?",
               "The one for the comparison you are making: the main-effect C.D. for means of one factor, and the interaction C.D. for means of combinations. SK Stat lists each with its SE(m), SE(d) and error df.")]),
 

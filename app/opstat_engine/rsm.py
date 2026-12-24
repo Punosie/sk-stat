@@ -21,6 +21,26 @@ def _fit(X, y):
     return beta, float(r @ r)
 
 
+def _box_max(a, use_interior: bool):
+    """Maximum of a₀ + a₁z₁ + a₂z₂ + a₁₁z₁² + a₂₂z₂² + a₁₂z₁z₂ on −1 ≤ z ≤ 1, exactly: the stationary point when it is
+    inside, the stationary point of every edge, and the corners. Returns (z₁, z₂, value)."""
+    a0, a1, a2, a11, a22, a12 = a
+    pts = []
+    if use_interior:
+        z = np.linalg.solve([[2 * a11, a12], [a12, 2 * a22]], [-a1, -a2])
+        if np.abs(z).max() <= 1:
+            pts.append((float(z[0]), float(z[1])))
+    for e in (-1.0, 1.0):
+        if a22 < 0 and abs(a2 + a12 * e) <= -2 * a22:
+            pts.append((e, -(a2 + a12 * e) / (2 * a22)))
+        if a11 < 0 and abs(a1 + a12 * e) <= -2 * a11:
+            pts.append((-(a1 + a12 * e) / (2 * a11), e))
+    pts += [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)]
+    val = [a0 + a1 * u + a2 * v + a11 * u * u + a22 * v * v + a12 * u * v for u, v in pts]
+    k = int(np.argmax(val))
+    return (*pts[k], float(val[k]))
+
+
 def response_surface(rows: list[list[float]], names=("X1", "X2"), response: str = "Response",
                      price: float | None = None, costs: tuple[float, float] | None = None) -> Result:
     """rows: x1, x2, y per observation (replicated design points allowed)."""
@@ -37,12 +57,26 @@ def response_surface(rows: list[list[float]], names=("X1", "X2"), response: str 
     if len(pts) < 6 or n < 7:
         raise ValueError("A second-order model needs at least 6 different design points and 7 observations.")
     A, B = names
-    X = _design(x1, x2)
-    beta, sse = _fit(X, y)
+    # fitted in coded units (−1 to 1 over the tested levels), so the size of the levels does not matter
+    lo1, hi1, lo2, hi2 = (float(v) for v in (x1.min(), x1.max(), x2.min(), x2.max()))
+    c1_, h1 = (lo1 + hi1) / 2, (hi1 - lo1) / 2
+    c2_, h2 = (lo2 + hi2) / 2, (hi2 - lo2) / 2
+    X = _design((x1 - c1_) / h1, (x2 - c2_) / h2)
+    if np.linalg.matrix_rank(X, tol=1e-9 * math.sqrt(n)) < 6:
+        raise ValueError("The tested combinations cannot separate the six terms of the quadratic surface (for example "
+                         "all points lie on one circle or on two lines). Add other combinations of the two factors.")
+    coded, sse = _fit(X, y)
+    # original-unit coefficients = T · coded coefficients
+    T = np.zeros((6, 6))
+    T[0] = [1, -c1_ / h1, -c2_ / h2, (c1_ / h1) ** 2, (c2_ / h2) ** 2, c1_ * c2_ / (h1 * h2)]
+    T[1, [1, 3, 5]] = 1 / h1, -2 * c1_ / h1 ** 2, -c2_ / (h1 * h2)
+    T[2, [2, 4, 5]] = 1 / h2, -2 * c2_ / h2 ** 2, -c1_ / (h1 * h2)
+    T[3, 3], T[4, 4], T[5, 5] = 1 / h1 ** 2, 1 / h2 ** 2, 1 / (h1 * h2)
+    beta = T @ coded
     dfe = n - 6
     mse = sse / dfe
     sst = float(((y - y.mean()) ** 2).sum())
-    cov = mse * np.linalg.inv(X.T @ X)
+    cov = mse * T @ np.linalg.inv(X.T @ X) @ T.T
     se = np.sqrt(np.diag(cov))
     tv = beta / se
     pv = 2 * stats.t.sf(np.abs(tv), dfe)
@@ -88,44 +122,44 @@ def response_surface(rows: list[list[float]], names=("X1", "X2"), response: str 
               [[r2, 1 - (1 - r2) * (n - 1) / dfe, math.sqrt(mse), n, len(cells)]])
 
     # canonical analysis: gradient b + 2·Bm·x = 0
-    b = beta[1:3]
     Bm = np.array([[beta[3], beta[5] / 2], [beta[5] / 2, beta[4]]])
     eig = np.linalg.eigvalsh(Bm)
-    lo1, hi1, lo2, hi2 = x1.min(), x1.max(), x2.min(), x2.max()
-
-    def predict(a, c):
-        return float((_design(np.array([a]), np.array([c])) @ beta)[0])
+    # judged on the coded surface, where both factors run from −1 to 1: a curvature that is only rounding noise next
+    # to the other one (or to the response) means a ridge
+    Bc = np.array([[coded[3], coded[5] / 2], [coded[5] / 2, coded[4]]])
+    ec = np.linalg.eigvalsh(Bc)
+    ridge = np.abs(ec).min() <= max(1e-9 * np.abs(ec).max(), 1e-12 * np.abs(y).max())
+    peak, trough = bool((ec < 0).all()), bool((ec > 0).all())
     stat_rows = []
-    if abs(np.linalg.det(Bm)) > 1e-14 * max(1.0, np.abs(Bm).max() ** 2):
-        xs = np.linalg.solve(Bm, -b / 2)
-        nature = "maximum" if (eig < 0).all() else "minimum" if (eig > 0).all() else "saddle point"
-        inside = lo1 <= xs[0] <= hi1 and lo2 <= xs[1] <= hi2
-        stat_rows.append(["Stationary point", xs[0], xs[1], predict(*xs), nature, "Yes" if inside else "No (extrapolated)"])
-        res.data("stationary", [float(xs[0]), float(xs[1]), predict(*xs)])
+    if not ridge:
+        zs = np.linalg.solve(Bc, -coded[1:3] / 2)
+        xs = [float(c1_ + h1 * zs[0]), float(c2_ + h2 * zs[1])]
+        ys = float((_design(zs[:1], zs[1:]) @ coded)[0])
+        nature = "maximum" if peak else "minimum" if trough else "saddle point"
+        inside = np.abs(zs).max() <= 1
+        stat_rows.append(["Stationary point", xs[0], xs[1], ys, nature, "Yes" if inside else "No (extrapolated)"])
+        res.data("stationary", [xs[0], xs[1], ys])
     else:
         nature = "ridge (no unique stationary point)"
         stat_rows.append(["Stationary point", "NA", "NA", "NA", nature, "NA"])
-    # best predicted response inside the tested region (fine grid)
-    g1 = np.linspace(lo1, hi1, 201)
-    g2 = np.linspace(lo2, hi2, 201)
-    G1, G2 = np.meshgrid(g1, g2)
-    Z = (_design(G1.ravel(), G2.ravel()) @ beta).reshape(G1.shape)
-    k = int(np.argmax(Z))
-    best = (float(G1.ravel()[k]), float(G2.ravel()[k]), float(Z.ravel()[k]))
+    # best predicted response inside the tested region
+    z1, z2, top = _box_max(coded, not ridge)
+    best = (c1_ + h1 * z1, c2_ + h2 * z2, top)
     stat_rows.append(["Highest predicted response within tested levels", best[0], best[1], best[2], "", "Yes"])
     econ = None
     if price and costs:
         c1, c2 = costs
-        profit = price * Z - c1 * G1 - c2 * G2
-        j = int(np.argmax(profit))
-        econ = (float(G1.ravel()[j]), float(G2.ravel()[j]), float(Z.ravel()[j]), float(profit.ravel()[j]))
+        net = price * coded - np.array([c1 * c1_ + c2 * c2_, c1 * h1, c2 * h2, 0, 0, 0])      # in coded units
+        z1, z2, profit = _box_max(net, not ridge)
+        econ = (c1_ + h1 * z1, c2_ + h2 * z2, float((_design(np.array([z1]), np.array([z2])) @ coded)[0]), profit)
         stat_rows.append([f"Economic optimum (price {price:g}; costs {c1:g}, {c2:g} per unit)", econ[0], econ[1], econ[2],
                           f"net return {econ[3]:.4f}", "Yes"])
     res.table("Optimum", ["Point", A, B, f"Predicted {response}", "Nature", "Inside tested region?"], stat_rows)
     res.table("Canonical analysis (eigenvalues of the quadratic part)", ["λ₁", "λ₂", "Interpretation"],
               [[float(eig[0]), float(eig[1]),
-                "both negative: the surface rises to a peak" if (eig < 0).all() else
-                "both positive: the surface falls to a trough" if (eig > 0).all() else
+                "a value of (almost) zero: the surface is flat along one direction (a ridge)" if ridge else
+                "both negative: the surface rises to a peak" if peak else
+                "both positive: the surface falls to a trough" if trough else
                 "opposite signs: saddle — the optimum lies on the boundary of the region"]])
     notes = ("Model: y = b₀ + b₁x₁ + b₂x₂ + b₁₁x₁² + b₂₂x₂² + b₁₂x₁x₂ fitted by least squares. The stationary point "
              "solves ∂y/∂x = 0; its nature follows from the eigenvalues. When it lies outside the tested levels, use "
@@ -138,7 +172,7 @@ def response_surface(rows: list[list[float]], names=("X1", "X2"), response: str 
     m = 31
     sx, sy = np.linspace(lo1, hi1, m), np.linspace(lo2, hi2, m)
     SX, SY = np.meshgrid(sx, sy)
-    SZ = (_design(SX.ravel(), SY.ravel()) @ beta).reshape(SX.shape)
+    SZ = (_design((SX.ravel() - c1_) / h1, (SY.ravel() - c2_) / h2) @ coded).reshape(SX.shape)
     mean_pts = [[float(a), float(c), float(np.mean(v))] for (a, c), v in cells.items()]
     res.chart("surface3d", f"Response surface of {response}", {
         "x": sx.tolist(), "y": sy.tolist(), "z": SZ.tolist(), "points": mean_pts,

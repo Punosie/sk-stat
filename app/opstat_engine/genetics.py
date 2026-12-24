@@ -448,7 +448,7 @@ def diallel(entries: list[tuple[int, int, list[float]]], p: int, method: int = 2
               [[PN[i], per_se[i], g[i], sig(g[i], se_g)] for i in range(p)])
     s_rows = []
     for i, j in need:
-        if i > j or (method in (3, 4) and i == j) or (method == 1 and i == j):
+        if i >= j:                   # selfs of methods 1 and 2 are listed after the crosses
             continue
         s_rows.append([f"{PN[i]} x {PN[j]}", np.nanmean([ymean[i, j], ymean[j, i]]), out["s"][i, j],
                        sig(out["s"][i, j], se_s[i, j])])

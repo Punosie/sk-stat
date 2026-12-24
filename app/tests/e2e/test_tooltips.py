@@ -14,8 +14,18 @@ def open_and_run(page, mid):
     expect(page.locator("#out h2")).not_to_be_empty()
 
 
+def settle(page):
+    """Wait for scrolling to stop: a scroll hides the tooltip, and its event arrives a frame after the scroll itself."""
+    page.evaluate("""() => new Promise(done => {
+      let y = scrollY, still = 0;
+      const step = () => { still = scrollY === y ? still + 1 : 0; y = scrollY; still > 6 ? done() : requestAnimationFrame(step); };
+      requestAnimationFrame(step); })""")
+
+
 def hover(page, locator):
+    settle(page)
     locator.scroll_into_view_if_needed()
+    settle(page)
     box = locator.bounding_box()
     page.mouse.move(box["x"] + box["width"] / 2, box["y"] + box["height"] / 2)
     tip = page.locator(".chart-tip")
@@ -54,7 +64,7 @@ def test_bar_and_point_tooltips(app_page):
     ("rsm", ".chart.rot polygon[data-tip]", "Predicted Corn yield"),           # 3D surface facet
     ("survival", ".chart.graph circle[data-tip]", "Surviving"),                # Kaplan-Meier step
     ("power", ".chart.graph circle[data-tip]", "Power"),                       # power curve point
-    ("rbd", ".chart:not(.graph) g[data-tip] rect", "Group: a"),                # letter-grouping chart
+    ("rbd", ".chart:not(.graph) g[data-tip] rect", "Group: d"),                # letter-grouping chart
     ("layout", ".chart.graph g[data-tip] rect", "Treatment:"),                 # field map plot
 ])
 def test_every_graph_type_has_hover_details(app_page, mid, selector, text):

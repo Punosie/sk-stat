@@ -18,8 +18,18 @@ import numpy as np
 from scipy import stats
 
 from .assumptions import add_assumption_checks, tukey_nonadditivity
-from .common import Result, clean_ss, f_test, labels, sig_mark, t_crit
-from .compare import METHOD_LABEL, compare_means, letter_groups, protect, protect_note, srange_cdf, srange_ppf
+from .common import Cd, Result, clean_ss, f_test, labels, sig_mark, t_crit
+from .compare import (
+    METHOD_LABEL,
+    cd_note,
+    compare_means,
+    letter_groups,
+    protect,
+    protect_note,
+    srange_cdf,
+    srange_ppf,
+    unseparated_note,
+)
 
 
 # ---------------------------------------------------------------- helpers
@@ -28,15 +38,30 @@ def natural_key(s: str):
     return [int(p) if p.isdigit() else p.lower() for p in re.split(r"(\d+)", s)]
 
 
-def _require_error(mse, dfe):
-    """F, SE and C.D. need a positive error mean square."""
+def _require_error(mse, dfe, which="the error variation"):
+    """F, SE and C.D. need a positive error mean square. `which` names the error term in designs with several."""
     if dfe < 1:
         raise ValueError("There is nothing left to estimate the experimental error from: each treatment has only one "
                          "value. At least one treatment needs two or more replications.")
     if mse <= 0:
-        raise ValueError("The replications agree perfectly (the error variation is zero), so F, SE and C.D. cannot "
+        raise ValueError(f"The replications agree perfectly ({which} is zero), so F, SE and C.D. cannot "
                          "be calculated. This usually means the same numbers were pasted twice or a column was copied; "
                          "check the data.")
+
+
+def _require_layout(levels, reps):
+    if min(levels) < 2 or reps < 2:
+        raise ValueError("Each factor needs at least 2 levels, and the data needs at least 2 replications (columns).")
+
+
+def _cleaner(tss, raw):
+    """clean_ss for every sum of squares of one table: tss = total SS, raw = the uncorrected sum of y²."""
+    return lambda ss: clean_ss(ss, tss, raw)
+
+
+def _p_of(ss, df, err):
+    """The p value of an effect tested against err = (error MS, error df)."""
+    return f_test(ss / df, err[0], df, err[1])[1] if df > 0 else float("nan")
 
 
 def _anova_rows(entries, error_key="Error"):
@@ -55,9 +80,19 @@ def _anova_rows(entries, error_key="Error"):
 ANOVA_COLS = ["Source of variation", "df", "SS", "MSS", "F cal.", "p-value", "Sig."]
 
 
-def _se_cd_row(label, sed, df, sem=None):
-    return [label, sem if sem is not None else sed / math.sqrt(2), sed,
-            t_crit(0.05, df) * sed, t_crit(0.01, df) * sed, df]
+def _cd_cells(sed, df, p):
+    """C.D. at 5% and 1%; each shows NS when the F test it belongs to (p) is not significant at that level."""
+    return [Cd(t_crit(0.05, df) * sed, p, 0.05), Cd(t_crit(0.01, df) * sed, p, 0.01)]
+
+
+def _se_cd_row(label, sed, df, p):
+    return [label, sed / math.sqrt(2), sed] + _cd_cells(sed, df, p) + [df]
+
+
+def _weighted_row(label, sed, terms, p):
+    """A comparison that mixes error terms: the C.D. uses the weighted t of (weight, error MS, error df) terms."""
+    return [label, sed / math.sqrt(2), sed, Cd(_weighted_t_n(0.05, terms) * sed, p, 0.05),
+            Cd(_weighted_t_n(0.01, terms) * sed, p, 0.01), "weighted t"]
 
 
 SE_COLS = ["Comparison", "SE(m) ±", "SE(d)", "C.D. (5%)", "C.D. (1%)", "Error df"]
@@ -67,7 +102,7 @@ def treatment_p(res) -> float | None:
     """The p value of the Treatments row of the latest ANOVA table in res (None when there is none)."""
     for sec in reversed(res.sections):
         if sec.get("type") == "table" and "ANOVA" in sec.get("heading", ""):
-            for row in sec["rows"]:
+            for row in sec["_raw"]:                          # unrounded: 0.04996 is significant
                 if str(row[0]).strip() == "Treatments" and len(row) > 5:
                     try:
                         p = float(row[5])
@@ -105,16 +140,21 @@ def crd(groups: list[list[float]], names: list[str] | None = None, method: str =
     names = labels("T", len(groups), names)
     data = [np.asarray(g, float) for g in groups]
     t = len(data)
+    if t < 2:
+        raise ValueError("There is only one treatment; at least 2 are needed for a comparison.")
     n_i = np.array([len(g) for g in data])
     N = n_i.sum()
     GT = sum(g.sum() for g in data)
     CF = GT ** 2 / N
-    tss = sum((g ** 2).sum() for g in data) - CF
-    trss = sum(g.sum() ** 2 / len(g) for g in data) - CF
-    ess = clean_ss(tss - trss, tss)
+    raw = sum((g ** 2).sum() for g in data)
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
+    trss = clean(sum(g.sum() ** 2 / len(g) for g in data) - CF)
+    ess = clean(tss - trss)
     dft, dfe = t - 1, N - t
     _require_error(ess, dfe)
     mse = ess / dfe
+    p = _p_of(trss, dft, (mse, dfe))
     res = Result("Completely Randomized Design (CRD)")
     res.table("ANOVA", ANOVA_COLS, _anova_rows([
         ("Treatments", dft, trss, (mse, dfe)),
@@ -129,17 +169,17 @@ def crd(groups: list[list[float]], names: list[str] | None = None, method: str =
     if equal:
         r = n_i[0]
         sed = math.sqrt(2 * mse / r)
-        res.table("SE and C.D.", SE_COLS, [_se_cd_row("Treatments", sed, dfe)])
+        res.table("SE and C.D.", SE_COLS, [_se_cd_row("Treatments", sed, dfe, p)])
         r_eff = r
     else:
         rows = []
         for i, j in itertools.combinations(range(t), 2):
             sed = math.sqrt(mse * (1 / n_i[i] + 1 / n_i[j]))
-            rows.append([f"{names[i]} vs {names[j]}", sed, t_crit(0.05, dfe) * sed, t_crit(0.01, dfe) * sed,
-                         abs(means[i] - means[j])])
+            rows.append([f"{names[i]} vs {names[j]}", sed] + _cd_cells(sed, dfe, p) + [abs(means[i] - means[j])])
         res.table("Pairwise SE(d) and C.D. (unequal replication)",
                   ["Pair", "SE(d)", "C.D. (5%)", "C.D. (1%)", "|Difference|"], rows)
         r_eff = t / (1 / n_i).sum()
+    cd_note(res)
     res.table("General", ["Grand mean", "C.V. (%)", "Error MSS"], [[gm, math.sqrt(mse) / gm * 100, mse]])
     add_assumption_checks(res, np.concatenate([g - g.mean() for g in data]), data)
     _add_comparison(res, names, means, mse, dfe, r_eff, method, reps=[int(k) for k in n_i])
@@ -151,12 +191,17 @@ def crd(groups: list[list[float]], names: list[str] | None = None, method: str =
 # ---------------------------------------------------------------- RBD
 def rbd_core(Y: np.ndarray):
     t, r = Y.shape
+    if t < 2:
+        raise ValueError("There is only one treatment; at least 2 are needed for a comparison.")
+    _require_error(1.0, r - 1)
     GT = Y.sum()
     CF = GT ** 2 / (t * r)
-    tss = (Y ** 2).sum() - CF
-    rss = (Y.sum(axis=0) ** 2).sum() / t - CF
-    trss = (Y.sum(axis=1) ** 2).sum() / r - CF
-    ess = clean_ss(tss - rss - trss, tss)
+    raw = (Y ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
+    rss = clean((Y.sum(axis=0) ** 2).sum() / t - CF)
+    trss = clean((Y.sum(axis=1) ** 2).sum() / r - CF)
+    ess = clean(tss - rss - trss)
     dfe = (t - 1) * (r - 1)
     return dict(t=t, r=r, GT=GT, CF=CF, tss=tss, rss=rss, trss=trss, ess=ess, dfe=dfe, mse=ess / dfe,
                 mst=trss / (t - 1), msr=rss / (r - 1))
@@ -179,9 +224,10 @@ def rbd(matrix: list[list[float]], names: list[str] | None = None, method: str =
     means = Y.mean(axis=1)
     res.table("Treatment means", ["Treatment", "Total", "Mean"], [[nm, s, m] for nm, s, m in zip(names, Y.sum(axis=1), means)])
     sed = math.sqrt(2 * c["mse"] / r)
-    res.table("SE and C.D.", SE_COLS, [_se_cd_row("Treatments", sed, c["dfe"])])
+    p = _p_of(c["trss"], t - 1, (c["mse"], c["dfe"]))
+    res.table("SE and C.D.", SE_COLS, [_se_cd_row("Treatments", sed, c["dfe"], p)])
+    cd_note(res)
     gm = c["GT"] / (t * r)
-    _, p = f_test(c["mst"], c["mse"], t - 1, c["dfe"])
     res.table("General", ["Grand mean", "C.V. (%)", "Error MSS", "Treatment effect"],
               [[gm, math.sqrt(c["mse"]) / gm * 100, c["mse"], "Significant" if p < 0.05 else "Non-significant"]])
     # relative efficiency of RBD over CRD
@@ -195,27 +241,43 @@ def rbd(matrix: list[list[float]], names: list[str] | None = None, method: str =
 
 
 # ---------------------------------------------------------------- Latin square
-def latin_square(values: list[list[float]], treatments: list[list[str]], method: str = "lsd") -> Result:
-    Y = np.asarray(values, float)
+def _latin_layout(Y, treatments):
+    """(labels, grid of label numbers) of a Latin square, checked: m x m, each treatment once per row and column."""
     m = Y.shape[0]
-    if Y.shape != (m, m) or len(treatments) != m or any(len(r) != m for r in treatments):
+    if Y.shape != (m, m) or len(treatments) != m or any(len(row) != m for row in treatments):
         raise ValueError("A Latin square has as many rows as columns (e.g. 4 × 4). Paste a square grid of values, and "
                          "a grid of treatment letters of the same size in the second box.")
-    labs = sorted({str(x).strip() for row in treatments for x in row}, key=natural_key)
+    if m < 3:
+        raise ValueError(f"A {m} × {m} Latin square leaves nothing to estimate the error from; at least 3 × 3 is needed.")
+    grid = [[str(x).strip() for x in row] for row in treatments]
+    labs = sorted({x for row in grid for x in row}, key=natural_key)
     if len(labs) != m:
         raise ValueError(f"A {m} × {m} Latin square has {m} treatments, but the treatment grid has {len(labs)} "
                          f"different letters ({', '.join(labs[:8])}). Check the treatment letters.")
+    for what, lines in (("row", grid), ("column", list(zip(*grid)))):
+        for i, line in enumerate(lines, 1):
+            twice = next((x for x in line if line.count(x) > 1), None)
+            if twice is not None:
+                raise ValueError("Each treatment label must occur exactly once in every row and every column, but "
+                                 f"'{twice}' occurs more than once in {what} {i}. Correct the treatment grid, or use "
+                                 "another design if the field layout was not a Latin square.")
+    return labs, np.array([[labs.index(x) for x in row] for row in grid])
+
+
+def latin_square(values: list[list[float]], treatments: list[list[str]], method: str = "lsd") -> Result:
+    Y = np.asarray(values, float)
+    m = Y.shape[0]
+    labs, T = _latin_layout(Y, treatments)
     GT = Y.sum()
     CF = GT ** 2 / m ** 2
-    tss = (Y ** 2).sum() - CF
-    rowss = (Y.sum(axis=1) ** 2).sum() / m - CF
-    colss = (Y.sum(axis=0) ** 2).sum() / m - CF
-    ttot = {l: 0.0 for l in labs}
-    for i in range(m):
-        for j in range(m):
-            ttot[str(treatments[i][j]).strip()] += Y[i, j]
-    trss = sum(v ** 2 for v in ttot.values()) / m - CF
-    ess = clean_ss(tss - rowss - colss - trss, tss)
+    raw = (Y ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
+    rowss = clean((Y.sum(axis=1) ** 2).sum() / m - CF)
+    colss = clean((Y.sum(axis=0) ** 2).sum() / m - CF)
+    ttot = np.array([Y[T == lv].sum() for lv in range(m)])
+    trss = clean((ttot ** 2).sum() / m - CF)
+    ess = clean(tss - rowss - colss - trss)
     dfe = (m - 1) * (m - 2)
     _require_error(ess, dfe)
     mse = ess / dfe
@@ -224,15 +286,15 @@ def latin_square(values: list[list[float]], treatments: list[list[str]], method:
     res.table("ANOVA", ANOVA_COLS, _anova_rows([
         ("Rows", m - 1, rowss, e), ("Columns", m - 1, colss, e), ("Treatments", m - 1, trss, e),
         ("Error", dfe, ess, None), ("Total", m * m - 1, tss, None)]))
-    means = [ttot[l] / m for l in labs]
+    means = list(ttot / m)
     res.table("Treatment means", ["Treatment", "Mean"], [[l, mm] for l, mm in zip(labs, means)])
-    res.table("SE and C.D.", SE_COLS, [_se_cd_row("Treatments", math.sqrt(2 * mse / m), dfe)])
+    res.table("SE and C.D.", SE_COLS, [_se_cd_row("Treatments", math.sqrt(2 * mse / m), dfe, _p_of(trss, m - 1, e))])
+    cd_note(res)
     gm = GT / m ** 2
     res.table("General", ["Grand mean", "C.V. (%)"], [[gm, math.sqrt(mse) / gm * 100]])
-    tm = np.array([[ttot[str(treatments[i][j]).strip()] / m for j in range(m)] for i in range(m)])
+    tm = ttot[T] / m
     fitted = Y.mean(axis=1)[:, None] + Y.mean(axis=0)[None, :] + tm - 2 * gm
-    add_assumption_checks(res, Y - fitted, [[Y[i, j] for i in range(m) for j in range(m)
-                                              if str(treatments[i][j]).strip() == l] for l in labs])
+    add_assumption_checks(res, Y - fitted, [list(Y[T == lv]) for lv in range(m)])
     _add_comparison(res, labs, means, mse, dfe, m, method)
     res.data("mse", mse)
     return res
@@ -243,6 +305,8 @@ def _factorial_ss(arr: np.ndarray, nfac: int):
     """arr shape: levels... x reps. Returns dict effect(tuple of factor idx) -> SS (balanced)."""
     N = arr.size
     CF = arr.sum() ** 2 / N
+    sq = (arr ** 2).sum()
+    clean = _cleaner(sq - CF, sq)
     raw = {}
     ss = {}
     for k in range(1, nfac + 1):
@@ -255,7 +319,7 @@ def _factorial_ss(arr: np.ndarray, nfac: int):
             for j in range(1, k):
                 for sub in itertools.combinations(S, j):
                     val -= ss[sub]
-            ss[S] = val
+            ss[S] = clean(val)
     return ss, CF
 
 
@@ -277,15 +341,17 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
     r = Y.shape[1]
     arr = Y.reshape(*levels, r)
     ss, CF = _factorial_ss(arr, nfac)
-    tss = (Y ** 2).sum() - CF
+    raw = (Y ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
     N = Y.size
     design = design.lower()
     entries = []
     rep_ss = 0.0
     if design == "rbd":
-        rep_ss = (Y.sum(axis=0) ** 2).sum() / Y.shape[0] - CF
+        rep_ss = clean((Y.sum(axis=0) ** 2).sum() / Y.shape[0] - CF)
     treat_ss = sum(ss.values())
-    ess = clean_ss(tss - treat_ss - rep_ss, tss)
+    ess = clean(tss - treat_ss - rep_ss)
     t = Y.shape[0]
     dfe = (t - 1) * (r - 1) if design == "rbd" else t * (r - 1)
     _require_error(ess, dfe)
@@ -294,11 +360,11 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
     if design == "rbd":
         entries.append(("Replications", r - 1, rep_ss, err))
     entries.append(("Treatment combinations", t - 1, treat_ss, err))
-    effect_df = {}
+    p_of = {}
     for S, v in ss.items():
         name = " x ".join(fn[i] for i in S)
         df = int(np.prod([levels[i] - 1 for i in S]))
-        effect_df[S] = df
+        p_of[S] = _p_of(v, df, err)
         entries.append(("   " + name, df, v, err))
     entries += [("Error", dfe, ess, None), ("Total", N - 1, tss, None)]
     res = Result(f"{nfac}-Factor Factorial in {'RBD' if design == 'rbd' else 'CRD'}")
@@ -308,8 +374,9 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
         name = " x ".join(fn[i] for i in S)
         n_mean = N / int(np.prod([levels[i] for i in S]))
         sed = math.sqrt(2 * mse / n_mean)
-        se_rows.append(_se_cd_row(name, sed, dfe))
+        se_rows.append(_se_cd_row(name, sed, dfe, p_of[S]))
     res.table("SE and C.D.", SE_COLS, se_rows)
+    cd_note(res)
     # main-effect means and two-way tables
     for i in range(nfac):
         other = tuple(a for a in range(arr.ndim) if a != i)
@@ -329,7 +396,7 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
             other = tuple(a for a in range(arr.ndim) if a != i)
             m = arr.mean(axis=other)
             rows, _ = compare_means([lv(i, k) for k in range(levels[i])], list(m), mse, dfe, N / levels[i], method)
-            res.table(f"{METHOD_LABEL[method]} — {fn[i]}", [fn[i], "Mean", "Group"], rows)
+            res.table(f"{METHOD_LABEL[method]} — {fn[i]}", [fn[i], "Mean", "Group"], protect(rows, p_of[(i,)])[0])
         # interaction (cell) means: every combination compared against the common error
         for k in range(2, nfac + 1):
             for S in itertools.combinations(range(nfac), k):
@@ -340,21 +407,17 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
                 n_cell = N / int(np.prod([levels[i] for i in S]))
                 rows, _ = compare_means(labels_, [m[c] for c in cells], mse, dfe, n_cell, method)
                 res.table(f"{METHOD_LABEL[method]} — {' x '.join(fn[i] for i in S)} (combination means)",
-                          ["Combination", "Mean", "Group"], rows)
+                          ["Combination", "Mean", "Group"], protect(rows, p_of[S])[0])
+        unseparated_note(res, [(" x ".join(fn[i] for i in S), p) for S, p in p_of.items()])
     res.data("ss", {"x".join(map(str, k)): float(v) for k, v in ss.items()})
     res.data("mse", mse)
     return res
 
 
 # ---------------------------------------------------------------- split plot
-def _weighted_t(alpha, e1, df1, e2, df2, w1, w2):
-    """Cochran-Cox weighted t for comparisons involving two error terms:
-    t' = (w1*E1*t1 + w2*E2*t2) / (w1*E1 + w2*E2)."""
-    return _weighted_t_n(alpha, [(w1, e1, df1), (w2, e2, df2)])
-
-
 def _weighted_t_n(alpha, terms):
-    """Weighted t over any number of (weight, error MS, error df) terms."""
+    """Cochran-Cox weighted t for comparisons involving several error terms, each (weight, error MS, error df):
+    t' = (w1*E1*t1 + w2*E2*t2 + ...) / (w1*E1 + w2*E2 + ...)."""
     num = sum(w * e * t_crit(alpha, df) for w, e, df in terms)
     return num / sum(w * e for w, e, _ in terms)
 
@@ -367,11 +430,12 @@ def _satterthwaite_df(terms):
 
 
 def _slice_comparison(res, method, title, outer_label, outer_names, level_label, level_names, means,
-                      terms, divisor, errors):
+                      terms, divisor, errors, p_f=None):
     """Simple-effect comparison of the levels of one factor inside each 'outer' cell.
     means[o][l] = mean of level l in outer cell o; Var(difference) = 2*sum(w*E)/divisor.
     Tukey adds a letters table and a pairwise table (Satterthwaite df when several errors are
-    combined); LSD uses the weighted-t C.D.; DMRT is defined only for a single error term."""
+    combined); LSD uses the weighted-t C.D.; DMRT is defined only for a single error term. p_f is the p value of the
+    interaction F test the comparison belongs to: no letters when it is not significant."""
     if not method or method == "none":
         return False
     k = len(level_names)
@@ -388,11 +452,12 @@ def _slice_comparison(res, method, title, outer_label, outer_names, level_label,
         for o, oname in enumerate(outer_names):
             cr, _ = compare_means(level_names, list(means[o]), E, df, divisor, "dmrt")
             rows += [[oname, nm, mv, g] for nm, mv, g in cr]
-        res.table(f"{METHOD_LABEL['dmrt']} — {title} (Error {errors})", [outer_label, level_label, "Mean", "Group"], rows)
+        res.table(f"{METHOD_LABEL['dmrt']} — {title} (Error {errors})", [outer_label, level_label, "Mean", "Group"],
+                  protect(rows, p_f, 3)[0])
         return True
     if method == "lsd":
         cd = _weighted_t_n(0.05, terms) * sed
-        head = f"LSD — {title} ({'Error ' + errors if single else 'weighted t'}, C.D. = {cd:.4f})"
+        head = f"LSD — {title} ({'Error ' + errors if single else 'weighted t'}{_cd_text(cd, p_f)})"
         crit = lambda p: cd
     elif method == "tukey":
         hsd = srange_ppf(0.95, k, float(nu)) * s
@@ -413,13 +478,18 @@ def _slice_comparison(res, method, title, outer_label, outer_names, level_label,
                     q = abs(d) / s
                     p = min(1.0, max(0.0, 1 - srange_cdf(q, k, float(nu))))
                     prow.append([oname, f"{level_names[i]} vs {level_names[j]}", d, sed, q, p, sig_mark(p)])
-    res.table(head, [outer_label, level_label, "Mean", "Group"], rows)
+    res.table(head, [outer_label, level_label, "Mean", "Group"], protect(rows, p_f, 3)[0])
     if method == "tukey":
         res.table(f"Tukey pairwise comparisons — {title}",
                   [outer_label, "Comparison", "Mean diff.", "SE(d)", "q", "Adjusted p", "Sig."], prow)
         res.note(f"{title}: SE(d) = {sed:.4f}, df = {nu:.4f}"
                  f"{'' if single else ' (Satterthwaite)'}, q(0.05; {k}, df) = {hsd / s:.4f}, HSD = {hsd:.4f}.")
     return True
+
+
+def _cd_text(cd, p):
+    """The C.D. in the heading of a mean comparison; left out when the F test is not significant."""
+    return f", C.D. = {cd:.4f}" if p is None or p < 0.05 else ""
 
 
 def _level_labels(level_names, names, dims):
@@ -438,20 +508,27 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
         raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} levels need {a * b} rows (one row per "
                          "combination: A1B1, A1B2, …, A2B1 …). Correct the levels or the data.")
     r = Y.shape[1]
+    _require_layout((a, b), r)
     arr = Y.reshape(a, b, r)
     N = Y.size
     CF = Y.sum() ** 2 / N
-    tss = (Y ** 2).sum() - CF
-    rep_ss = (arr.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF
-    A_ss = (arr.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF
+    raw = (Y ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
+    rep_ss = clean((arr.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF)
+    A_ss = clean((arr.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF)
     AR = arr.sum(axis=1)  # a x r
     main_ss = (AR ** 2).sum() / b - CF
-    ea_ss = main_ss - rep_ss - A_ss
-    B_ss = (arr.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF
-    AB_ss = (arr.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss
-    eb_ss = tss - main_ss - B_ss - AB_ss
+    ea_ss = clean(main_ss - rep_ss - A_ss)
+    B_ss = clean((arr.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF)
+    AB_ss = clean((arr.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss)
+    eb_ss = clean(tss - main_ss - B_ss - AB_ss)
     df_ea, df_eb = (r - 1) * (a - 1), a * (b - 1) * (r - 1)
     Ea, Eb = ea_ss / df_ea, eb_ss / df_eb
+    _require_error(Ea, df_ea, "Error (a), the main-plot error,")
+    _require_error(Eb, df_eb, "Error (b), the sub-plot error,")
+    pA, pB = _p_of(A_ss, a - 1, (Ea, df_ea)), _p_of(B_ss, b - 1, (Eb, df_eb))
+    pAB = _p_of(AB_ss, (a - 1) * (b - 1), (Eb, df_eb))
     A, B = names
     la, lb = _level_labels(level_names, names, (a, b))
     res = Result("Split Plot Design (main plots in RBD)")
@@ -465,15 +542,15 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
         ("Total", N - 1, tss, None),
     ]))
     gm = Y.mean()
-    tw = _weighted_t(0.05, Eb, df_eb, Ea, df_ea, b - 1, 1)
-    tw1 = _weighted_t(0.01, Eb, df_eb, Ea, df_ea, b - 1, 1)
+    mixed = [(b - 1, Eb, df_eb), (1, Ea, df_ea)]
     sed_ab = math.sqrt(2 * ((b - 1) * Eb + Ea) / (r * b))
     res.table("SE and C.D.", SE_COLS, [
-        _se_cd_row(f"{A} (main plot means)", math.sqrt(2 * Ea / (r * b)), df_ea),
-        _se_cd_row(f"{B} (sub plot means)", math.sqrt(2 * Eb / (r * a)), df_eb),
-        _se_cd_row(f"{B} at same level of {A}", math.sqrt(2 * Eb / r), df_eb),
-        [f"{A} at same or different {B}", sed_ab / math.sqrt(2), sed_ab, tw * sed_ab, tw1 * sed_ab, "weighted t"],
+        _se_cd_row(f"{A} (main plot means)", math.sqrt(2 * Ea / (r * b)), df_ea, pA),
+        _se_cd_row(f"{B} (sub plot means)", math.sqrt(2 * Eb / (r * a)), df_eb, pB),
+        _se_cd_row(f"{B} at same level of {A}", math.sqrt(2 * Eb / r), df_eb, pAB),
+        _weighted_row(f"{A} at same or different {B}", sed_ab, mixed, pAB),
     ])
+    cd_note(res)
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %"],
               [[gm, math.sqrt(Ea) / gm * 100, math.sqrt(Eb) / gm * 100]])
     mAB = arr.mean(axis=2)
@@ -487,20 +564,23 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
               [[f"Mean {B}"] + list(mAB.mean(axis=0)) + [gm]])
     if method and method != "none":
         rows, _ = compare_means(list(la), list(mAB.mean(axis=1)), Ea, df_ea, r * b, method)
-        res.table(f"{METHOD_LABEL[method]} — {A} (Error a)", [A, "Mean", "Group"], rows)
+        res.table(f"{METHOD_LABEL[method]} — {A} (Error a)", [A, "Mean", "Group"], protect(rows, pA)[0])
         rows, _ = compare_means(list(lb), list(mAB.mean(axis=0)), Eb, df_eb, r * a, method)
-        res.table(f"{METHOD_LABEL[method]} — {B} (Error b)", [B, "Mean", "Group"], rows)
+        res.table(f"{METHOD_LABEL[method]} — {B} (Error b)", [B, "Mean", "Group"], protect(rows, pB)[0])
         # interaction: B compared within each level of A uses Error (b) with r replications
         for i in range(a):
             rows, _ = compare_means(list(lb), list(mAB[i]), Eb, df_eb, r, method)
-            res.table(f"{METHOD_LABEL[method]} — {B} within {la[i]} (Error b)", [B, "Mean", "Group"], rows)
+            res.table(f"{METHOD_LABEL[method]} — {B} within {la[i]} (Error b)", [B, "Mean", "Group"],
+                      protect(rows, pAB)[0])
         # A within each level of B mixes both errors; only the weighted-t C.D. (LSD) is defined
         if method == "lsd":
-            cd = tw * sed_ab
+            cd = _weighted_t_n(0.05, mixed) * sed_ab
             for j in range(b):
                 tags = letter_groups(list(mAB[:, j]), lambda p: cd)
                 rows = sorted([[la[i], mAB[i, j], tags[i]] for i in range(a)], key=lambda x: -x[1])
-                res.table(f"LSD — {A} within {lb[j]} (weighted t, C.D. = {cd:.4f})", [A, "Mean", "Group"], rows)
+                res.table(f"LSD — {A} within {lb[j]} (weighted t{_cd_text(cd, pAB)})", [A, "Mean", "Group"],
+                          protect(rows, pAB)[0])
+        unseparated_note(res, [(A, pA), (B, pB), (f"{A} x {B}", pAB)])
     res.data("Ea", Ea)
     res.data("Eb", Eb)
     return res
@@ -516,19 +596,26 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
         raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} levels need {a * b} rows (one row per "
                          "combination: A1B1, A1B2, …, A2B1 …). Correct the levels or the data.")
     r = Y.shape[1]
+    _require_layout((a, b), r)
     arr = Y.reshape(a, b, r)
     N = Y.size
     CF = Y.sum() ** 2 / N
-    tss = (Y ** 2).sum() - CF
-    R_ss = (arr.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF
-    A_ss = (arr.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF
-    B_ss = (arr.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF
-    ea_ss = (arr.sum(axis=1) ** 2).sum() / b - CF - R_ss - A_ss
-    eb_ss = (arr.sum(axis=0) ** 2).sum() / a - CF - R_ss - B_ss
-    AB_ss = (arr.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss
-    ec_ss = tss - R_ss - A_ss - B_ss - ea_ss - eb_ss - AB_ss
+    raw = (Y ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
+    R_ss = clean((arr.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF)
+    A_ss = clean((arr.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF)
+    B_ss = clean((arr.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF)
+    ea_ss = clean((arr.sum(axis=1) ** 2).sum() / b - CF - R_ss - A_ss)
+    eb_ss = clean((arr.sum(axis=0) ** 2).sum() / a - CF - R_ss - B_ss)
+    AB_ss = clean((arr.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss)
+    ec_ss = clean(tss - R_ss - A_ss - B_ss - ea_ss - eb_ss - AB_ss)
     dfa, dfb, dfc = (r - 1) * (a - 1), (r - 1) * (b - 1), (r - 1) * (a - 1) * (b - 1)
     Ea, Eb, Ec = ea_ss / dfa, eb_ss / dfb, ec_ss / dfc
+    for E, df, nm in ((Ea, dfa, "a"), (Eb, dfb, "b"), (Ec, dfc, "c")):
+        _require_error(E, df, f"Error ({nm})")
+    pA, pB = _p_of(A_ss, a - 1, (Ea, dfa)), _p_of(B_ss, b - 1, (Eb, dfb))
+    pAB = _p_of(AB_ss, (a - 1) * (b - 1), (Ec, dfc))
     A, B = names
     la, lb = _level_labels(level_names, names, (a, b))
     res = Result("Strip Plot (Split Block) Design")
@@ -544,14 +631,14 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     ]))
     sed3 = math.sqrt(2 * ((a - 1) * Ec + Eb) / (r * a))
     sed4 = math.sqrt(2 * ((b - 1) * Ec + Ea) / (r * b))
-    t3 = [_weighted_t(al, Ec, dfc, Eb, dfb, a - 1, 1) for al in (0.05, 0.01)]
-    t4 = [_weighted_t(al, Ec, dfc, Ea, dfa, b - 1, 1) for al in (0.05, 0.01)]
+    terms3, terms4 = [(a - 1, Ec, dfc), (1, Eb, dfb)], [(b - 1, Ec, dfc), (1, Ea, dfa)]
     res.table("SE and C.D.", SE_COLS, [
-        _se_cd_row(f"{A} means", math.sqrt(2 * Ea / (r * b)), dfa),
-        _se_cd_row(f"{B} means", math.sqrt(2 * Eb / (r * a)), dfb),
-        [f"{B} at same {A}", sed3 / math.sqrt(2), sed3, t3[0] * sed3, t3[1] * sed3, "weighted t"],
-        [f"{A} at same {B}", sed4 / math.sqrt(2), sed4, t4[0] * sed4, t4[1] * sed4, "weighted t"],
+        _se_cd_row(f"{A} means", math.sqrt(2 * Ea / (r * b)), dfa, pA),
+        _se_cd_row(f"{B} means", math.sqrt(2 * Eb / (r * a)), dfb, pB),
+        _weighted_row(f"{B} at same {A}", sed3, terms3, pAB),
+        _weighted_row(f"{A} at same {B}", sed4, terms4, pAB),
     ])
+    cd_note(res)
     gm = Y.mean()
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %", "C.V.(c) %"],
               [[gm] + [math.sqrt(e) / gm * 100 for e in (Ea, Eb, Ec)]])
@@ -561,23 +648,26 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
               [[f"Mean {B}"] + list(mAB.mean(axis=0)) + [gm]])
     if method and method != "none":
         rows, _ = compare_means(list(la), list(mAB.mean(axis=1)), Ea, dfa, r * b, method)
-        res.table(f"{METHOD_LABEL[method]} — {A} (Error a)", [A, "Mean", "Group"], rows)
+        res.table(f"{METHOD_LABEL[method]} — {A} (Error a)", [A, "Mean", "Group"], protect(rows, pA)[0])
         rows, _ = compare_means(list(lb), list(mAB.mean(axis=0)), Eb, dfb, r * a, method)
-        res.table(f"{METHOD_LABEL[method]} — {B} (Error b)", [B, "Mean", "Group"], rows)
+        res.table(f"{METHOD_LABEL[method]} — {B} (Error b)", [B, "Mean", "Group"], protect(rows, pB)[0])
         # Within-level comparisons mix Error (c) with Error (a) or (b); only the weighted-t C.D. is defined
         if method == "lsd":
-            cd3, cd4 = t3[0] * sed3, t4[0] * sed4
+            cd3, cd4 = _weighted_t_n(0.05, terms3) * sed3, _weighted_t_n(0.05, terms4) * sed4
             for i in range(a):
                 tags = letter_groups(list(mAB[i]), lambda p: cd3)
                 rows = sorted([[lb[j], mAB[i, j], tags[j]] for j in range(b)], key=lambda x: -x[1])
-                res.table(f"LSD — {B} within {la[i]} (weighted t, C.D. = {cd3:.4f})", [B, "Mean", "Group"], rows)
+                res.table(f"LSD — {B} within {la[i]} (weighted t{_cd_text(cd3, pAB)})", [B, "Mean", "Group"],
+                          protect(rows, pAB)[0])
             for j in range(b):
                 tags = letter_groups(list(mAB[:, j]), lambda p: cd4)
                 rows = sorted([[la[i], mAB[i, j], tags[i]] for i in range(a)], key=lambda x: -x[1])
-                res.table(f"LSD — {A} within {lb[j]} (weighted t, C.D. = {cd4:.4f})", [A, "Mean", "Group"], rows)
+                res.table(f"LSD — {A} within {lb[j]} (weighted t{_cd_text(cd4, pAB)})", [A, "Mean", "Group"],
+                          protect(rows, pAB)[0])
         else:
             res.note(f"Comparisons of {B} within {A} and {A} within {B} involve two error terms; use the "
                      "weighted-t C.D. in the SE table (or choose LSD) for those.")
+        unseparated_note(res, [(A, pA), (B, pB), (f"{A} x {B}", pAB)])
     res.data("E", [Ea, Eb, Ec])
     return res
 
@@ -594,33 +684,39 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
     if Y.shape[0] != a * b * c:
         raise ValueError(f"The data has {Y.shape[0]} rows, but {a} × {b} × {c} levels need {a * b * c} rows (one row "
                          "per combination, first factor changing slowest). Correct the levels or the data.")
-    if min(a, b, c) < 2 or Y.shape[1] < 2:
-        raise ValueError("Each factor needs at least 2 levels, and the data needs at least 2 replications (columns).")
+    _require_layout((a, b, c), Y.shape[1])
     r = Y.shape[1]
     arr = Y.reshape(a, b, c, r)
     N = Y.size
     CF = Y.sum() ** 2 / N
+    raw = (Y ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
 
     def ss(axes_kept):
         tot = arr.sum(axis=tuple(x for x in range(4) if x not in axes_kept))
-        return (tot ** 2).sum() / (N / tot.size) - CF
-    tss = (Y ** 2).sum() - CF
+        return clean((tot ** 2).sum() / (N / tot.size) - CF)
     R_ss, A_ss, B_ss, C_ss = ss((3,)), ss((0,)), ss((1,)), ss((2,))
     main_ss = ss((0, 3))
-    Ea_ss = main_ss - R_ss - A_ss
-    AB_ss = ss((0, 1)) - A_ss - B_ss
+    Ea_ss = clean(main_ss - R_ss - A_ss)
+    AB_ss = clean(ss((0, 1)) - A_ss - B_ss)
     sub_ss = ss((0, 1, 3))
-    Eb_ss = sub_ss - main_ss - B_ss - AB_ss
-    AC_ss = ss((0, 2)) - A_ss - C_ss
-    BC_ss = ss((1, 2)) - B_ss - C_ss
-    ABC_ss = ss((0, 1, 2)) - A_ss - B_ss - C_ss - AB_ss - AC_ss - BC_ss
-    Ec_ss = tss - sub_ss - C_ss - AC_ss - BC_ss - ABC_ss
+    Eb_ss = clean(sub_ss - main_ss - B_ss - AB_ss)
+    AC_ss = clean(ss((0, 2)) - A_ss - C_ss)
+    BC_ss = clean(ss((1, 2)) - B_ss - C_ss)
+    ABC_ss = clean(ss((0, 1, 2)) - A_ss - B_ss - C_ss - AB_ss - AC_ss - BC_ss)
+    Ec_ss = clean(tss - sub_ss - C_ss - AC_ss - BC_ss - ABC_ss)
     dfa, dfb, dfc = (r - 1) * (a - 1), a * (r - 1) * (b - 1), a * b * (r - 1) * (c - 1)
     Ea, Eb, Ec = Ea_ss / dfa, Eb_ss / dfb, Ec_ss / dfc
+    for E, df, nm in ((Ea, dfa, "a"), (Eb, dfb, "b"), (Ec, dfc, "c")):
+        _require_error(E, df, f"Error ({nm})")
     A, B, C = names
     la, lb, lc = _level_labels(level_names, names, (a, b, c))
     res = Result("Split-Split Plot Design (main plots in RBD)")
     ea, eb, ec = (Ea, dfa), (Eb, dfb), (Ec, dfc)
+    pA, pB, pC = _p_of(A_ss, a - 1, ea), _p_of(B_ss, b - 1, eb), _p_of(C_ss, c - 1, ec)
+    pAB, pAC = _p_of(AB_ss, (a - 1) * (b - 1), eb), _p_of(AC_ss, (a - 1) * (c - 1), ec)
+    pBC, pABC = _p_of(BC_ss, (b - 1) * (c - 1), ec), _p_of(ABC_ss, (a - 1) * (b - 1) * (c - 1), ec)
     res.table("ANOVA", ANOVA_COLS, _anova_rows([
         ("Replications", r - 1, R_ss, ea),
         (f"Main plot factor {A}", a - 1, A_ss, ea),
@@ -636,25 +732,24 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
         ("Total", N - 1, tss, None),
     ]))
 
-    def weighted(label, terms, denom):
+    def weighted(label, terms, denom, p):
         """terms: (weight, E, df); SE(d) = sqrt(2 * sum(w*E) / denom)."""
-        sed = math.sqrt(2 * sum(w * e for w, e, _ in terms) / denom)
-        t5, t1 = _weighted_t_n(0.05, terms), _weighted_t_n(0.01, terms)
-        return [label, sed / math.sqrt(2), sed, t5 * sed, t1 * sed, "weighted t"]
+        return _weighted_row(label, math.sqrt(2 * sum(w * e for w, e, _ in terms) / denom), terms, p)
     res.table("SE and C.D.", SE_COLS, [
-        _se_cd_row(f"{A} means", math.sqrt(2 * Ea / (r * b * c)), dfa),
-        _se_cd_row(f"{B} means", math.sqrt(2 * Eb / (r * a * c)), dfb),
-        _se_cd_row(f"{C} means", math.sqrt(2 * Ec / (r * a * b)), dfc),
-        _se_cd_row(f"{B} at same {A}", math.sqrt(2 * Eb / (r * c)), dfb),
-        weighted(f"{A} at same {B}", [(b - 1, Eb, dfb), (1, Ea, dfa)], r * b * c),
-        _se_cd_row(f"{C} at same {A}", math.sqrt(2 * Ec / (r * b)), dfc),
-        weighted(f"{A} at same {C}", [(c - 1, Ec, dfc), (1, Ea, dfa)], r * b * c),
-        _se_cd_row(f"{C} at same {B}", math.sqrt(2 * Ec / (r * a)), dfc),
-        weighted(f"{B} at same {C}", [(c - 1, Ec, dfc), (1, Eb, dfb)], r * a * c),
-        _se_cd_row(f"{C} at same {A} x {B}", math.sqrt(2 * Ec / r), dfc),
-        weighted(f"{B} at same {A} x {C}", [(c - 1, Ec, dfc), (1, Eb, dfb)], r * c),
-        weighted(f"{A} at same {B} x {C}", [(b * (c - 1), Ec, dfc), (b - 1, Eb, dfb), (1, Ea, dfa)], r * b * c),
+        _se_cd_row(f"{A} means", math.sqrt(2 * Ea / (r * b * c)), dfa, pA),
+        _se_cd_row(f"{B} means", math.sqrt(2 * Eb / (r * a * c)), dfb, pB),
+        _se_cd_row(f"{C} means", math.sqrt(2 * Ec / (r * a * b)), dfc, pC),
+        _se_cd_row(f"{B} at same {A}", math.sqrt(2 * Eb / (r * c)), dfb, pAB),
+        weighted(f"{A} at same {B}", [(b - 1, Eb, dfb), (1, Ea, dfa)], r * b * c, pAB),
+        _se_cd_row(f"{C} at same {A}", math.sqrt(2 * Ec / (r * b)), dfc, pAC),
+        weighted(f"{A} at same {C}", [(c - 1, Ec, dfc), (1, Ea, dfa)], r * b * c, pAC),
+        _se_cd_row(f"{C} at same {B}", math.sqrt(2 * Ec / (r * a)), dfc, pBC),
+        weighted(f"{B} at same {C}", [(c - 1, Ec, dfc), (1, Eb, dfb)], r * a * c, pBC),
+        _se_cd_row(f"{C} at same {A} x {B}", math.sqrt(2 * Ec / r), dfc, pABC),
+        weighted(f"{B} at same {A} x {C}", [(c - 1, Ec, dfc), (1, Eb, dfb)], r * c, pABC),
+        weighted(f"{A} at same {B} x {C}", [(b * (c - 1), Ec, dfc), (b - 1, Eb, dfb), (1, Ea, dfa)], r * b * c, pABC),
     ])
+    cd_note(res)
     gm = Y.mean()
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %", "C.V.(c) %"],
               [[gm] + [math.sqrt(e) / gm * 100 for e in (Ea, Eb, Ec)]])
@@ -667,58 +762,62 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
                   [[lx[i]] + list(mm[i]) + [mm[i].mean()] for i in range(len(lx))] +
                   [[f"Mean {y}"] + list(mm.mean(axis=0)) + [gm]])
     if method and method != "none":
-        for lab, lv, mean_, E, df, n, err in ((A, la, m.mean(axis=(1, 2)), Ea, dfa, r * b * c, "a"),
-                                              (B, lb, m.mean(axis=(0, 2)), Eb, dfb, r * a * c, "b"),
-                                              (C, lc, m.mean(axis=(0, 1)), Ec, dfc, r * a * b, "c")):
+        for lab, lv, mean_, E, df, n, err, p in ((A, la, m.mean(axis=(1, 2)), Ea, dfa, r * b * c, "a", pA),
+                                                 (B, lb, m.mean(axis=(0, 2)), Eb, dfb, r * a * c, "b", pB),
+                                                 (C, lc, m.mean(axis=(0, 1)), Ec, dfc, r * a * b, "c", pC)):
             rows, _ = compare_means(list(lv), list(mean_), E, df, n, method)
-            res.table(f"{METHOD_LABEL[method]} — {lab} (Error {err})", [lab, "Mean", "Group"], rows)
+            res.table(f"{METHOD_LABEL[method]} — {lab} (Error {err})", [lab, "Mean", "Group"], protect(rows, p)[0])
         rows = []
         for i in range(a):
             for j in range(b):
                 cr, _ = compare_means(list(lc), list(m[i, j]), Ec, dfc, r, method)
                 rows += [[f"{la[i]} {lb[j]}", nm, mv, g] for nm, mv, g in cr]
         res.table(f"{METHOD_LABEL[method]} — {C} within each {A} x {B} (Error c)",
-                  [f"{A} x {B}", C, "Mean", "Group"], rows)
+                  [f"{A} x {B}", C, "Mean", "Group"], protect(rows, pABC, 3)[0])
         if simple != "none":
-            _split_split_simple(res, method, simple, m, (a, b, c), r, (Ea, Eb, Ec), (dfa, dfb, dfc), names, (la, lb, lc))
+            _split_split_simple(res, method, simple, m, (a, b, c), r, (Ea, Eb, Ec), (dfa, dfb, dfc), names, (la, lb, lc),
+                                (pAB, pAC, pBC, pABC))
+        unseparated_note(res, [(A, pA), (B, pB), (C, pC), (f"{A} x {B}", pAB), (f"{A} x {C}", pAC),
+                               (f"{B} x {C}", pBC), (f"{A} x {B} x {C}", pABC)])
     res.data("E", [Ea, Eb, Ec])
     return res
 
 
-def _split_split_simple(res, method, simple, m, dims, r, Es, dfs, names, labels):
+def _split_split_simple(res, method, simple, m, dims, r, Es, dfs, names, labels, ps):
     """Simple-effect comparisons for the split-split plot; m = cell means (a x b x c)."""
     a, b, c = dims
     Ea, Eb, Ec = Es
     dfa, dfb, dfc = dfs
     A, B, C = names
+    pAB, pAC, pBC, pABC = ps
     na, nb, nc = (list(lab) for lab in labels)
     ea, eb, ec = (Ea, dfa), (Eb, dfb), (Ec, dfc)
     T = lambda w, e: (w, e[0], e[1])
-    # (title, outer label, outer names, level label, level names, means[outer][level], terms, divisor, errors)
-    bac = (f"{B} within each {A} x {C}", f"{A} x {C}", [f"{x} {z}" for x in na for z in nc], B, nb,
+    # (p of the interaction F, title, outer label, outer names, level label, level names, means[outer][level], terms, divisor, errors)
+    bac = (pABC, f"{B} within each {A} x {C}", f"{A} x {C}", [f"{x} {z}" for x in na for z in nc], B, nb,
            [m[i, :, k] for i in range(a) for k in range(c)], [T(c - 1, ec), T(1, eb)], r * c, "b + c")
     slices = [bac]
     if simple == "all":
         slices += [
-            (f"{A} within each {B} x {C}", f"{B} x {C}", [f"{y} {z}" for y in nb for z in nc], A, na,
+            (pABC, f"{A} within each {B} x {C}", f"{B} x {C}", [f"{y} {z}" for y in nb for z in nc], A, na,
              [m[:, j, k] for j in range(b) for k in range(c)],
              [T(b * (c - 1), ec), T(b - 1, eb), T(1, ea)], r * b * c, "a + b + c"),
-            (f"{A} within each {B}", B, nb, A, na, [m[:, j, :].mean(axis=1) for j in range(b)],
+            (pAB, f"{A} within each {B}", B, nb, A, na, [m[:, j, :].mean(axis=1) for j in range(b)],
              [T(b - 1, eb), T(1, ea)], r * b * c, "a + b"),
-            (f"{A} within each {C}", C, nc, A, na, [m[:, :, k].mean(axis=1) for k in range(c)],
+            (pAC, f"{A} within each {C}", C, nc, A, na, [m[:, :, k].mean(axis=1) for k in range(c)],
              [T(c - 1, ec), T(1, ea)], r * b * c, "a + c"),
-            (f"{B} within each {C}", C, nc, B, nb, [m[:, :, k].mean(axis=0) for k in range(c)],
+            (pBC, f"{B} within each {C}", C, nc, B, nb, [m[:, :, k].mean(axis=0) for k in range(c)],
              [T(c - 1, ec), T(1, eb)], r * a * c, "b + c"),
-            (f"{B} within each {A}", A, na, B, nb, [m[i].mean(axis=1) for i in range(a)],
+            (pAB, f"{B} within each {A}", A, na, B, nb, [m[i].mean(axis=1) for i in range(a)],
              [T(1, eb)], r * c, "b"),
-            (f"{C} within each {A}", A, na, C, nc, [m[i].mean(axis=0) for i in range(a)],
+            (pAC, f"{C} within each {A}", A, na, C, nc, [m[i].mean(axis=0) for i in range(a)],
              [T(1, ec)], r * b, "c"),
-            (f"{C} within each {B}", B, nb, C, nc, [m[:, j, :].mean(axis=0) for j in range(b)],
+            (pBC, f"{C} within each {B}", B, nb, C, nc, [m[:, j, :].mean(axis=0) for j in range(b)],
              [T(1, ec)], r * a, "c"),
         ]
     skipped = False
-    for sl in slices:
-        if not _slice_comparison(res, method, *sl):
+    for p_f, *sl in slices:
+        if not _slice_comparison(res, method, *sl, p_f=p_f):
             skipped = skipped or method == "dmrt"
     if skipped:
         res.note("Duncan's test is not defined for comparisons that combine several error terms; choose Tukey's HSD "
@@ -732,6 +831,9 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
     envs: list of t x r matrices (same t and r)."""
     mats = [np.asarray(m, float) for m in envs]
     e = len(mats)
+    if e < 2:
+        raise ValueError("A pooled analysis needs at least two environments. Separate the environments with one empty "
+                         "row, or use the ordinary RBD for a single trial.")
     t, r = mats[0].shape
     if any(m.shape != (t, r) for m in mats):
         raise ValueError("Every environment (block of rows) must have the same treatments and the same number of "
@@ -740,6 +842,8 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
     names = labels("T", t, names)
     enames = list(env_names) if env_names and len(env_names) == e else [f"E{i + 1}" for i in range(e)]
     cores = [rbd_core(m) for m in mats]
+    for nm, c in zip(enames, cores):
+        _require_error(c["mse"], c["dfe"], f"the error variation of environment {nm}")
     res = Result(f"Pooled analysis of RBD over {e} environments")
     res.table("Individual environment summary", ["Environment", "Mean", "Treatment MSS", "Error MSS", "F", "p", "Sig.", "C.V. %"],
               [[enames[i], m.mean(), c["mst"], c["mse"], c["mst"] / c["mse"],
@@ -762,15 +866,22 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
     allY = np.stack(mats)  # e x t x r
     N = allY.size
     CF = allY.sum() ** 2 / N
-    tss = (allY ** 2).sum() - CF
-    E_ss = (allY.sum(axis=(1, 2)) ** 2).sum() / (t * r) - CF
+    raw = (allY ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
+    E_ss = clean((allY.sum(axis=(1, 2)) ** 2).sum() / (t * r) - CF)
     RinE_ss = sum(c["rss"] for c in cores)
-    T_ss = (allY.sum(axis=(0, 2)) ** 2).sum() / (e * r) - CF
-    TE_ss = (allY.sum(axis=2) ** 2).sum() / r - CF - E_ss - T_ss
+    T_ss = clean((allY.sum(axis=(0, 2)) ** 2).sum() / (e * r) - CF)
+    TE_ss = clean((allY.sum(axis=2) ** 2).sum() / r - CF - E_ss - T_ss)
     pe_ss = sum(c["ess"] for c in cores)
     df_pe = e * dfe1
     mpe = pe_ss / df_pe
-    mte = TE_ss / ((t - 1) * (e - 1))
+    df_te = (t - 1) * (e - 1)
+    mte = TE_ss / df_te
+    if mte <= 0:
+        raise ValueError("The treatments differ by exactly the same amount in every environment (the Treatments x Env. "
+                         "variation is zero), so the pooled F, SE and C.D. cannot be calculated. This usually means a "
+                         "block was pasted twice; check the data.")
     res.table("Pooled ANOVA", ANOVA_COLS, _anova_rows([
         ("Environments", e - 1, E_ss, (RinE_ss / (e * (r - 1)), e * (r - 1))),
         ("Replications within Env.", e * (r - 1), RinE_ss, (mpe, df_pe)),
@@ -784,9 +895,10 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
     res.table("Treatment means", ["Treatment"] + enames + ["Pooled mean"],
               [[names[k]] + list(allY[:, k, :].mean(axis=1)) + [means[k]] for k in range(t)])
     res.table("SE and C.D.", SE_COLS, [
-        _se_cd_row("Treatments (pooled, vs T x E)", math.sqrt(2 * mte / (r * e)), (t - 1) * (e - 1)),
-        _se_cd_row("T x E (vs pooled error)", math.sqrt(2 * mpe / r), df_pe),
+        _se_cd_row("Treatments (pooled, vs T x E)", math.sqrt(2 * mte / (r * e)), df_te, _p_of(T_ss, t - 1, (mte, df_te))),
+        _se_cd_row("T x E (vs pooled error)", math.sqrt(2 * mpe / r), df_pe, _p_of(TE_ss, df_te, (mpe, df_pe))),
     ])
+    cd_note(res)
     _add_comparison(res, names, list(means), mte, (t - 1) * (e - 1), r * e, method)
     res.data("bartlett", chi)
     return res
@@ -825,21 +937,24 @@ def augmented_rbd(records: list[tuple[str, str, float]]) -> Result:
     y = np.array([cells[k] for k in cells])
     N = len(y)
     CF = y.sum() ** 2 / N
-    tss = (y ** 2).sum() - CF
+    raw = (y ** 2).sum()
+    tss = raw - CF
+    clean = _cleaner(tss, raw)
     btot = {blk: sum(v for (bb, _), v in cells.items() if bb == blk) for blk in blocks}
     bsize = {blk: sum(1 for (bb, _) in cells if bb == blk) for blk in blocks}
-    blk_ss = sum(btot[k] ** 2 / bsize[k] for k in blocks) - CF
+    blk_ss = clean(sum(btot[k] ** 2 / bsize[k] for k in blocks) - CF)
     C = np.array([[cells[(blk, e)] for blk in blocks] for e in checks])      # checks x blocks
     core = rbd_core(C)
     ess, dfe = core["ess"], core["dfe"]
     mse = ess / dfe
+    _require_error(mse, dfe, "the error variation of the checks")
     ytest = np.array([cells[(where[e][0], e)] for e in tests])
     chk_ss = core["trss"]
     test_ss = (ytest ** 2).sum() - ytest.sum() ** 2 / n
     tvc_ss = C.sum() ** 2 / C.size + ytest.sum() ** 2 / n - CF
     ent_unadj = chk_ss + test_ss + tvc_ss
-    ent_adj = tss - blk_ss - ess
-    blk_adj = tss - ent_unadj - ess
+    ent_adj = clean(tss - blk_ss - ess)
+    blk_adj = clean(tss - ent_unadj - ess)
     v = c + n
     err = (mse, dfe)
     res = Result("Augmented Randomized Block Design (Federer 1956)")
@@ -870,24 +985,28 @@ def augmented_rbd(records: list[tuple[str, str, float]]) -> Result:
         adj.append(val - beff[bidx[blk]])
         rows.append([e, "Test", blk, val, adj[-1]])
     res.table("Adjusted means", ["Entry", "Type", "Block", "Observed / check mean", "Adjusted mean"], rows)
-    se = [("Two check means", math.sqrt(2 * mse / b)),
-          ("Two test entries in the same block", math.sqrt(2 * mse)),
-          ("Two test entries in different blocks", math.sqrt(2 * mse * (1 + 1 / c))),
-          ("A test entry and a check mean", math.sqrt(mse * (b + 1) * (c + 1) / (b * c)))]
+    p_chk, p_ent = _p_of(chk_ss, c - 1, err), _p_of(ent_adj, v - 1, err)
+    se = [("Two check means", math.sqrt(2 * mse / b), p_chk),
+          ("Two test entries in the same block", math.sqrt(2 * mse), p_ent),
+          ("Two test entries in different blocks", math.sqrt(2 * mse * (1 + 1 / c)), p_ent),
+          ("A test entry and a check mean", math.sqrt(mse * (1 + 1 / b + 1 / c - 1 / (b * c))), p_ent)]
     res.table("SE(d) and C.D.", ["Comparison", "SE(d)", "C.D. (5%)", "C.D. (1%)", "Error df"],
-              [[lab, s, t_crit(0.05, dfe) * s, t_crit(0.01, dfe) * s, dfe] for lab, s in se])
+              [[lab, s] + _cd_cells(s, dfe, p) + [dfe] for lab, s, p in se])
+    cd_note(res)
     gm = y.mean()
     res.table("General", ["Blocks", "Checks", "Test entries", "Grand mean", "Error MSS", "C.V. (%)"],
               [[b, c, n, gm, mse, math.sqrt(mse) / gm * 100]])
     res.note("Checks are the entries that occur in every block; test entries occur once. Error comes only from "
              f"the checks (RBD of {c} checks x {b} blocks, df = (b − 1)(c − 1) = {dfe}). Block effect rⱼ = mean "
              "of checks in block j − overall check mean; adjusted test mean = observed value − rⱼ. SE(d) "
-             "(Federer 1956): checks √(2Me/b); tests in same block √(2Me); tests in different blocks "
-             "√(2Me(1 + 1/c)); test vs check √(Me(b + 1)(c + 1)/(bc)).")
+             "is the exact standard error of each difference between least-squares means: checks √(2Me/b); tests in "
+             "same block √(2Me); tests in different blocks √(2Me(1 + 1/c)); test vs check "
+             "√(Me(1 + 1/b + 1/c − 1/(bc))). The C.D. of two checks follows the F test of Checks, the others that of "
+             "Entries (adjusted for blocks).")
     res.data("ss", {"blk": blk_ss, "ent_adj": ent_adj, "chk": chk_ss, "test": test_ss, "tvc": tvc_ss,
                     "blk_adj": blk_adj, "ess": ess})
     res.data("adjusted", dict(zip(tests, adj)))
-    res.data("se", [s for _, s in se])
+    res.data("se", [s for _, s, _ in se])
     return res
 
 
@@ -911,7 +1030,7 @@ def _iterate_missing(Y: np.ndarray, miss: list[tuple[int, int]], formula):
     start = float(np.nanmean(Y))
     for i, j in miss:
         Y[i, j] = start
-    scale = max(1.0, float(np.abs(Y).max()))
+    scale = float(np.abs(Y).max()) or 1.0
     for it in range(1, 20001):
         change = 0.0
         for i, j in miss:
@@ -953,7 +1072,7 @@ def _pairwise_sed(Pinv: np.ndarray, offset: int, t: int, mse: float):
     return S
 
 
-def _sed_rows(S: np.ndarray, names: list[str], has_missing: list[bool], dfe: int):
+def _sed_rows(S: np.ndarray, names: list[str], has_missing: list[bool], dfe: int, p: float):
     t = len(names)
     rows = []
     full = [(i, j) for i in range(t) for j in range(i + 1, t) if not has_missing[i] and not has_missing[j]]
@@ -963,7 +1082,7 @@ def _sed_rows(S: np.ndarray, names: list[str], has_missing: list[bool], dfe: int
         if has_missing[i]:
             rows.append([f"{names[i]} (has missing value) vs another treatment",
                          float(np.mean([S[i, j] for j in range(t) if j != i]))])
-    return [[lab, s, t_crit(0.05, dfe) * s, t_crit(0.01, dfe) * s, dfe] for lab, s in rows]
+    return [[lab, s] + _cd_cells(s, dfe, p) + [dfe] for lab, s in rows]
 
 
 def missing_rbd(matrix: np.ndarray, names: list[str] | None = None) -> Result:
@@ -992,6 +1111,7 @@ def missing_rbd(matrix: np.ndarray, names: list[str] | None = None) -> Result:
     trss = sse_blocks - sse_full                     # exact treatment SS (adjusted for blocks)
     bias = c["trss"] - trss
     mse = c["ess"] / dfe
+    _require_error(mse, dfe)
     err = (mse, dfe)
     res = Result(f"RBD with {k} missing value{'s' if k > 1 else ''} (Yates' missing plot technique)")
     res.table("Estimated missing values", ["Treatment", "Replication", "Estimated value"],
@@ -1013,7 +1133,8 @@ def missing_rbd(matrix: np.ndarray, names: list[str] | None = None) -> Result:
               [[names[i], int(np.isnan(Y0[i]).sum()), means[i]] for i in range(t)])
     S = _pairwise_sed(Pinv, r, t, mse)
     res.table("SE(d) and C.D.", ["Comparison", "SE(d)", "C.D. (5%)", "C.D. (1%)", "Error df"],
-              _sed_rows(S, names, [bool(np.isnan(Y0[i]).any()) for i in range(t)], dfe))
+              _sed_rows(S, names, [bool(np.isnan(Y0[i]).any()) for i in range(t)], dfe, _p_of(trss, t - 1, err)))
+    cd_note(res)
     gm = Yc.mean()
     res.table("General", ["Grand mean", "C.V. (%)", "Error MSS"], [[gm, math.sqrt(mse) / gm * 100, mse]])
     res.note(f"Missing value x = (tT + rB − G)/((t − 1)(r − 1)) (Yates 1933), where T, B and G are the treatment, "
@@ -1034,16 +1155,7 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
     """Latin square with missing plots (NaN cells)."""
     Y0 = np.asarray(values, float)
     m = Y0.shape[0]
-    if Y0.shape != (m, m) or len(treatments) != m or any(len(row) != m for row in treatments):
-        raise ValueError("A Latin square has as many rows as columns (e.g. 4 × 4). Paste a square grid of values, and "
-                         "a grid of treatment letters of the same size in the second box.")
-    labs = sorted({str(x).strip() for row in treatments for x in row}, key=natural_key)
-    if len(labs) != m:
-        raise ValueError(f"A {m} × {m} Latin square has {m} treatments, but the treatment grid has {len(labs)} "
-                         f"different letters ({', '.join(labs[:8])}). Check the treatment letters.")
-    T = np.array([[labs.index(str(x).strip()) for x in row] for row in treatments])
-    if any(sorted(T[i]) != list(range(m)) or sorted(T[:, i]) != list(range(m)) for i in range(m)):
-        raise ValueError("Each treatment label must occur exactly once in every row and every column.")
+    labs, T = _latin_layout(Y0, treatments)
     miss = _missing_cells(Y0, "row", "column")
     for lv in range(m):
         if np.isnan(Y0[T == lv]).all():
@@ -1063,8 +1175,9 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
     colss = (Yc.sum(axis=0) ** 2).sum() / m - CF
     ttot = np.array([Yc[T == lv].sum() for lv in range(m)])
     trss_c = (ttot ** 2).sum() / m - CF
-    tss = (Yc ** 2).sum() - CF
-    ess = clean_ss(tss - rowss - colss - trss_c, tss)
+    raw = (Yc ** 2).sum()
+    tss = raw - CF
+    ess = clean_ss(tss - rowss - colss - trss_c, tss, raw)
     obs = ~np.isnan(Y0)
     ri, cj = np.nonzero(obs)
     yv, tv = Y0[ri, cj], T[ri, cj]
@@ -1072,6 +1185,7 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
     sse_rc, _, _ = _ls_fit(yv, [ri, cj], [m, m])
     trss = sse_rc - sse_full
     mse = ess / dfe
+    _require_error(mse, dfe)
     err = (mse, dfe)
     res = Result(f"Latin Square with {k} missing value{'s' if k > 1 else ''} (missing plot technique)")
     res.table("Estimated missing values", ["Row", "Column", "Treatment", "Estimated value"],
@@ -1092,7 +1206,9 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
               [[labs[lv], int(np.isnan(Y0[T == lv]).sum()), ttot[lv] / m] for lv in range(m)])
     S = _pairwise_sed(Pinv, 1 + 2 * (m - 1), m, mse)
     res.table("SE(d) and C.D.", ["Comparison", "SE(d)", "C.D. (5%)", "C.D. (1%)", "Error df"],
-              _sed_rows(S, labs, [bool(np.isnan(Y0[T == lv]).any()) for lv in range(m)], dfe))
+              _sed_rows(S, labs, [bool(np.isnan(Y0[T == lv]).any()) for lv in range(m)], dfe,
+                        _p_of(trss, m - 1, err)))
+    cd_note(res)
     gm = Yc.mean()
     res.table("General", ["Grand mean", "C.V. (%)", "Error MSS"], [[gm, math.sqrt(mse) / gm * 100, mse]])
     res.note(f"Missing value x = [m(R + C + T) − 2G]/((m − 1)(m − 2)), with R, C, T and G the row, column, "

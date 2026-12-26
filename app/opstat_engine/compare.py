@@ -6,6 +6,7 @@ significantly), the convention used in agricultural theses.
 from __future__ import annotations
 
 import math
+import re
 import string
 from functools import lru_cache
 
@@ -103,14 +104,14 @@ def dunnett_crit(ratios, df: float, conf: float = 0.95) -> float:
 
 
 def _letters_for(n: int) -> list[str]:
-    base = list(string.ascii_lowercase)
-    out = base[:]
-    for a in base:
-        for b in base:
-            out.append(a + b)
-            if len(out) >= n:
-                return out[:max(n, 26)]
-    return out
+    """a ... z, A ... Z, then a1 ... Z1, a2 ...: labels that can still be told apart when a mean carries several."""
+    base = list(string.ascii_letters)
+    return base + [f"{c}{k}" for k in range(1, (n - 1) // len(base) + 1) for c in base]
+
+
+def group_labels(text: str) -> set[str]:
+    """'yzA' -> {y, z, A}; 'Za1' -> {Z, a1}"""
+    return set(re.findall(r"[A-Za-z]\d*", text)) or {text}
 
 
 def critical_values(method: str, k: int, ms_error: float, df_error: float, r: float, alpha: float = 0.05):

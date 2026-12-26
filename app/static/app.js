@@ -1624,7 +1624,7 @@ function sigKey(sec) {
   return '<p class="sig-key">p < 0.05: significant at 5% · p < 0.01: significant at 1% · <b>bold</b> p values are significant</p>';
 }
 
-const isPColumn = col => /^(p|p value)$|^(p-value|p value|p \(|adjusted p)/i.test(String(col).trim());
+const isPColumn = col => String(col).trim() !== 'P' && /^(p|p value)$|^(p-value|p value|p \(|adjusted p)/i.test(String(col).trim());
 
 function cellClass(col, v) {
   const s = String(v);
@@ -1655,7 +1655,7 @@ function chartItems(sec) {
   if (mi < 1 || gi <= mi || sec.rows.length < 2 || sec.rows.length > 40) return null;
   // a dash in every row: the F test is not significant, so the bars carry no letters
   const plain = sec.rows.every(r => String(r[gi]) === '—');
-  if (!plain && !sec.rows.every(r => /^[a-z]{1,8}$/.test(String(r[gi])))) return null;
+  if (!plain && !sec.rows.every(r => /^[A-Za-z\d]{1,16}$/.test(String(r[gi])))) return null;
   const items = sec.rows.map(r => ({ label: r.slice(0, mi).join(' · '), v: Number(r[mi]), g: plain ? '' : String(r[gi]), parts: r.slice(0, mi).map(String) }));
   if (items.some(x => !Number.isFinite(x.v))) return null;
   const secs = (state.lastResult && state.lastResult.sections) || [];
@@ -2580,8 +2580,8 @@ function roundText(text, d, down) {
   return `${n === 0n ? '' : m[1]}${s.slice(0, -d)}.${s.slice(-d)}`;
 }
 /** Tables that are never shortened: matrices of p values (their columns are named after the variables), and transformed
- *  data, which people paste into the next analysis. */
-const FULL_DECIMALS = /\bp[- ]values? of\b|transformed (data|values)/i;
+ *  data, which people paste into the next analysis. Coefficients of an equation too: 0.0062x² is not 0.01x². */
+const FULL_DECIMALS = /\bp[- ]values? of\b|transformed (data|values)|fitted equations|regression coefficient|(^|: )coefficients$/i;
 /** The result with every table at the chosen decimals. p values keep their 4; counts and df stay whole. */
 function shownResult(res) {
   const d = decimals();
@@ -2608,10 +2608,11 @@ function cellMap(res) {
   return map;
 }
 /** No lookbehind here: Safari before 16.4 refuses to load a file that contains one. */
-const roundWords = (text, map) => (map.size ? text.replace(/(p [=<] )?(\d[\d.]*\d)/g, (all, p, t) => {
-  if (p || !/^\d+\.\d+$/.test(t)) return all;
-  return map.get(t) ?? map.get('-' + t)?.replace(/^-/, '') ?? all;
-}) : text);
+const roundWords = (text, map) => (map.size ? text.split(/(\by = [^(]*|\(b = [^,]*)/).map((part, i) => (i % 2 ? part      // an equation stays exact
+  : part.replace(/(p [=<] )?(\d[\d.]*\d)/g, (all, p, t) => {
+    if (p || !/^\d+\.\d+$/.test(t)) return all;
+    return map.get(t) ?? map.get('-' + t)?.replace(/^-/, '') ?? all;
+  }))).join('') : text);
 
 /** The answer first: is each effect significant, which mean is highest and which are at par with it. */
 function summaryCard(res) {

@@ -8,6 +8,7 @@ import re
 from typing import Any
 
 from . import __version__
+from .compare import group_labels
 
 SITE = "https://sk-stat.vercel.app"
 YEAR = "2026"
@@ -232,7 +233,7 @@ def _effect_sentences(e: dict, char_phrase: str, means, cd, method) -> list[str]
 def _at_par(means, top, cd) -> list | None:
     """The means that do not differ from the highest one, highest first; None when nothing in the tables tells."""
     if all(m[3] for m in means):
-        par = [m for m in means if m is not top and set(m[3]) & set(top[3])]
+        par = [m for m in means if m is not top and group_labels(m[3]) & group_labels(top[3])]
     elif cd is not None:
         par = [m for m in means if m is not top and abs(top[1] - m[1]) < cd[1]]
     else:

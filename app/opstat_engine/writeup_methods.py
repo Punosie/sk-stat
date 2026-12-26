@@ -43,7 +43,11 @@ class Table:
         return str(int(v)) if isinstance(v, float) and v.is_integer() and abs(v) < 1e15 else str(v)
 
     def v(self, i: int, col: str | int) -> float | None:
-        return w._num(self.rows[i][col if isinstance(col, int) else self.cols.index(col)])
+        v = self.rows[i][col if isinstance(col, int) else self.cols.index(col)]
+        try:                                    # values below 0.0001 are displayed as text, 5.0000e-05
+            return float(v) if not isinstance(v, bool) else None
+        except ValueError:
+            return None
 
     def p(self, i: int, col: str = "p-value") -> tuple[float, str] | None:
         """(p for the wording, 'p = ...' as displayed)"""
@@ -198,8 +202,8 @@ def _dunnett(p: Part, title: str):
         if len(cds) == 1 and t.v(1, "Critical difference (5%)") is not None:
             out.append(f"The critical difference of Dunnett's test at 5% was {cds.pop()}.")
     methods = (_trial(title, p, True, tables[0]) + " The data were subjected to analysis of variance (Gomez and Gomez, 1984), and every "
-               "treatment was compared with the control by Dunnett's two-sided test (Dunnett, 1955), which keeps the error rate of all "
-               "the comparisons together at 5%.")
+               "treatment was compared with the control by Dunnett's two-sided test (Dunnett, 1955), which keeps the error rate of "
+               + ("all the comparisons" if len(tables) == 1 else "each set of comparisons") + " together at 5%.")
     return out, methods, [w.REF_GOMEZ, REF_DUNNETT]
 
 
@@ -367,8 +371,9 @@ def _ammi(p: Part, title: str):
     env, gen, ge, rep = (t.row(x) for x in ("Environments", "Genotypes", "Genotypes x Env.", "Replications within Env."))
     dfe = _error_df(t, "Pooled error")
     pe, pg, pi = t.p(env), t.p(gen), t.p(ge)
-    out = [f"The effect of environments {_was(pe[0])} for {p.phrase} ({_f(t, env, t.s(rep, 'df'))}), that of genotypes {_was(pg[0])} "
-           f"({_f(t, gen, dfe)}) and the genotype × environment interaction {_was(pi[0])} ({_f(t, ge, dfe)}).",
+    rest = f"genotypes {_was(pg[0])} ({_f(t, gen, dfe)}) and the genotype × environment interaction {_was(pi[0])} ({_f(t, ge, dfe)})."
+    out = [f"The effect of environments {_was(pe[0])} for {p.phrase} ({_f(t, env, t.s(rep, 'df'))}), that of {rest}" if pe else
+           f"For {p.phrase}, the effect of {rest} Environments could not be tested, because the replications within them do not differ.",
            f"Environments accounted for {share.s(0, 2)}%, genotypes for {share.s(1, 2)}% and the interaction for {share.s(2, 2)}% of the "
            "variation among the genotype × environment means.",
            _ranking(_means(m, "Mean"), pg[0] < 0.05, _cd(p.find("SE and C.D. of genotype means"), "Genotypes (vs pooled error)"),
@@ -438,11 +443,12 @@ def build(res: Any) -> dict | None:
     if write in _SIGNED:
         methods += " " + w.LEVELS
     refs = list(dict.fromkeys(r for d in done for r in d[3]))
-    extra = [s for d in done[1:] for s in _more(done[0][2], d[2])]
+    extra = [_differs(d[0].name, done[0][2], d[2]) for d in done[1:]]
     blocks = [{"heading": p.name or "Results", "paragraphs": [" ".join(s for s in out if s)]} for p, out, _, _ in done]
-    return w.assemble(blocks, " ".join([methods, *dict.fromkeys(extra)]), refs)
+    return w.assemble(blocks, " ".join([methods, *filter(None, extra)]), refs)
 
 
-def _more(first: str, other: str) -> list[str]:
-    """A method used for a later character only (a sphericity correction, the ASV) belongs in the text too."""
-    return [s for s in re.split(r"(?<=\.) (?=[A-Z])", other) if s not in first and re.search(r"Greenhouse|Mauchly|ASV", s)]
+def _differs(name: str, first: str, other: str) -> str:
+    """What is different in the methods of a later character: missing plots, a sphericity correction, the ASV ..."""
+    new = [s for s in re.split(r"(?<=\.) (?=[A-Z])", other) if s not in first]
+    return f"For {name}: {' '.join(new)}" if new else ""

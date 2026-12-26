@@ -104,6 +104,9 @@ CHANGELOG = [
         "ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",
         "Write-ups judge significance from the unrounded p value. Before this, a p just below 0.05 that is shown as 0.05 "
         "was described as not significant.",
+        "Correlation tables: with a variable named P (phosphorus), its negative correlations were shown as “< 0.0001”. "
+        "They are now shown as the correlation. The p values and the calculation were right.",
+        "With 2 or 3 decimals chosen, the coefficients of fitted equations keep all their digits.",
     ]),
     ("0.8.0", "26 December 2026", [
         "Eight new analyses: Dunnett's test against a control, treatment contrasts, dose trends (linear, quadratic, cubic, "

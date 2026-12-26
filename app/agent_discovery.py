@@ -287,7 +287,7 @@ SK Stat is a free web app for statistical analysis of agricultural research data
      Send every field (use each field's `default` when the user gave nothing). The answer is
      `{{"title", "sections": [{{"title", "table" | "text" | "chart"...}}], "notes"}}`.
      A 400 with `detail` starting `Input problem:` means the data need fixing; tell the user what it says.
-   - `POST {s}/api/writeup/{{id}}` - the same inputs; draft thesis text (results, methods, references) for designs.
+   - `POST {s}/api/writeup/{{id}}` - the same inputs; draft thesis text (results, methods, references) for designs and the newer analyses.
 3. **The web page**: open `{s}/#<id>` (for example `{s}/#rbd`) for the user.
 
 ## Data layout

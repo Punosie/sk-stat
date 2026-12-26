@@ -12,7 +12,7 @@ from fractions import Fraction
 import numpy as np
 
 from . import designs
-from .common import CD_NOTE, Cd, Result, clean_ss, f_test, p_words
+from .common import CD_NOTE, Cd, Result, clean_ss, f_test, is_p_column, p_words
 from .compare import dunnett_crit, dunnett_pvalue
 
 DESIGN_NAME = {"crd": "CRD", "rbd": "RBD", "lsd": "Latin square", "factorial": "factorial in RBD",
@@ -252,7 +252,8 @@ def contrasts(tr: Trial, text: str) -> Result:
     res.sections += tr.checks
     res.table("Tests of the contrasts", ["Contrast", "Estimate Σc·mean", "Difference between the two sides", "SE of estimate",
                                          "t", "F", "p-value"], rows)
-    res.table("Treatment means and coefficients", ["Treatment", "Replications", "Mean"] + [n for n, _ in given],
+    res.table("Treatment means and coefficients", ["Treatment", "Replications", "Mean"]
+              + [f"Contrast {n}" if is_p_column(n) else n for n, _ in given],
               [[n, int(r), m] + [float(f[i]) for _, f in given]
                for i, (n, r, m) in enumerate(zip(tr.names, reps, tr.means))])
     res.table("What each contrast compares", ["Contrast", "Coefficients with the treatment names"],

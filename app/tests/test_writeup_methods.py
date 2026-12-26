@@ -72,11 +72,15 @@ def test_dunnett_sides_and_control():
 
 
 def test_dunnett_factorial_covers_each_factor():
-    f = fields("factorial")
-    res = run("dunnett", design="factorial", control="A1B1", data=f["data"], levels=f["levels"], names="")
-    text = check(res)
-    assert "The A x B interaction" in text and text.count("Compared with") == 3 and "the level of the control" in text
-    assert "factorial experiment in a randomized block design (RBD)" in methods(res)
+    rows = [r.split("\t") for r in fields("factorial")["data"].splitlines()]
+    sheet = tsv([["Nitrogen", "Variety", "Rep", "Yield"]] + [
+        [f"N{60 * (i // 3)}", f"V{i % 3 + 1}", f"R{j + 1}", y] for i, r in enumerate(rows) for j, y in enumerate(r)])
+    for data, control in ((sheet, "N0 V1"), (fields("factorial")["data"], "T1")):
+        res = run("dunnett", design="factorial", control=control, data=data, levels="2, 3", names="")
+        text = check(res)
+        assert " interaction was" in text and text.count("Compared with") == 3 and text.count("the level of the control") == 2
+        assert "factorial experiment in a randomized block design (RBD) with 6 treatment combinations" in methods(res)
+    assert "Compared with the control T1 (21)" in text
 
 
 def test_contrast_direction_and_weights():
@@ -195,3 +199,60 @@ def test_the_page_offers_the_button_for_these_analyses():
     client = TestClient(app)
     for mid in offered:
         assert client.post(f"/api/writeup/{mid}", json={"fields": fields(mid)}).status_code == 200, mid
+
+
+# ---------------------------------------------------------------- code review of v0.9.0
+def test_a_variable_or_contrast_called_P_is_not_a_p_value():
+    data = tsv([["N", "P", "K"], [4.1, 9.0, 5], [5.2, 8.1, 7], [6.0, 7.2, 4], [7.1, 6.3, 6], [8.3, 4.9, 5]])
+    res = run("corr", data=data, names="N, P, K")
+    t = next(s for s in res.sections if s["type"] == "table" and s["heading"].startswith("Correlation coefficients"))
+    x = np.array([[4.1, 9.0], [5.2, 8.1], [6.0, 7.2], [7.1, 6.3], [8.3, 4.9]])
+    assert t["rows"][0][t["columns"].index("P")] == pytest.approx(np.corrcoef(x.T)[0, 1], abs=5e-5)
+    sheet = tsv([["Treatment", "R1", "R2", "R3"], ["n0p0", 10, 11, 12], ["n0p1", 14, 15, 17], ["n1p0", 20, 21, 21], ["n1p1", 30, 32, 31]])
+    for name in ("P", "p"):
+        res = run("contrasts", data=sheet, contrasts=f"N: -1, -1, 1, 1\n{name}: -1, 1, -1, 1", names="")
+        assert [r[3] for r in next(s for s in res.sections if s.get("heading") == "Treatment means and coefficients")["rows"]] == [-1, -1, 1, 1]
+        assert [r[4] for r in next(s for s in res.sections if s.get("heading") == "Treatment means and coefficients")["rows"]] == [-1, 1, -1, 1]
+        assert "the average mean of n0p1 and n1p1 was" in check(res)
+
+
+def test_ammi_without_replication_variation():
+    rng = np.random.default_rng(3)
+    blocks = []
+    for e in range(4):
+        m = rng.normal(0, 1, (5, 3))
+        m -= m.mean(axis=0)                                          # every replication has the same total
+        blocks.append(tsv([[repr(float(50 + 5 * e + g + v)) for v in r] for g, r in enumerate(m)]))
+    text = results(run("ammi", data="\n\n".join(blocks), names=""))
+    assert "None" not in text and "Environments could not be tested" in text and "the effect of genotypes was" in text
+
+
+@pytest.mark.parametrize("mid", ["dunnett", "contrasts", "ancova", "lattice"])
+def test_values_far_below_0_0001_give_the_same_claims(mid):
+    f = fields(mid)
+    rows = [r.split("\t") for r in f["data"].splitlines()]
+    tiny = [rows[0]] + [r[:-k] + [f"{float(v) * 1e-6:.10e}" for v in r[-k:]] for k in [4 if mid in ("dunnett", "contrasts") else 1] for r in rows[1:]]
+    names = lambda t: re.sub(r"\d+(\.\d+)?(e-\d+)?", "#", t)                                       # noqa: E731
+    small = run(mid, data=tsv(tiny))
+    assert names(results(small)) == names(results(run(mid)))
+    check(small)
+
+
+def test_a_later_character_with_missing_plots_is_described():
+    sheet = tsv([["Treatment", "Replication", "Yield", "Height"]] + [
+        [t, r + 1, 10 + 3 * i + [.2, -.3, .1, .4][r], "" if (i, r) == (1, 3) else 50 + 5 * i + [1, -1, 2, .5][r]]
+        for i, t in enumerate(["Control", "B", "C"]) for r in range(4)])
+    m = methods(run("dunnett", data=sheet, design="crd", control="Control"))
+    assert "3 treatments and 4 replications" in m and "For Height: " in m and "unequal replication (11 plots)" in m
+
+
+def test_group_labels_stay_apart_beyond_26_groups():
+    from opstat_engine.compare import _letters_for, group_labels, letter_groups
+    labels = _letters_for(170)
+    assert len(labels) >= 170 and len(set(labels)) == len(labels) and labels[:3] == ["a", "b", "c"] and labels[25:27] == ["z", "A"]
+    assert group_labels("".join(labels[40:120])) == set(labels[40:120])
+    means = list(np.arange(150, 0, -1.0))
+    tags = letter_groups(means, lambda _: 2.5)
+    for i in range(150):
+        for j in range(i + 1, 150):
+            assert bool(group_labels(tags[i]) & group_labels(tags[j])) == (means[i] - means[j] < 2.5)

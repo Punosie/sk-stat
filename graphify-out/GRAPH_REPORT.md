@@ -1,16 +1,16 @@
 # Graph Report - v080  (2026-12-26)
 
 ## Corpus Check
-- 100 files · ~217,347 words
+- 100 files · ~217,375 words
 - Verdict: corpus is large enough that graph structure adds value.
 
 ## Summary
-- 2079 nodes · 4960 edges · 117 communities (100 shown, 17 thin omitted)
+- 2079 nodes · 4960 edges · 119 communities (102 shown, 17 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 56 edges (avg confidence: 0.59)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `1bfc80a7`
+- Built from commit: `f7232dd9`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -89,7 +89,7 @@
 - lighthouse_summary.py
 - designs.py
 - test_planning.py
-- longform.py
+- _numeric_block
 - test_audit_dec2026.py
 - _load_env
 - webmcp.js
@@ -130,6 +130,8 @@
 - test_api_docs_pages_are_off_but_schema_stays
 - test_raw_legal_fragments_are_not_served
 - test_feedback_has_a_ceiling_per_instance
+- longform.py
+- identify
 
 ## God Nodes (most connected - your core abstractions)
 1. `Result` - 86 edges
@@ -158,7 +160,7 @@
 ## Import Cycles
 - None detected.
 
-## Communities (117 total, 17 thin omitted)
+## Communities (119 total, 17 thin omitted)
 
 ### Community 0 - "app.js"
 Cohesion: 0.07
@@ -169,8 +171,8 @@ Cohesion: 0.19
 Nodes (20): convert(), merged_sheet(), The standard data sheet (one row per plot): reading it — including labels typed, run(), sheet_of(), test_convert_characters_side_by_side_and_blocks(), test_convert_keeps_missing_plots(), test_convert_legacy_layout_values_act_as_auto() (+12 more)
 
 ### Community 2 - "thesis.py"
-Cohesion: 0.09
-Nodes (25): _char_names(), _cell(), _fmt(), Plots, ndarray, The same plots with only value column i., Columns and rows of the standard data sheet (every label written out; blank = mi, Prism grouped table for two factors: rows = first factor, columns = second facto (+17 more)
+Cohesion: 0.11
+Nodes (21): _char_names(), Plots, ndarray, The same plots with only value column i., Combinations x replications of the (single) value column., _append(), character_blocks(), _complete() (+13 more)
 
 ### Community 3 - "test_realdata.py"
 Cohesion: 0.08
@@ -432,9 +434,9 @@ Nodes (87): add_assumption_checks(), Insert the 'Assumption checks' table (and i
 Cohesion: 0.18
 Nodes (19): field_layout(), power_analysis(), Planning a field trial before it is sown: randomized field layouts with a field, Randomize a trial. For split plot / factorial, `treatments` is factor A and `sub, _rng(), _scenario(), _book(), heady() (+11 more)
 
-### Community 75 - "longform.py"
-Cohesion: 0.09
-Nodes (29): is_label_heading(), Treatment', 'Genotype', 'Entry No.', 'S. No.' ...: a column under this heading n, _numeric_block(), Strip a heading row and leading label columns; return (values, row labels, headi, _balanced(), _col_letter(), _holds_rep_codes(), is_name_heading() (+21 more)
+### Community 75 - "_numeric_block"
+Cohesion: 0.16
+Nodes (17): is_label_heading(), Treatment', 'Genotype', 'Entry No.', 'S. No.' ...: a column under this heading n, _numeric_block(), Strip a heading row and leading label columns; return (values, row labels, headi, is_name_heading(), _is_num(), is_rep_heading(), is_serial_heading() (+9 more)
 
 ### Community 76 - "test_audit_dec2026.py"
 Cohesion: 0.12
@@ -505,8 +507,8 @@ Cohesion: 0.29
 Nodes (7): _4pl(), dose_response(), x = log10(concentration); -inf (zero dose) takes the model's limit: Bottom if Hi, Four-parameter logistic: Y = Bottom + (Top − Bottom)/(1 + 10^((LogEC50 − X)·Hill, test_four_parameter_logistic_matches_drc(), test_ec50_interval_from_the_analytic_jacobian(), test_missing_concentration_is_not_a_zero_dose()
 
 ### Community 95 - "parse"
-Cohesion: 0.14
-Nodes (31): Positions that put `other` in the order of `first`; None when nothing has to mov, _same_order(), parse(), Return the plots if `text` is a long-format sheet with label columns, else None, identify(), _natural(), _num(), Return (Y with shape k x t x r, character names, treatment names, description). (+23 more)
+Cohesion: 0.22
+Nodes (22): parse(), Return the plots if `text` is a long-format sheet with label columns, else None, check(), parametrize, Reading pasted sheets: numeric treatment codes, replication and serial-number co, Boron levels B1, B2 were taken as blocks 1 and 2., k = 3 = replications also used to be read as three character columns, one row pe, sheet() (+14 more)
 
 ### Community 96 - "catalog"
 Cohesion: 0.40
@@ -552,6 +554,14 @@ Nodes (8): grubbs(), Iterative two-sided Grubbs' test (extreme studentized devia
 Cohesion: 0.67
 Nodes (3): normalise_grid(), Tidy a pasted table before any analysis reads it:     - European Excel: ';' bet, test_thousands_separators_are_not_read_as_decimals()
 
+### Community 117 - "longform.py"
+Cohesion: 0.11
+Nodes (16): _balanced(), _cell(), _col_letter(), _fmt(), _holds_rep_codes(), _natural(), The standard data sheet: one row per plot — factor columns, a Replication column, Columns and rows of the standard data sheet (every label written out; blank = mi (+8 more)
+
+### Community 118 - "identify"
+Cohesion: 0.22
+Nodes (9): Positions that put `other` in the order of `first`; None when nothing has to mov, _same_order(), identify(), _natural(), _num(), Return (Y with shape k x t x r, character names, treatment names, description)., _split(), test_long_sheet_with_blank_rows_between_replications_stays_long() (+1 more)
+
 ## Knowledge Gaps
 - **60 isolated node(s):** `store`, `ICON`, `state`, `FB_PROMPT`, `GROUP_ICON` (+55 more)
   These have ≤1 connection - possible missing edges or undocumented components.
@@ -573,4 +583,4 @@ _Questions this graph is uniquely positioned to answer:_
 - **Should `app.js` be split into smaller, more focused modules?**
   _Cohesion score 0.06560283687943262 - nodes in this community are weakly interconnected._
 - **Should `thesis.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.08870967741935484 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.11384615384615385 - nodes in this community are weakly interconnected._

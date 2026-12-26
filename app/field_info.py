@@ -112,6 +112,23 @@ MODULE_FIELD_INFO = {
                               "combined.",
     ("twoway", "reps"): "How many replicate columns sit side by side under each level of the column factor.",
     ("twoway", "factors"): "Names of the row factor and the column factor, e.g. Supplement, Dose.",
+    ("dunnett", "control"): "The name of the control (check) treatment, exactly as in the data. In a factorial give the "
+                            "combination, e.g. N0 V1; each factor is then also compared with the level it has there.",
+    ("dunnett", "design"): "The design of the trial. It decides the error mean square and degrees of freedom of the test. In a "
+                           "factorial the first factor changes slowest in the rows.",
+    ("dunnett", "levels"): "Used only for a factorial: the number of levels of each factor, first factor changing slowest, e.g. "
+                           "2, 3. Not needed for a sheet with one row per plot and a column for each factor.",
+    ("dunnett", "trt"): "Used only for a Latin square: the treatment of every plot, in the same row and column positions as "
+                        "the values.",
+    ("contrasts", "contrasts"): "One contrast per line: a name, a colon and one coefficient per treatment in the order of the "
+                                "rows. The coefficients must add up to 0; use 0 for a treatment left out. Fractions such as 1/3 "
+                                "are allowed. For a Latin square the treatments are taken in alphabetical order.",
+    ("contrasts", "design"): "The design of the trial: CRD, RBD or Latin square. For a factorial paste the combinations as rows "
+                             "and choose RBD or CRD.",
+    ("contrasts", "trt"): "Used only for a Latin square: the treatment of every plot, in the same row and column positions as "
+                          "the values.",
+    ("trend", "doses"): "The dose of each row, separated by commas, e.g. 0, 40, 80, 160. Leave blank when the first column of "
+                        "the data holds the doses. The spacing may be unequal.",
     ("oneway", "control"): "For Dunnett's test: the column number of the control group (1 = first column).",
     ("lxt", "t"): "Number of testers (male parents).",
     ("power", "t"): "Number of treatments in the planned trial.",
@@ -187,6 +204,7 @@ OPTION_INFO = {
                 None),
         "split": ("Split plot: main-plot treatments on large plots, sub-plot treatments within them.", None),
         "factorial": ("Factorial in RBD: every combination of two factors in each block.", None),
+        "factcrd": ("Factorial in CRD: every combination of the factors, plots allotted at random without blocks.", None),
     },
     "compare": {
         "cols_in_rows": ("Within each row-factor level, compare the column-factor levels.", None),

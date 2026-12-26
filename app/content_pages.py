@@ -52,6 +52,10 @@ VALIDATION = [
     ("Designs", "RBD with 50 entries (letter groups and speed)", "Pairwise C.D.", "besag.elbatan (agridat)", "test_realdata.py: test_rbd_50_entries_letters_and_speed"),
     ("Designs", "Pooled RBD over environments", "Per-environment ANOVA", "omer.sorghum (agridat)", "test_realdata.py: test_pooled_rbd_omer_sorghum"),
     ("Designs", "RBD with missing plots (Yates' formula); augmented block design", "Least squares (statsmodels OLS); Yates (1933)", "rothamsted.oats, kling.augmented (agridat)", "test_new_modules.py: test_missing_rbd_matches_least_squares, test_augmented_design_kling_matches_ols"),
+    ("Designs", "Dunnett's test against a control in CRD, RBD, Latin square and factorial", "Independent numerical integration of the multivariate t; statsmodels OLS for the error term", "PlantGrowth and generated data", "test_contrasts.py: test_dunnett_matches_integration_and_ols"),
+    ("Designs", "Treatment contrasts; linear, quadratic and cubic dose trends with lack of fit, equal and unequal spacing", "statsmodels OLS t tests and sequential ANOVA", "Generated data", "test_contrasts.py: test_contrasts_match_ols, test_trend_matches_sequential_ols"),
+    ("Designs", "ANCOVA: adjusted means, SE, C.D., equal slopes", "statsmodels OLS (Type II ANOVA, predictions and contrasts)", "Generated data", "test_covariance.py: test_ancova_matches_ols"),
+    ("Designs", "Repeated measures ANOVA, Mauchly's test, Greenhouse-Geisser and Huynh-Feldt corrections", "R (published reference output of mauchly.test and anova.mlm); statsmodels AnovaRM and OLS", "Reaction-time data (Maxwell and Delaney)", "test_covariance.py: test_reaction_times_match_r, test_repeated_measures_match_ols"),
     ("Genetics", "Genetic parameters and genotypic/phenotypic correlations", "ANOVA and covariance components", "rothamsted.oats (agridat)", "test_realdata.py: test_genetic_parameters_and_correlations_rothamsted"),
     ("Genetics", "Line x tester with parents", "Independent least squares; agricolae example", "agricolae LxT", "test_realdata.py: test_line_x_tester_agricolae_with_parents"),
     ("Genetics", "Diallel (Griffing methods 1 to 4)", "Successive least-squares projections; Singh and Chaudhary (1985) standard errors", "grover.diallel (agridat)", "test_realdata.py: test_diallel_griffing_matches_least_squares"),
@@ -319,7 +323,7 @@ as a personal, non-commercial project. It offers {self.n} analyses: field design
 SK Stat puts them in one free browser tool that accepts what you already have (an Excel sheet or a treatments × replications grid) and returns thesis-style tables.</p>
 <h2>Principles</h2>
 <ul><li><b>Accuracy first.</b> Every analysis is cross-checked against R, statsmodels, SciPy and published examples; see <a href="/validation">how results are checked</a>. Worked-example numbers on this site are produced by the engine itself.</li>
-<li><b>Honest about limits.</b> SK Stat does not do repeated-measures or mixed models, logistic regression or Cox regression, and says so on its pages. It is not intended for professional use; results are provided as is, so verify them before publishing (see the <a href="/disclaimer">Disclaimer</a>).</li>
+<li><b>Honest about limits.</b> SK Stat does not do mixed models, logistic regression or Cox regression, and says so on its pages. It is not intended for professional use; results are provided as is, so verify them before publishing (see the <a href="/disclaimer">Disclaimer</a>).</li>
 <li><b>Private by design.</b> Data is processed in memory and not stored on the server; there are no cookies, and visits are counted without cookies or personal identifiers (<a href="/privacy">Privacy</a>).</li>
 <li><b>Free.</b> No account, no limits, no advertising.</li></ul>
 <h2>Who</h2>

@@ -9,7 +9,9 @@ from field_info import info_for, options_for
 from opstat_engine import (
     basic,
     breeding,
+    contrasts,
     convert,
+    covariance,
     designs,
     genetics,
     longform,
@@ -417,6 +419,69 @@ def _control(s):
     return float(parts[0]), float(parts[1])
 
 
+def _number_labels(text, word=None):
+    """A first column of plain numbers under its own heading ("Nitrogen", then 0, 40, 80) names the rows. It is marked as
+    'Nitrogen 0', 'Nitrogen 40' ... (or with the given word), so that it is not read as a replication. Sheets with one row per plot are left alone."""
+    try:
+        if longform.parse(text) is not None:
+            return text
+    except ValueError:
+        return text
+    out = []
+    for lines in _text_blocks(text):
+        name = [lines[0]] if _character_name(lines) else []
+        rows = [[c.strip() for c in _split(ln)] for ln in lines[len(name):]]
+        head = rows[0]
+        if len(rows) > 2 and len(head) > 2 and head[0] and not _is_number(head[0]) and not longform.is_rep_heading(head[0]) \
+                and not longform.REP_CODE.match(head[0]) and all(_is_number(r[0]) for r in rows[1:]):
+            label = word or re.sub(r"[^A-Za-z ]", "", re.sub(r"\([^)]*\)", "", head[0])).strip() or "Dose"
+            rows = [head] + [[f"{label} {r[0]}"] + r[1:] for r in rows[1:]]
+            lines = name + ["\t".join(r) for r in rows]
+        out.append("\n".join(lines))
+    return "\n\n".join(out)
+
+
+def _is_number(c):
+    try:
+        float(c)
+        return True
+    except ValueError:
+        return False
+
+
+def _trial(f, p=None):
+    """The design analysis behind planned comparisons, from a grid (rows = treatments) or a one-row-per-plot sheet."""
+    design = f.get("design", "rbd")
+    what = "The comparison of treatments"
+    if design == "lsd":
+        if p is not None and not p.side:
+            raise ValueError("For a Latin square paste the values as a grid in field layout and the treatment names in the "
+                             "second box.")
+        return contrasts.trial("lsd", parse_matrix(f["data"]) if p is None else p.grid(what), trt=_label_grid(f.get("trt", "")))
+    levels = names = level_names = None
+    if design in ("factorial", "factcrd"):
+        if p is not None and len(p.levels) > 1:
+            levels, names, level_names = [len(x) for x in p.levels], p.factor_names, p.levels
+        else:
+            try:
+                levels = [int(x) for x in _names(f.get("levels")) or []]
+            except ValueError:
+                raise ValueError("Levels of each factor must be whole numbers separated by commas, e.g. 2, 3.") from None
+    if p is not None:
+        data, rows = (_groups(p) if design == "crd" else p.grid(what)), p.combos
+        if any(len(x) == 0 for x in data):
+            keep = [i for i, x in enumerate(data) if len(x)]
+            data, rows = [data[i] for i in keep], [rows[i] for i in keep]
+    else:
+        data, rows = parse_matrix(f["data"], allow_ragged=design == "crd"), _names(f.get("names"))
+    return contrasts.trial(design, data, rows, None, levels, names, level_names)
+
+
+def _trend(f, p=None):
+    tr = _trial(f, p)
+    return contrasts.dose_trend(tr, contrasts.doses_of(tr.names, f.get("doses")))
+
+
 SAMPLE_RBD = """25.1\t26.0\t24.8
 28.4\t27.9\t29.1
 22.0\t23.5\t21.8
@@ -732,6 +797,54 @@ SAMPLE_MULTI = ("Treatment\tBlock\tGrain\tStraw\n1me\tj\t76.5\t147\n1ml\tj\t87.1
 # Heady et al. (1955) Iowa corn: N and P (lb/acre), 2 replicates; subset of agridat heady.fertilizer
 SAMPLE_HEADY = "0\t0\t24.5\n0\t0\t6.2\n0\t80\t22.1\n0\t80\t30.6\n0\t160\t12\n0\t160\t34\n0\t240\t38\n0\t240\t35\n0\t320\t5.3\n0\t320\t17.9\n80\t0\t28.7\n80\t0\t6.4\n80\t80\t99.5\n80\t80\t115.4\n80\t160\t102.2\n80\t160\t108.6\n80\t240\t97.2\n80\t240\t107.8\n80\t320\t116.9\n80\t320\t83.6\n160\t0\t17.3\n160\t0\t4.2\n160\t80\t115.9\n160\t80\t72.6\n160\t160\t129.7\n160\t160\t116.3\n160\t240\t127.6\n160\t240\t125.8\n160\t320\t122.9\n160\t320\t122.7\n240\t0\t16.2\n240\t0\t6.8\n240\t80\t112.4\n240\t80\t125.6\n240\t160\t130.5\n240\t160\t124.3\n240\t240\t121.1\n240\t240\t114.2\n240\t320\t127.3\n240\t320\t139.5\n320\t0\t25.1\n320\t0\t19\n320\t80\t129\n320\t80\t82\n320\t160\t135.6\n320\t160\t122.7\n320\t240\t130.9\n320\t240\t144.9\n320\t320\t127.9\n320\t320\t118.8"
 
+# Illustrative data for planned comparisons, a dose trend, ANCOVA and repeated measures (yields in q/ha, heights in cm)
+SAMPLE_CONTROL = """Treatment\tR1\tR2\tR3\tR4
+Control\t31.2\t29.8\t32.5\t30.4
+FYM\t34.1\t33.0\t36.2\t33.9
+Urea\t38.4\t36.9\t40.1\t37.2
+NPK\t41.0\t40.3\t42.8\t38.9"""
+SAMPLE_CONTROL_SQUARE = "Control\tFYM\tUrea\tNPK\nFYM\tUrea\tNPK\tControl\nUrea\tNPK\tControl\tFYM\nNPK\tControl\tFYM\tUrea"
+SAMPLE_DOSES = """Nitrogen (kg/ha)\tR1\tR2\tR3\tR4
+0\t24.6\t23.1\t25.8\t24.0
+30\t31.5\t30.2\t32.9\t30.8
+60\t36.8\t35.1\t37.4\t36.0
+120\t41.2\t39.7\t42.6\t40.1
+180\t39.8\t38.5\t41.0\t39.9"""
+SAMPLE_ANCOVA = """Treatment\tReplication\tPlant stand\tYield
+T1\tR1\t42\t28.4
+T1\tR2\t46\t30.1
+T1\tR3\t39\t26.9
+T1\tR4\t45\t30.6
+T2\tR1\t48\t34.7
+T2\tR2\t44\t32.0
+T2\tR3\t41\t31.2
+T2\tR4\t50\t35.9
+T3\tR1\t40\t33.8
+T3\tR2\t47\t37.1
+T3\tR3\t43\t34.0
+T3\tR4\t44\t36.2
+T4\tR1\t45\t31.8
+T4\tR2\t49\t33.9
+T4\tR3\t38\t28.1
+T4\tR4\t47\t33.0"""
+SAMPLE_REPEATED = """Treatment\tReplication\t30 DAS\t60 DAS\t90 DAS\t120 DAS
+N0\tR1\t21.4\t48.2\t70.5\t78.1
+N0\tR2\t22.8\t50.9\t74.8\t80.6
+N0\tR3\t20.6\t46.1\t69.0\t77.4
+N0\tR4\t23.1\t49.7\t71.2\t81.9
+N60\tR1\t23.9\t56.3\t83.7\t92.0
+N60\tR2\t24.6\t59.8\t86.1\t96.8
+N60\tR3\t22.7\t54.9\t84.9\t91.3
+N60\tR4\t25.2\t57.0\t82.4\t95.5
+N120\tR1\t24.8\t61.7\t92.6\t104.2
+N120\tR2\t26.3\t65.2\t97.9\t107.1
+N120\tR3\t23.5\t60.4\t91.8\t103.6
+N120\tR4\t26.0\t62.1\t94.0\t109.3"""
+
+PLANNED_DESIGN = {"name": "design", "label": "Design", "type": "select",
+                  "options": [["rbd", "RBD"], ["crd", "CRD"], ["lsd", "Latin square"], ["factorial", "Factorial in RBD"],
+                              ["factcrd", "Factorial in CRD"]], "default": "rbd"}
+
 ERR_FIELD = {"name": "err", "label": "Error bars on the graph", "type": "select",
              "options": [["sd", "Mean ± SD"], ["sem", "Mean ± SEM"], ["ci", "Mean with 95% CI"]], "default": "sd"}
 
@@ -920,6 +1033,61 @@ MODULES = [
                  dict(name="trt", label="Treatment labels (m x m)", type="textarea",
                       default="A\tB\tC\tD\nB\tC\tD\tA\nC\tD\tA\tB\nD\tA\tB\tC")],
          run=lambda f: designs.missing_latin(_missing_matrix(f["data"]), _label_grid(f["trt"]))),
+    # ------------------------------------------------ designs (planned comparisons, covariate, repeated measures)
+    dict(id="dunnett", group="Experimental Designs", name="Dunnett's Test (Compare with Control)",
+         desc="Compares every treatment with one control in a CRD, RBD, Latin square or factorial: adjusted p values and the "
+              "critical difference.",
+         help="Paste one row per treatment and one column per replication (rows may differ in length in a CRD), then type the "
+              "name of the control treatment. For a Latin square paste the values in field layout and fill in the treatment grid.",
+         fields=[dict(name="data", label="Treatments x Replications", type="textarea", default=SAMPLE_CONTROL),
+                 dict(name="control", label="Control treatment (name)", type="text", default="Control"),
+                 PLANNED_DESIGN,
+                 dict(name="names", label="Treatment names", type="text", default=""),
+                 dict(name="levels", label="Levels of each factor (factorial only)", type="text", default="2, 2"),
+                 dict(name="trt", label="Treatment labels (Latin square only)", type="textarea", default=SAMPLE_CONTROL_SQUARE)],
+         run=_long("Dunnett's test", None, lambda f, p: contrasts.dunnett(_trial(f, p), f.get("control", "")),
+                   lambda f: contrasts.dunnett(_trial(f), f.get("control", "")))),
+    dict(id="contrasts", group="Experimental Designs", name="Treatment Contrasts (Orthogonal)",
+         desc="Planned comparisons of groups of treatments, such as control vs the rest: estimate, SE, t, F, p and sum of "
+              "squares, and whether the set is orthogonal.",
+         help="Paste one row per treatment and one column per replication, then write one contrast per line: a name, a colon and "
+              "one coefficient per treatment in the order of the rows, adding up to 0 (Control vs rest: 3, -1, -1, -1).",
+         fields=[dict(name="data", label="Treatments x Replications", type="textarea", default=SAMPLE_CONTROL),
+                 dict(name="contrasts", label="Contrasts, one per line", type="textarea", as_typed=True,
+                      default="Control vs rest: 3, -1, -1, -1\nFYM vs fertilisers: 0, 2, -1, -1\nUrea vs NPK: 0, 0, 1, -1"),
+                 dict(name="design", label="Design", type="select",
+                      options=[["rbd", "RBD"], ["crd", "CRD"], ["lsd", "Latin square"]], default="rbd"),
+                 dict(name="names", label="Treatment names", type="text", default=""),
+                 dict(name="trt", label="Treatment labels (Latin square only)", type="textarea", default=SAMPLE_CONTROL_SQUARE)],
+         run=_long("Treatment contrasts", None, lambda f, p: contrasts.contrasts(_trial(f, p), f.get("contrasts", "")),
+                   lambda f: contrasts.contrasts(_trial(f), f.get("contrasts", "")))),
+    dict(id="trend", group="Experimental Designs", name="Dose Trend (Linear, Quadratic, Cubic)",
+         desc="Orthogonal polynomial trends of the response over doses, at equal or unequal spacing, with the lack of fit and the "
+              "fitted equations.",
+         help="Paste one row per dose and one column per replication. The doses are read from the first column (0, 40, 80 or N0, "
+              "N40, N80) or typed in the Doses box in the order of the rows; they need not be equally spaced.",
+         fields=[dict(name="data", label="Doses x Replications", type="textarea", default=SAMPLE_DOSES),
+                 dict(name="doses", label="Doses (blank = from the first column)", type="text", default=""),
+                 dict(name="design", label="Design", type="select", options=[["rbd", "RBD"], ["crd", "CRD"]], default="rbd"),
+                 dict(name="names", label="Row names", type="text", default="")],
+         run=_long("Dose trend", 1, _trend, _trend)),
+    dict(id="ancova", group="Experimental Designs", name="ANCOVA (Analysis of Covariance)",
+         desc="CRD or RBD with one covariate, such as plant stand or initial weight: adjusted treatment means with SE and C.D., the "
+              "regression coefficient and a test for equal slopes.",
+         help="Paste one row per plot with four columns: treatment, replication, covariate X and response Y, headings included.",
+         fields=[dict(name="data", label="Treatment, Replication, Covariate X, Response Y", type="textarea", default=SAMPLE_ANCOVA),
+                 dict(name="design", label="Design", type="select", options=[["rbd", "RBD"], ["crd", "CRD"]], default="rbd")],
+         run=lambda f: covariance.ancova(covariance.read_plots(f["data"], "ANCOVA", 2, f.get("design", "rbd") == "crd"),
+                                         f.get("design", "rbd"))),
+    dict(id="repeated", group="Experimental Designs", name="Repeated Measures ANOVA",
+         desc="Treatments measured on the same plots at several times: between- and within-plot ANOVA, Mauchly's test, and "
+              "Greenhouse-Geisser and Huynh-Feldt corrected p values.",
+         help="Paste one row per plot: treatment, replication, then one column for each time (30 DAS, 60 DAS, 90 DAS ...), headings "
+              "included.",
+         fields=[dict(name="data", label="Treatment, Replication, then one column per time", type="textarea", default=SAMPLE_REPEATED),
+                 dict(name="design", label="Design", type="select", options=[["rbd", "RBD"], ["crd", "CRD"]], default="rbd")],
+         run=lambda f: covariance.repeated_measures(covariance.read_plots(f["data"], "Repeated measures ANOVA"),
+                                                    f.get("design", "rbd"))),
     # ------------------------------------------------ genetics
     dict(id="genparam", group="Plant Breeding & Genetics", name="Genetic Parameters (GCV, PCV, h², GA)",
          desc="One Genotypes x Replications block per character, separated by blank lines.",
@@ -1252,7 +1420,8 @@ for m_ in MODULES:
             "and genotypes are then taken from the sheet.")
 
 # modules that also read a sheet with one row per plot (factor / replication label columns, headings included)
-LONG_IDS = ("crd", "rbd", "factorial", "split", "strip", "splitsplit", "missrbd", "oneway", "kruskal", "twoway", "friedman")
+LONG_IDS = ("crd", "rbd", "factorial", "split", "strip", "splitsplit", "missrbd", "oneway", "kruskal", "twoway", "friedman",
+            "dunnett", "contrasts", "trend")
 SEVERAL_CHARACTERS = (" Several characters (e.g. plant height and yield) in one go: paste one table per character, each "
                       "under a line with its name, with a blank line between the tables.")
 SIDE_BY_SIDE = " Do not put the characters side by side — extra columns are read as more replications."
@@ -1340,9 +1509,12 @@ MODULES.insert(1, dict(
 NAMES_FROM = {"descriptive": "header", "corr": "header", "regression": "header_x", "crd": "header",
               "mannwhitney": "header", "wilcoxon": "header", "kruskal": "header", "pcorr": "header", "pca": "header",
               "oneway": "header", "colstats": "header",
-              "rbd": "labels", "pooled": "labels", "missrbd": "labels", "friedman": "labels", "stability": "labels"}
+              "rbd": "labels", "pooled": "labels", "missrbd": "labels", "friedman": "labels", "stability": "labels",
+              "dunnett": "labels", "contrasts": "labels", "trend": "labels"}
 # these read text in the body themselves (entry names, group names) and skip their own heading row
-OWN_HEADINGS = {"augmented", "survival"}
+OWN_HEADINGS = {"augmented", "survival", "ancova", "repeated"}
+# a first column of numbers under its own heading (Dose: 0, 40, 80) names the rows here
+NUMBER_LABELS = {"dunnett", "contrasts", "trend"}
 # every column is a group of measurements here, so whole numbers under "Treatment" are not row codes
 COLUMN_GROUPS = {"t2", "tpaired", "mannwhitney", "wilcoxon", "oneway", "kruskal", "colstats"}
 # rows are matched by their labels here, so an uploaded file keeps its label column
@@ -1446,7 +1618,7 @@ def _accept_headings(m, run):
         f = dict(f)
         found = None
         for fd in m["fields"]:
-            if fd["type"] != "textarea" or _is_label_field(fd) or not str(f.get(fd["name"], "")).strip():
+            if fd["type"] != "textarea" or _is_label_field(fd) or fd.get("as_typed") or not str(f.get(fd["name"], "")).strip():
                 continue
             text, header, labels_ = strip_headings(f[fd["name"]], m["id"] in MATCH_LABELS, m["id"] in COLUMN_GROUPS)
             f[fd["name"]] = text
@@ -1480,6 +1652,9 @@ for m_ in MODULES:
         m_["own_headings"] = True   # the page imports an uploaded file unchanged (no heading/label column cut)
     if not m_.get("raw") and m_["id"] not in OWN_HEADINGS and any(fd["type"] == "textarea" for fd in m_["fields"]):
         m_["run"] = _accept_headings(m_, m_["run"])
+    if m_["id"] in NUMBER_LABELS:
+        m_["run"] = (lambda run, word: lambda f: run(dict(f, data=_number_labels(f.get("data", ""), word))))(
+            m_["run"], "Dose" if m_["id"] == "trend" else None)
 
 BY_ID = {m["id"]: m for m in MODULES}
 
@@ -1553,6 +1728,11 @@ KEYWORDS = {
     "splitsplit": _DESIGN_WORDS + " split split plot", "pooled": _DESIGN_WORDS + " pooled years locations seasons",
     "augmented": _DESIGN_WORDS + " augmented checks", "missrbd": _DESIGN_WORDS + " missing plot",
     "misslsd": _DESIGN_WORDS + " missing plot latin",
+    "dunnett": "dunnett control check comparison many to one adjusted p critical difference crd rbd latin factorial",
+    "contrasts": "contrast planned comparison orthogonal single degree of freedom group comparison linear combination",
+    "trend": "trend dose response linear quadratic cubic orthogonal polynomial lack of fit nitrogen levels unequal spacing",
+    "ancova": "ancova analysis of covariance covariate adjusted means equal slopes plant stand initial weight cd",
+    "repeated": "repeated measures within subject time days after sowing mauchly sphericity greenhouse geisser huynh feldt split plot in time",
     "genparam": "heritability h2 gcv pcv genetic advance variability genetic parameters",
     "gcorr": "genotypic correlation phenotypic correlation",
     "path": "path coefficient direct indirect effects", "lxt": "line x tester lxt gca sca combining ability",

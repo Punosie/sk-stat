@@ -514,6 +514,12 @@ const WIZARD = {
     { label: 'Many characters from the same trial', hint: 'One sheet, one row per plot', rec: [
       ['multichar', 'Runs CRD or RBD ANOVA for every character at once.'],
       ['thesis', 'ANOVA, genetic parameters, correlations and path from one sheet.']] },
+    { label: 'Planned questions about the treatments', hint: 'Against a control, groups of treatments, rising doses', rec: [
+      ['dunnett', 'Compares every treatment with the control.'],
+      ['contrasts', 'Tests the comparisons you planned, such as organic vs inorganic.'],
+      ['trend', 'Linear, quadratic and cubic response to doses.']] },
+    { label: 'A covariate was measured on every plot', hint: 'Plant stand, initial weight', rec: [['ancova', 'Compares treatment means adjusted for the covariate.']] },
+    { label: 'The same plots measured several times', hint: 'Repeated measures', rec: [['repeated', 'Treatments, time and their interaction, with sphericity corrections.']] },
     { label: 'Ranks or scores, not measurements', hint: 'Data are not normally distributed', next: 'rankgrp' }] },
   rbdmiss: { q: 'Are any plots missing?', opts: [
     { label: 'No, all plots have a value', rec: [

@@ -352,6 +352,8 @@ def _records_multi(text):
         out.append((cells[0], cells[1], vals + [None] * (ncol - len(vals))))
     if not out:
         raise ValueError("No numbers found in the data box. Paste the table from Excel, or use Upload file.")
+    while ncol > 1 and len(head or []) < ncol and all(v[ncol - 1] is None for _, _, v in out):
+        ncol -= 1                               # an empty column selected with the data in Excel is not a character
     names = [h or f"Character {k}" for k, h in enumerate((head or [])[:ncol] + [""] * (ncol - len(head or [])), 1)]
     sets = [[(b, e, v[k]) for b, e, v in out if v[k] is not None] for k in range(ncol)]
     return names, sets

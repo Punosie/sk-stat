@@ -170,6 +170,14 @@ def test_augmented_value_columns_each_give_their_own_result():
             assert rows[k][1] in first
 
 
+def test_augmented_ignores_an_empty_last_column():
+    run, f = BY_ID["augmented"]["run"], _default("augmented")
+    want = run(f)
+    for pad in ("\t", "\t\t"):
+        res = run({"data": "\n".join(l + pad for l in f["data"].strip().splitlines())})
+        assert not res.tabs and _tables(res) == _tables(want)
+
+
 def test_augmented_single_column_unchanged():
     f = _default("augmented")
     res = BY_ID["augmented"]["run"](f)

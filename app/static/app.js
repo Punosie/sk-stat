@@ -1288,9 +1288,11 @@ function updateStatus(ta) {
   st.classList.remove('bad');
   if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here. Typing? Separate values with Tab, a space or a comma (Esc, then Tab, leaves the box).'; return; }
   const lines = text.replace(/^\n+|\n+$/g, '').split('\n');
-  const blocks = [];
+  const blocks = [], starts = [];                    // starts: the line each block begins on, however many blank lines part them
   let cur = [];
-  lines.forEach(l => { if (l.trim()) cur.push(l); else if (cur.length) { blocks.push(cur); cur = []; } });
+  lines.forEach((l, i) => {
+    if (l.trim()) { if (!cur.length) starts.push(i); cur.push(l); } else if (cur.length) { blocks.push(cur); cur = []; }
+  });
   if (cur.length) blocks.push(cur);
   const split = l => (l.includes('\t') ? l.split('\t') : l.includes(',') ? l.split(',') : l.trim().split(/\s+/));
   const rows = blocks.flat().map(split);
@@ -1308,9 +1310,9 @@ function updateStatus(ta) {
     return;
   }
   // a heading row and a label column are allowed in every analysis (read as names); text elsewhere is a mistake
-  let named = false, lineNo = 0;
+  let named = false;
   const shapes = [];
-  for (const b of blocks) {
+  for (const [bi, b] of blocks.entries()) {
     const br = b.map(split).map(r => r.map(c => c.trim()));
     const body = br.length > 1 ? br.slice(1) : br;
     const lab = Math.max(...br.map(r => r.length)) > 1 && body.some(r => r[0]) && body.every(r => !r[0] || !isNum(r[0]));
@@ -1322,7 +1324,7 @@ function updateStatus(ta) {
         const j = br[i].findIndex((c, k) => k >= first && !isNum(c));
         if (j >= 0) {
           st.classList.add('bad');
-          st.textContent = `Cell ${colLetter(j + 1)}${lineNo + i + 1} contains “${br[i][j].slice(0, 24)}”, which is not a number. ` +
+          st.textContent = `Cell ${colLetter(j + 1)}${starts[bi] + i + 1} contains “${br[i][j].slice(0, 24)}”, which is not a number. ` +
             'Only the first row and first column may hold headings and names.';
           return;
         }
@@ -1330,7 +1332,6 @@ function updateStatus(ta) {
     }
     const data = br.slice(head ? 1 : 0).map(r => r.slice(first).filter(c => c !== '').length);
     shapes.push(...data);
-    lineNo += b.length + 1;
   }
   const lo = Math.min(...shapes), hi = Math.max(...shapes), n = shapes.length;
   const shape = lo === hi ? `${n} rows × ${hi} columns of values` : `${n} rows, ${lo}–${hi} values per row`;
@@ -1386,7 +1387,8 @@ function dataPreview(ta, message = '') {
 /** An error from the server that names a cell: show that cell in the preview. */
 function previewError(msg) {
   const areas = $$('#formCard textarea');
-  if (namedCell(msg) && areas.length === 1) dataPreview(areas[0], msg);
+  // the server counts filled rows only, so with blank lines in the box its row numbers are not line numbers
+  if (namedCell(msg) && areas.length === 1 && !/\n[ \t]*\n/.test(areas[0].value.replace(/\r/g, '').trim())) dataPreview(areas[0], msg);
 }
 
 const colLetter = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -2504,6 +2506,9 @@ function roundText(text, d, down) {
   const s = String(n).padStart(d + 1, '0');
   return `${n === 0n ? '' : m[1]}${s.slice(0, -d)}.${s.slice(-d)}`;
 }
+/** Tables that are never shortened: matrices of p values (their columns are named after the variables), and transformed
+ *  data, which people paste into the next analysis. */
+const FULL_DECIMALS = /\bp[- ]values? of\b|transformed (data|values)/i;
 /** The result with every table at the chosen decimals. p values keep their 4; counts and df stay whole. */
 function shownResult(res) {
   const d = decimals();
@@ -2516,7 +2521,7 @@ function shownResult(res) {
     return { ...s, rows: s.rows.map((r, i) => r.map((v, j) => (typeof v !== 'number' || isPColumn(s.columns[j]) || j === 0
       || !(isFrac(v) || pad[j]) ? v : roundText(String(v), d, down.has(`${i},${j}`))))) };
   };
-  return { ...res, sections: res.sections.map(s => (s.type === 'table' ? cut(s) : s)) };
+  return { ...res, sections: res.sections.map(s => (s.type === 'table' && !FULL_DECIMALS.test(s.heading) ? cut(s) : s)) };
 }
 /** Displayed 4-decimal number -> the same cell at the chosen decimals, so sentences agree with the tables. */
 function cellMap(res) {
@@ -2529,7 +2534,11 @@ function cellMap(res) {
   names.forEach(t => map.delete(t));                   // "N 37.5 kg" is a treatment's name, not a result
   return map;
 }
-const roundWords = (text, map) => (map.size ? text.replace(/(?<!p [=<] )(?<![\d.])\d+\.\d+(?![\d.]*\d)/g, t => map.get(t) ?? map.get('-' + t)?.replace(/^-/, '') ?? t) : text);
+/** No lookbehind here: Safari before 16.4 refuses to load a file that contains one. */
+const roundWords = (text, map) => (map.size ? text.replace(/(p [=<] )?(\d[\d.]*\d)/g, (all, p, t) => {
+  if (p || !/^\d+\.\d+$/.test(t)) return all;
+  return map.get(t) ?? map.get('-' + t)?.replace(/^-/, '') ?? all;
+}) : text);
 
 /** The answer first: is each effect significant, which mean is highest and which are at par with it. */
 function summaryCard(res) {
@@ -2546,7 +2555,7 @@ function summaryCard(res) {
           : ', above all the others';
       }
       if (e.cd) s += `. C.D. (5%) ${num(e.cd)}`;
-    } else if (!e.level && !/ x /.test(e.effect)) s += '. Its means do not differ at 5%';
+    } else if (!e.level && e.means) s += '. Its means do not differ at 5%';
     return `<li>${s}.</li>`;
   };
   const block = c => {
@@ -2556,7 +2565,7 @@ function summaryCard(res) {
   const head = res.summary.slice(0, 3), rest = res.summary.slice(3);
   return `<section class="summary-card" aria-labelledby="sumHead"><h3 id="sumHead">In short</h3>${head.map(block).join('')}${rest.length
     ? `<details><summary>${rest.length} more character${rest.length > 1 ? 's' : ''}</summary>${rest.map(block).join('')}</details>` : ''}
-    <p class="small muted">“Highest” is not always best: for disease, lodging or cost, look for the lowest mean.</p></section>`;
+    ${res.summary.some(c => c.effects.some(e => e.top)) ? '<p class="small muted">“Highest” is not always best: for disease, lodging or cost, look for the lowest mean.</p>' : ''}</section>`;
 }
 /** What Copy all, CSV, Excel and Word write: the chosen decimals, and the title says so when the data is the example. */
 function exportResult() {

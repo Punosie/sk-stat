@@ -56,7 +56,14 @@ def test_word_holds_every_table_of_the_result(mid):
     _, doc = read(r.content)
     want = [[[str(c) for c in s["columns"]]] + [[str(v) for v in row] for row in s["rows"]]
             for s in res["sections"] if s["type"] == "table"]
-    assert tables(doc)[:len(want)] == want
+    got = tables(doc)
+    for w in want:                          # a wide table is written as several that repeat the first column
+        have = got.pop(0)
+        while len(have[0]) < len(w[0]):
+            more = got.pop(0)
+            assert [r[0] for r in more] == [r[0] for r in have]
+            have = [a + b[1:] for a, b in zip(have, more)]
+        assert have == [[c.strip() for c in r] for r in w]
     text = "".join(t.text or "" for t in doc.iter(f"{W}t"))
     assert "verify before use in research or publication" in text
 
@@ -69,6 +76,19 @@ def test_word_escapes_text_and_places_images():
     z, doc = read(export_docx(res, [good, {"i": 0, "png": "not base64"}, {"i": 0, "png": "QUJD"}, {}], []))
     assert [n for n in z.namelist() if n.startswith("word/media")] == ["word/media/graph1.png"]
     assert tables(doc)[0] == [["T", "Mean"], ["=1+1 <b>", "2.5"], ["short", ""]]
+
+
+def test_word_splits_a_wide_table_so_no_number_breaks():
+    cols = ["Genotype"] + [f"G{k}" for k in range(70)]
+    rows = [[f"G{i}"] + [f"{1000.1234 + i * k:.4f}" for k in range(70)] for i in range(5)]
+    _, doc = read(export_docx({"title": "D2", "sections": [{"type": "table", "heading": "H", "columns": cols, "rows": rows}]}))
+    parts = tables(doc)
+    assert [c for p in parts for c in p[0][1:]] == cols[1:]
+    assert all(p[1][0] == "G0" and len(p[0]) <= 63 for p in parts)
+    widths = [int(g.get(f"{W}w")) for g in doc.iter(f"{W}gridCol")]
+    assert min(widths) >= 9 * 17 * 5 + 200             # nine half-width digits at 8.5 pt, plus the cell margins
+    for tb in doc.iter(f"{W}tbl"):
+        assert sum(int(g.get(f"{W}w")) for g in tb.iter(f"{W}gridCol")) <= 9026
 
 
 def test_rounding_flags_match_the_unrounded_values():

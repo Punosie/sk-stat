@@ -84,6 +84,29 @@ def test_preview_outlines_the_problem_cell(app_page, live_server):
     expect(app_page.locator("#f_data_pv .pv-blank")).to_have_count(1)
 
 
+def test_preview_finds_the_cell_after_several_blank_lines(app_page, live_server):
+    open_module(app_page, live_server, "rbd")
+    app_page.locator("#f_data").fill("1\t2\n3\t4\n\n\n5\t6\n7\tx")
+    expect(app_page.locator("#f_data_st")).to_contain_text("Cell B6")
+    expect(app_page.locator("#f_data_pv .pv-bad")).to_have_text("x")
+
+
+def test_p_value_matrices_and_transformed_data_are_never_shortened(app_page, live_server):
+    for mid, heading in (("corr", "p values of"), ("transform", "Transformed data")):
+        open_module(app_page, live_server, mid)
+        analyse(app_page)
+        sec = app_page.locator("#out .sec", has=app_page.locator("h3", has_text=heading)).first.locator("tbody")
+        before = sec.inner_text()
+        app_page.locator('#out [data-act="decimals"][data-d="2"]').click()
+        assert sec.inner_text() == before
+        app_page.locator('#out [data-act="decimals"][data-d="4"]').click()
+
+
+def test_script_has_no_regex_lookbehind(app_page, live_server):
+    js = app_page.request.get(f"{live_server}/static/app.js").text()
+    assert "(?<!" not in js and "(?<=" not in js         # Safari before 16.4 would not load the page at all
+
+
 def test_phone_sticky_analyse_menu_and_folded_tables(app_page, live_server):
     app_page.set_viewport_size(PHONE)
     open_module(app_page, live_server, "splitsplit")

@@ -50,30 +50,61 @@ def _border(**sides) -> str:
                                      for s in ("top", "bottom") if s in sides) + "</w:tcBorders>"
 
 
+def _need(texts: list[str], size: int) -> tuple[int, int]:
+    """Twips a column needs: (without breaking a number or a word of up to 18 letters, on one line). A Times digit is
+    half as wide as the letter height; bold headings are a little wider."""
+    def twips(n):
+        return round(n * size * 5.6) + 220
+    words = [w for t in texts for w in ([t] if _NUMBER.match(t) else t.split())]
+    return twips(max([3] + [min(18, len(w)) if not _NUMBER.match(w) else len(w) for w in words])), \
+        twips(max([3] + [min(34, len(t)) for t in texts]))
+
+
+def _parts(needs: list[int]) -> list[list[int]]:
+    """Column numbers of each table on the page: one table when it fits, else several that repeat the first column.
+    Word itself refuses a table of more than 63 columns; the width limit always stops long before that."""
+    parts, used = [[0]], needs[0]
+    for j in range(1, len(needs)):
+        if used + needs[j] > TEXT_WIDTH and len(parts[-1]) > 1:
+            parts.append([0])
+            used = needs[0]
+        parts[-1].append(j)
+        used += needs[j]
+    return parts
+
+
 def _table(cols: list, rows: list[list]) -> str:
     n = max([len(cols)] + [len(r) for r in rows] + [1])
-    cols = list(cols) + [""] * (n - len(cols))
-    size = 20 if n <= 7 else 17 if n <= 10 else 14
-    chars = [max([4, len(str(cols[j])) // (2 if " " in str(cols[j]) else 1)]
-                 + [min(34, len(str(r[j]))) for r in rows if j < len(r) and r[j] is not None]) + 2 for j in range(n)]
-    widths = [max(300, round(TEXT_WIDTH * c / sum(chars))) for c in chars]
+    cols = [str(c) for c in cols] + [""] * (n - len(cols))
+    rows = [[str("" if v is None else v).strip() for v in r] + [""] * (n - len(r)) for r in rows]
+    texts = [[cols[j]] + [r[j] for r in rows] for j in range(n)]
+    for size in (20, 17):
+        needs = [_need(t, size) for t in texts]
+        parts = _parts([least for least, _ in needs])
+        if len(parts) == 1:
+            break
     # a column of numbers is set to the right, so the decimal points line up
-    right = [j > 0 and all(_NUMBER.match(str(r[j]).strip()) for r in rows
-                           if j < len(r) and str(r[j] if r[j] is not None else "").strip() not in ("", "NS", "—", "-"))
-             for j in range(n)]
+    right = [j > 0 and all(_NUMBER.match(r[j]) for r in rows if r[j] not in ("", "NS", "—", "-")) for j in range(n)]
+    return "".join(_one_table(cols, rows, part, needs, right, size) for part in parts)
 
-    def cell(v, j, borders="", bold=False):
-        return (f'<w:tc><w:tcPr><w:tcW w:w="{widths[j]}" w:type="dxa"/>{borders}<w:vAlign w:val="center"/></w:tcPr>'
-                + _p(_run(v, bold=bold, size=size), "TableText", "right" if right[j] else "left") + "</w:tc>")
+
+def _one_table(cols, rows, part, needs, right, size) -> str:
+    least, full = [needs[j][0] for j in part], [needs[j][1] for j in part]
+    spare = TEXT_WIDTH - sum(least)
+    widths = [max(300, w + spare * f // sum(full)) for w, f in zip(least, full)]
+
+    def cell(v, k, borders="", bold=False):
+        return (f'<w:tc><w:tcPr><w:tcW w:w="{widths[k]}" w:type="dxa"/>{borders}<w:vAlign w:val="center"/></w:tcPr>'
+                + _p(_run(v, bold=bold, size=size), "TableText", "right" if right[part[k]] else "left") + "</w:tc>")
     out = ['<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblLayout w:type="fixed"/>'
            '<w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>'
            "<w:tblGrid>" + "".join(f'<w:gridCol w:w="{w}"/>' for w in widths) + "</w:tblGrid>",
            "<w:tr><w:trPr><w:cantSplit/><w:tblHeader/></w:trPr>"
-           + "".join(cell(c, j, _border(top=12, bottom=6), True) for j, c in enumerate(cols)) + "</w:tr>"]
+           + "".join(cell(cols[j], k, _border(top=12, bottom=6), True) for k, j in enumerate(part)) + "</w:tr>"]
     for i, r in enumerate(rows):
         last = _border(bottom=12) if i == len(rows) - 1 else ""
         out.append("<w:tr><w:trPr><w:cantSplit/></w:trPr>"
-                   + "".join(cell(r[j] if j < len(r) else "", j, last) for j in range(n)) + "</w:tr>")
+                   + "".join(cell(r[j], k, last) for k, j in enumerate(part)) + "</w:tr>")
     return "".join(out) + "</w:tbl>" + _p("", "TableText")
 
 

@@ -352,6 +352,8 @@ def summary(res: Any) -> list[dict] | None:
                     row["par"] = [[m[0], m[2]] for m in par]
                 if cd is not None and method in (None, "lsd"):
                     row["cd"] = cd[0]
+            elif means and " x " not in e["label"]:
+                row["means"] = True                     # the card may say that these means do not differ
             rows.append(row)
         if rows:
             out.append({"character": char, "effects": rows, "cv": [list(c) for c in cvs]})

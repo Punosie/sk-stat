@@ -52,10 +52,16 @@ VALIDATION = [
     ("Designs", "RBD with 50 entries (letter groups and speed)", "Pairwise C.D.", "besag.elbatan (agridat)", "test_realdata.py: test_rbd_50_entries_letters_and_speed"),
     ("Designs", "Pooled RBD over environments", "Per-environment ANOVA", "omer.sorghum (agridat)", "test_realdata.py: test_pooled_rbd_omer_sorghum"),
     ("Designs", "RBD with missing plots (Yates' formula); augmented block design", "Least squares (statsmodels OLS); Yates (1933)", "rothamsted.oats, kling.augmented (agridat)", "test_new_modules.py: test_missing_rbd_matches_least_squares, test_augmented_design_kling_matches_ols"),
+    ("Designs", "Dunnett's test against a control in CRD, RBD, Latin square and factorial", "Independent numerical integration of the multivariate t; statsmodels OLS for the error term", "PlantGrowth and generated data", "test_contrasts.py: test_dunnett_matches_integration_and_ols"),
+    ("Designs", "Treatment contrasts; linear, quadratic and cubic dose trends with lack of fit, equal and unequal spacing", "statsmodels OLS t tests and sequential ANOVA", "Generated data", "test_contrasts.py: test_contrasts_match_ols, test_trend_matches_sequential_ols"),
+    ("Designs", "ANCOVA: adjusted means, SE, C.D., equal slopes", "statsmodels OLS (Type II ANOVA, predictions and contrasts)", "Generated data", "test_covariance.py: test_ancova_matches_ols"),
+    ("Designs", "Repeated measures ANOVA, Mauchly's test, Greenhouse-Geisser and Huynh-Feldt corrections", "R (published reference output of mauchly.test and anova.mlm); statsmodels AnovaRM and OLS", "Reaction-time data (Maxwell and Delaney)", "test_covariance.py: test_reaction_times_match_r, test_repeated_measures_match_ols"),
     ("Genetics", "Genetic parameters and genotypic/phenotypic correlations", "ANOVA and covariance components", "rothamsted.oats (agridat)", "test_realdata.py: test_genetic_parameters_and_correlations_rothamsted"),
     ("Genetics", "Line x tester with parents", "Independent least squares; agricolae example", "agricolae LxT", "test_realdata.py: test_line_x_tester_agricolae_with_parents"),
     ("Genetics", "Diallel (Griffing methods 1 to 4)", "Successive least-squares projections; Singh and Chaudhary (1985) standard errors", "grover.diallel (agridat)", "test_realdata.py: test_diallel_griffing_matches_least_squares"),
     ("Genetics", "GCV, PCV, h² and GA at k = 2.06, 1.76 and 2.64; genotypic correlations; line x tester effects, SEs and components; diallel SEs and Model II components; Eberhart-Russell b, t and deviation F", "Formulas coded separately from the engine; statsmodels ANOVA (Kempthorne, 1957; Singh and Chaudhary, 1977; Griffing, 1956)", "Generated data", "test_reference_genetics.py: test_genetic_parameters_gcv_pcv_h2_ga, test_genetic_correlations_from_covariance_anova, test_line_x_tester_effects_ses_and_components, test_diallel_standard_errors_and_model2_components, test_eberhart_russell_b_t_and_deviation_f"),
+    ("Designs", "Alpha lattice: intra-block ANOVA, REML variance components, adjusted means, SE(d), F and relative efficiency", "Published lme4 output (P. Schmidt, DSFAIR) and agricolae PBIB.test output; statsmodels OLS and MixedLM (REML)", "john.alpha (agridat); 3 × 3 lattice of the agricolae tutorial", "test_lattice.py: test_john_williams_published_variance_components, test_reml_matches_statsmodels, test_agricolae_tutorial_lattice, test_intra_block_matches_ols"),
+    ("Genetics", "AMMI: combined ANOVA, Gollob F tests, IPCA scores and ASV; GGE biplot", "Published agricolae AMMI / index.AMMI and metan performs_ammi output; NumPy least squares and eigenvalues", "plrv (agricolae), data_ge (metan), yan.winterwheat (agridat)", "test_ammi.py: test_agricolae_plrv_published, test_metan_data_ge_published, test_anova_matches_least_squares, test_gge_matches_eigenvalues"),
     ("Genetics", "Eberhart-Russell stability, Mahalanobis D², generation means", "OLS of means on environmental index; SciPy; Mather, Hayman and Cavalli formulas", "omer.sorghum, rothamsted.oats", "test_new_modules.py: test_eberhart_russell_omer_sorghum, test_mahalanobis_d2_matches_scipy_with_error_covariance, test_generation_mean_scaling_tests_and_models"),
     ("Non-parametric", "Mann-Whitney and Wilcoxon Z, normal and exact p; Friedman χ², p and Kendall's W", "SciPy; exact distributions", "Generated data", "test_reference_basic.py: test_mann_whitney_z_and_p, test_mann_whitney_exact_p_without_ties, test_wilcoxon_z_and_p, test_wilcoxon_exact_p_without_ties, test_friedman_chi_p_and_kendall_w"),
     ("Non-parametric", "Mann-Whitney U (R: W = 25.5, p = 0.06933) and Wilcoxon signed-rank (R: V = 0, p = 0.009091)", "R wilcox.test; SciPy exact", "sleep (R datasets)", "test_new_modules.py: test_mann_whitney_sleep_matches_r, test_wilcoxon_signed_rank_sleep_matches_r"),
@@ -93,6 +99,17 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.8.0", "26 December 2026", [
+        "Eight new analyses: Dunnett's test against a control, treatment contrasts, dose trends (linear, quadratic, cubic, "
+        "also for unequal doses), ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",
+        "Field Layout can draw an alpha lattice plan.",
+        "Dose response: the curve is now fitted until it no longer changes. Before this, estimates and standard errors "
+        "could differ from the exact fit in the fourth digit. Data that cannot settle the curve is now reported as such.",
+        "D² analysis accepts characters in very different units, and its Wilks test keeps its accuracy with large values.",
+        "Missing plots: with several missing plots, the SE(d) and C.D. are given separately for each kind of pair.",
+        "Values such as “inf” are refused with the name of the cell. Several characters pasted as blocks may "
+        "each have a label column.",
+    ]),
     ("0.7.0", "26 December 2026", [
         "Design analyses open with a short summary: which effects are significant, the highest mean and those at par "
         "with it, the C.D. and the C.V.",
@@ -329,7 +346,7 @@ as a personal, non-commercial project. It offers {self.n} analyses: field design
 SK Stat puts them in one free browser tool that accepts what you already have (an Excel sheet or a treatments × replications grid) and returns thesis-style tables.</p>
 <h2>Principles</h2>
 <ul><li><b>Accuracy first.</b> Every analysis is cross-checked against R, statsmodels, SciPy and published examples; see <a href="/validation">how results are checked</a>. Worked-example numbers on this site are produced by the engine itself.</li>
-<li><b>Honest about limits.</b> SK Stat does not do repeated-measures or mixed models, logistic regression or Cox regression, and says so on its pages. It is not intended for professional use; results are provided as is, so verify them before publishing (see the <a href="/disclaimer">Disclaimer</a>).</li>
+<li><b>Honest about limits.</b> SK Stat does not do mixed models, logistic regression or Cox regression, and says so on its pages. It is not intended for professional use; results are provided as is, so verify them before publishing (see the <a href="/disclaimer">Disclaimer</a>).</li>
 <li><b>Private by design.</b> Data is processed in memory and not stored on the server; there are no cookies, and visits are counted without cookies or personal identifiers (<a href="/privacy">Privacy</a>).</li>
 <li><b>Free.</b> No account, no limits, no advertising.</li></ul>
 <h2>Who</h2>
@@ -390,7 +407,7 @@ Name the design, the error terms, the mean comparison test and the significance 
 on every change. This lowers the chance of errors but is not a guarantee; results are provided as is, so verify important ones.</p>
 <h2>What is checked, and against what</h2>
 <div class="seo-table"><table><thead><tr><th>Area</th><th>Analysis</th><th>Reference</th><th>Data</th><th>Automated test</th></tr></thead><tbody>{rows}</tbody></table></div>
-<p>Datasets come from R's <i>datasets</i> package and from the packages <i>agridat</i>, <i>agricolae</i>, <i>nlme</i>, <i>drc</i> and <i>survival</i>; 26 of them are stored with the tests. They are used for testing, not redistributed as a product.</p>
+<p>Datasets come from R's <i>datasets</i> package and from the packages <i>agridat</i>, <i>agricolae</i>, <i>nlme</i>, <i>drc</i> and <i>survival</i>; 28 of them are stored with the tests. They are used for testing, not redistributed as a product.</p>
 <h2>Tolerance policy</h2>
 <ul><li>SK Stat shows results to 4 decimal places (values below 1 keep at least 4 significant digits). p values are shown to 4 decimals, or as “&lt; 0.0001” when smaller.</li>
 <li>Tests compare the unrounded engine values, not the rounded display. Against an independent computation (SciPy, statsmodels, NumPy or a formula coded separately in the test) the tolerance is usually 10<sup>−8</sup> or tighter and never looser than an absolute 5 × 10<sup>−5</sup>, so every displayed 4th decimal is right.</li>

@@ -37,7 +37,20 @@ GLOSSARY: list[tuple[str, str, str, list[str]]] = [
      "uses √(EMS/2 · (1/r<sub>i</sub> + 1/r<sub>j</sub>)).", ["oneway", "crd", "rbd"]),
     ("dunnett", "Dunnett's test",
      "Compares every treatment with one control only, with an adjustment for the number of comparisons. More powerful than "
-     "Tukey when only comparisons with the control matter.", ["oneway"]),
+     "Tukey when only comparisons with the control matter.", ["dunnett", "oneway"]),
+    ("contrast", "Contrast (planned comparison)",
+     "A comparison of treatment means Σc<sub>i</sub>·mean<sub>i</sub> whose coefficients add up to 0, such as 3, −1, −1, −1 for a control "
+     "against three treatments. It has 1 df and SS = (Σc<sub>i</sub>·mean<sub>i</sub>)² / Σ(c<sub>i</sub>²/r<sub>i</sub>). Two contrasts are orthogonal "
+     "when Σc<sub>i</sub>d<sub>i</sub>/r<sub>i</sub> = 0; the SS of t − 1 orthogonal contrasts add up to the treatment SS.", ["contrasts"]),
+    ("orthogonal-polynomial", "Orthogonal polynomials (trend)",
+     "Contrasts that split the sum of squares of quantitative levels, such as fertiliser doses, into linear, quadratic and cubic "
+     "trends that are independent of each other. What is left over is the lack of fit.", ["trend"]),
+    ("ancova", "ANCOVA (analysis of covariance)",
+     "ANOVA combined with regression on a covariate X measured on every plot. Treatment means are compared after adjustment to the same X: "
+     "adjusted mean = mean Y − b(mean X − overall mean X), assuming that all treatments share the slope b.", ["ancova"]),
+    ("sphericity", "Sphericity (Mauchly's test)",
+     "The assumption in repeated measures ANOVA that the differences between every pair of times have the same variance. Mauchly's W tests "
+     "it. When it fails, the df are multiplied by the Greenhouse-Geisser or Huynh-Feldt epsilon, which makes the p values larger.", ["repeated"]),
     ("weighted-t", "Weighted t (Cochran and Cox)",
      "In split-plot designs the difference of two means that involves two error terms has no single t value. The C.D. then uses "
      "a weighted t: t<sub>w</sub> = (w<sub>a</sub>E<sub>a</sub>t<sub>a</sub> + w<sub>b</sub>E<sub>b</sub>t<sub>b</sub>) / "
@@ -94,6 +107,15 @@ GLOSSARY: list[tuple[str, str, str, list[str]]] = [
     ("stability", "Stability parameters (Eberhart and Russell)",
      "For each genotype the regression coefficient b<sub>i</sub> of its mean on the environmental index and the deviation from regression "
      "S²d<sub>i</sub>. A desirable stable genotype has a high mean, b<sub>i</sub> near 1 and S²d<sub>i</sub> near 0 (Eberhart and Russell, 1966).", ["stability"]),
+    ("alpha-lattice", "Alpha lattice (incomplete blocks)",
+     "A design for many entries in which each replication holds every genotype once and is split into small blocks. Means are adjusted "
+     "for the blocks a genotype fell in; the gain over an RBD is given as relative efficiency (Patterson and Williams, 1976).", ["lattice", "layout"]),
+    ("ammi", "AMMI, IPCA and ASV",
+     "AMMI splits the genotype × environment interaction into interaction principal components (IPCA). The AMMI stability value, ASV = "
+     "√[(SS<sub>IPCA1</sub>/SS<sub>IPCA2</sub> × IPCA1)² + IPCA2²], is small for a stable genotype (Purchase, 1997).", ["ammi"]),
+    ("gge", "GGE biplot (which won where)",
+     "A plot of the genotype effect plus the genotype × environment interaction. The genotype at a corner of the polygon is the predicted "
+     "winner in the environments that lie in its sector.", ["gge"]),
     ("d2", "Mahalanobis D²",
      "A measure of genetic divergence between genotypes that accounts for the correlation of characters; D² clusters (Tocher's method) "
      "group genotypes with small mutual distances.", ["d2"]),

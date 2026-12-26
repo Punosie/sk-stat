@@ -112,13 +112,35 @@ MODULE_FIELD_INFO = {
                               "combined.",
     ("twoway", "reps"): "How many replicate columns sit side by side under each level of the column factor.",
     ("twoway", "factors"): "Names of the row factor and the column factor, e.g. Supplement, Dose.",
+    ("dunnett", "control"): "The name of the control (check) treatment, exactly as in the data. In a factorial give the "
+                            "combination, e.g. N0 V1; each factor is then also compared with the level it has there.",
+    ("dunnett", "design"): "The design of the trial. It decides the error mean square and degrees of freedom of the test. In a "
+                           "factorial the first factor changes slowest in the rows.",
+    ("dunnett", "levels"): "Used only for a factorial: the number of levels of each factor, first factor changing slowest, e.g. "
+                           "2, 3. Not needed for a sheet with one row per plot and a column for each factor.",
+    ("dunnett", "trt"): "Used only for a Latin square: the treatment of every plot, in the same row and column positions as "
+                        "the values.",
+    ("contrasts", "contrasts"): "One contrast per line: a name, a colon and one coefficient per treatment in the order of the "
+                                "rows. The coefficients must add up to 0; use 0 for a treatment left out. Fractions such as 1/3 "
+                                "are allowed. For a Latin square the order is that of the first "
+                                "row of the treatment grid. The result writes every contrast out with the treatment names.",
+    ("contrasts", "design"): "The design of the trial: CRD, RBD or Latin square. For a factorial paste the combinations as rows "
+                             "and choose RBD or CRD.",
+    ("contrasts", "trt"): "Used only for a Latin square: the treatment of every plot, in the same row and column positions as "
+                          "the values.",
+    ("trend", "doses"): "The dose of each row, separated by commas, e.g. 0, 40, 80, 160. Leave blank when the first column of "
+                        "the data holds the doses. The spacing may be unequal.",
     ("oneway", "control"): "For Dunnett's test: the column number of the control group (1 = first column).",
     ("lxt", "t"): "Number of testers (male parents).",
     ("power", "t"): "Number of treatments in the planned trial.",
     ("power", "design"): "The design of the planned trial: CRD or RBD.",
-    ("layout", "design"): "The design to randomize: CRD, RBD, Latin square, split plot or factorial.",
+    ("layout", "design"): "The design to randomize: CRD, RBD, Latin square, split plot, factorial or alpha lattice.",
     ("layout", "names"): "Treatment names (or main-plot treatments for a split plot), separated by commas.",
     ("layout", "reps"): "Number of replications (blocks) in the field.",
+    ("layout", "k"): "For an alpha lattice only: plots in each small block. It must divide the number of treatments, e.g. 4 "
+                     "for 24 treatments.",
+    ("ammi", "names"): "Genotype names, separated by commas, in the order of the rows.",
+    ("gge", "names"): "Genotype names, separated by commas, in the order of the rows.",
     ("stability", "reps"): "For a table of means only: the number of replications in each environment.",
     ("stability", "names"): "Genotype names, separated by commas, in the order of the rows.",
     ("diallel", "method"): "Griffing's method: 1 = parents, F1s and reciprocals; 2 = parents and F1s; 3 = F1s and "
@@ -187,6 +209,9 @@ OPTION_INFO = {
                 None),
         "split": ("Split plot: main-plot treatments on large plots, sub-plot treatments within them.", None),
         "factorial": ("Factorial in RBD: every combination of two factors in each block.", None),
+        "factcrd": ("Factorial in CRD: every combination of the factors, plots allotted at random without blocks.", None),
+        "alpha": ("Alpha lattice: each replication is split into small blocks, for trials with many entries. The number of "
+                  "treatments must be a multiple of the block size.", None),
     },
     "compare": {
         "cols_in_rows": ("Within each row-factor level, compare the column-factor levels.", None),

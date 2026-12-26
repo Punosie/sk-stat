@@ -302,10 +302,11 @@ class Pages:
         if m.get("long") or m.get("raw"):
             body.append('<p>This analysis also reads the <a href="/#template">standard data sheet</a> — one row per '
                         'plot with factor columns, Replication and one column per character.</p>')
-        if m.get("long") or m.get("blocks") or mid == "augmented":
+        if m.get("long") or m.get("blocks") or mid in ("augmented", "lattice"):
             body.append('<h2>Several characters in one go</h2><p>' + (
-                "Add one observation column per character after Block and Entry, with a heading row naming them."
-                if mid == "augmented" else
+                f"Add one observation column per character after {'Block and Entry' if mid == 'augmented' else 'Genotype'}, "
+                "with a heading row naming them."
+                if mid in ("augmented", "lattice") else
                 "Paste one table per character, each under a line with its name (for example <i>Plant height</i>), "
                 "with a blank line between the tables, or upload the file with them laid out the same way. The "
                 "results have one tab per character, each exactly what that character gives on its own. Do not put "

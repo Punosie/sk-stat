@@ -202,6 +202,12 @@ def p_text(p: float) -> str:
     return "< 0.0001" if p < 0.0001 else f"{p:.4f}"
 
 
+def p_words(p: float) -> str:
+    """'p = 0.0123' or 'p < 0.0001'."""
+    t = p_text(p)
+    return f"p {t}" if t.startswith("<") else f"p = {t}"
+
+
 def is_p_column(name: str) -> bool:
     n = str(name).strip().lower()
     return n in ("p", "p value") or n.startswith(("p-value", "p value", "p (", "adjusted p"))
@@ -309,6 +315,42 @@ def to_number(c: str, row: int, col: int) -> float:
         raise ValueError(f"Cell {cell_ref(row, col)} contains '{c}', which is not a usable number (infinite, or too "
                          "large to calculate with). Check that cell; mark a missing plot with * or leave it blank.")
     return v
+
+
+_MAYBE_INFINITE = re.compile(r"inf|nan|e\+?\d{3}|\d{300}", re.I)
+
+
+def reject_non_finite(text: str) -> None:
+    """Stop at a cell Python would read as infinite or not-a-number ('inf', '-nan', '1e400'), naming it as pasted. The
+    marks for a missing value (nan, NA, * ...) are left to the analysis. A word such as 'Inf' in a column of names is a
+    name."""
+    if not _MAYBE_INFINITE.search(text):
+        return
+    rows = [[c.strip() for c in re.split(r"[\t;]" if re.search(r"[\t;]", ln) else ",", ln)] if re.search(r"[\t;,]", ln)
+            else ln.split() for ln in text.replace("\r", "").split("\n")]
+
+    def value(c):
+        try:
+            return float(c)
+        except ValueError:
+            return None
+    for i, row in enumerate(rows, 1):
+        for j, c in enumerate(row):
+            v = value(c)
+            if v is None or math.isfinite(v) or c.lower() in MISSING_MARKS:
+                continue
+            others = [r[j] for r in rows[1:] if j < len(r) and r[j].lower() not in MISSING_MARKS]
+            words = sum(value(x) is None for x in others)
+            numbers = sum(value(x) is not None and math.isfinite(value(x)) for x in others)
+            # entry codes such as 12E405 read as infinite numbers: a column of words or of such codes holds names
+            codes = re.fullmatch(r"\d+E\d+", c) and not numbers and any(others)
+            if words <= numbers and not codes:
+                col, n = "", j + 1
+                while n > 0:
+                    n, rem = divmod(n - 1, 26)
+                    col = chr(65 + rem) + col
+                raise ValueError(f"Cell {col}{i} contains '{c}', which is not a usable number (infinite, or too large to "
+                                 "calculate with). Check that cell; mark a missing plot with * or leave it blank.")
 
 
 def parse_matrix(text: str, allow_ragged: bool = False) -> list[list[float]]:

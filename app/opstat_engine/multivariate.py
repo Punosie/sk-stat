@@ -12,8 +12,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, fmt_p, labels, sig_mark
-from .genetics import _components
+from .common import Result, centred, clean_ss, fmt_p, labels, sig_mark
 
 
 def _check_columns(X: np.ndarray, names: list[str], min_n: int):
@@ -177,24 +176,31 @@ def mahalanobis_d2(traits: list[list[list[float]]], names: list[str] | None = No
                          "replications, or use fewer characters.")
     names = labels("X", k, names)
     gnames = labels("G", t, genotype_names)
-    _, _, E = _components(mats)
-    if np.linalg.eigvalsh(E).min() <= 1e-12 * max(1.0, np.abs(E).max()):
+    # Work on centred data, each character divided by its error SD: neither the origin nor the units of a character
+    # can then change D², Wilks' Λ or the check for characters that carry no information of their own.
+    cen = [centred(m) for m in mats]
+    R = [c - c.mean(axis=1, keepdims=True) - c.mean(axis=0) + c.mean() for c in cen]        # RBD residuals
+    ess = [clean_ss((e ** 2).sum(), (c ** 2).sum(), (m ** 2).sum()) for e, c, m in zip(R, cen, mats)]
+    sd = np.sqrt(np.array(ess) / dfe)
+    if sd.min() > 0:
+        Rs = np.column_stack([e.ravel() / s for e, s in zip(R, sd)])
+        Es = Rs.T @ Rs / dfe                                   # error correlation matrix
+    if sd.min() == 0 or np.linalg.eigvalsh(Es).min() <= 1e-12:
         raise ValueError("A character has no variation between replications, or can be calculated exactly from the "
                          "other characters. Drop that character and try again.")
+    E = Es * np.outer(sd, sd)
     M = np.column_stack([m.mean(axis=1) for m in mats])       # t x k genotype means
-    L = np.linalg.cholesky(E)                                  # pivotal condensation: E = L L'
-    Y = np.linalg.solve(L, M.T).T                              # uncorrelated (transformed) means
+    Ms = np.column_stack([c.mean(axis=1) for c in cen]) / sd  # centred, in error SD units
+    L = np.linalg.cholesky(Es)                                 # pivotal condensation: E = L L'
+    Y = np.linalg.solve(L, Ms.T).T                             # uncorrelated (transformed) means
     diff = Y[:, None, :] - Y[None, :, :]
     D2 = (diff ** 2).sum(axis=2)
     res = Result("Mahalanobis D² Analysis with Tocher's Clustering")
 
     # Wilks' Λ test of the genotype differences on all characters jointly
-    Mg = np.zeros((k, k))
-    for i in range(k):
-        for j in range(i, k):
-            Xi, Xj = mats[i], mats[j]
-            Mg[i, j] = Mg[j, i] = ((Xi.sum(axis=1) * Xj.sum(axis=1)).sum() / r - Xi.sum() * Xj.sum() / (t * r))
-    Se = E * dfe
+    Mc = Ms - Ms.mean(axis=0)
+    Mg = r * Mc.T @ Mc
+    Se = Es * dfe
     lam = float(np.linalg.det(Se) / np.linalg.det(Se + Mg))
     v = (t - 1)
     chi = -(dfe + v - (k + v + 1) / 2) * math.log(lam)

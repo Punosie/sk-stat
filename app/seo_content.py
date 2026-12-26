@@ -20,8 +20,19 @@ ALSO_CALLED = {
     "pooled": ["pooled analysis over years", "pooled ANOVA over locations", "combined analysis of RBD",
                "Bartlett's test for homogeneity of error variances"],
     "augmented": ["augmented block design", "Federer augmented design", "checks and test entries", "adjusted means"],
+    "lattice": ["alpha lattice design analysis", "alpha design", "resolvable incomplete block design", "PBIB analysis",
+                "square lattice", "adjusted means", "relative efficiency over RBD"],
     "missrbd": ["missing plot technique", "Yates missing value formula", "RBD with missing data"],
     "misslsd": ["missing plot in Latin square", "Latin square missing value"],
+    "dunnett": ["Dunnett test", "comparison with control", "many-to-one comparison", "treatments vs check",
+                "Dunnett test for RBD"],
+    "contrasts": ["orthogonal contrasts", "single degree of freedom contrasts", "planned comparisons",
+                  "group comparison of treatments", "linear contrasts in ANOVA"],
+    "trend": ["orthogonal polynomials", "trend analysis", "linear and quadratic response", "lack of fit",
+              "unequally spaced doses", "response to fertiliser levels"],
+    "ancova": ["ANCOVA", "analysis of covariance", "adjusted treatment means", "covariate", "homogeneity of slopes"],
+    "repeated": ["repeated measures ANOVA", "Mauchly's test of sphericity", "Greenhouse-Geisser correction",
+                 "Huynh-Feldt correction", "observations at different days after sowing"],
     "genparam": ["GCV and PCV", "heritability in broad sense", "h2 (bs)", "genetic advance", "genetic advance as % of mean",
                  "variability parameters"],
     "gcorr": ["genotypic correlation", "phenotypic correlation", "environmental correlation", "rg and rp"],
@@ -30,6 +41,9 @@ ALSO_CALLED = {
     "diallel": ["diallel analysis", "Griffing method 1 2 3 4", "general and specific combining ability", "GCA SCA"],
     "stability": ["stability analysis", "Eberhart and Russell", "regression coefficient bi and S2di",
                   "genotype x environment interaction", "G x E"],
+    "ammi": ["AMMI analysis", "additive main effects and multiplicative interaction", "AMMI biplot", "AMMI stability value (ASV)",
+             "IPCA scores", "genotype x environment interaction"],
+    "gge": ["GGE biplot", "which-won-where", "mega-environment analysis", "polygon view", "multi-environment trial"],
     "d2": ["Mahalanobis D2", "D square analysis", "Tocher's clustering", "genetic divergence", "cluster distances"],
     "gma": ["generation mean analysis", "Hayman's six-parameter model", "scaling tests A B C D", "gene action"],
     "descriptive": ["descriptive statistics", "mean, SD, SE, C.V.", "skewness and kurtosis"],
@@ -58,7 +72,7 @@ ALSO_CALLED = {
     "survival": ["Kaplan-Meier survival curve", "log-rank test", "survival analysis"],
     "rsm": ["response surface methodology", "RSM", "optimum dose", "second-order model", "economic optimum"],
     "layout": ["field layout randomization", "randomization of treatments", "field map and field book",
-               "RBD layout", "Latin square layout"],
+               "RBD layout", "Latin square layout", "alpha lattice layout"],
     "power": ["number of replications needed", "power analysis", "sample size for field trials"],
     "convert": ["convert Prism data", "long format to wide", "data layout conversion", "Excel template for ANOVA"],
 }
@@ -92,7 +106,8 @@ FAQ = [
      "analysis from one sheet."),
     ("Which mean comparison tests are available?",
      "LSD (critical difference), Duncan's multiple range test (DMRT) and Tukey's HSD with letter groupings for the "
-     "designs, and Tukey, Dunnett, Šidák, Bonferroni, Holm-Šidák and Fisher's LSD for one- and two-way ANOVA."),
+     "designs, and Tukey, Dunnett, Šidák, Bonferroni, Holm-Šidák and Fisher's LSD for one- and two-way ANOVA. "
+     "Dunnett's test against a control and planned contrasts are also available for CRD, RBD and Latin square trials."),
     ("Can I get Tukey HSD for simple effects in a split-split plot?",
      "Yes. Choose Tukey's HSD in the Split-Split Plot Design analysis. Besides the main effects and the sub-sub plot "
      "factor within each main × sub plot combination, SK Stat compares the sub plot factor within each main × sub-sub "
@@ -104,11 +119,12 @@ FAQ = [
      "Paste straight from Excel, or upload CSV, TSV, TXT or Excel (.xlsx) files. A heading row and a label column are "
      "always allowed. The standard data sheet — one row per plot with factor columns, a Replication column and one "
      "column per character — works with the designs (CRD, RBD, factorial, split, strip, split-split) and with "
-     "genetic parameters, correlations, path analysis, D², stability and the pooled analysis over environments (add "
-     "an Environment column for the last two); the converter turns GraphPad Prism grouped tables into it."),
+     "genetic parameters, correlations, path analysis, D², stability, AMMI, GGE biplot and the pooled analysis over environments "
+     "(add an Environment column for the last four); the converter turns GraphPad Prism grouped tables into it."),
     ("Which plant breeding analyses does SK Stat do?",
      "GCV, PCV, heritability and genetic advance; genotypic and phenotypic correlations; path coefficient analysis; "
      "line × tester and diallel (Griffing methods 1–4) for combining ability; Eberhart and Russell stability; "
+     "AMMI analysis and GGE biplots for genotype × environment interaction; "
      "Mahalanobis D² with Tocher clustering; and generation mean analysis."),
     ("Can I export the results for my thesis?",
      "Yes. Results export to Excel, CSV and PDF, graphs download as SVG or PNG, and any table can be copied straight "
@@ -191,6 +207,21 @@ META = {
     "factorial": ("Factorial ANOVA Online (2- and 3-Factor) with C.D.",
                   "Free 2- or 3-factor factorial ANOVA in RBD or CRD: main effects and interactions, SE(m), SE(d), C.D., "
                   "C.V. and letter groups. Paste from Excel, no login."),
+    "dunnett": ("Dunnett's Test Calculator for CRD & RBD (Free)",
+                "Free Dunnett test against a control for CRD, RBD, Latin square and factorial trials: adjusted p values, SE(d) and "
+                "critical difference. No login."),
+    "contrasts": ("Orthogonal Contrasts Calculator for ANOVA (Free)",
+                  "Free treatment contrasts online: estimate, SE, t, F, p and sum of squares of each planned comparison, with "
+                  "a check that the set is orthogonal."),
+    "trend": ("Orthogonal Polynomial Trend Analysis Online (Free)",
+              "Free linear, quadratic and cubic trend analysis of doses, equally or unequally spaced, with lack of fit and "
+              "fitted equations. Paste from Excel."),
+    "ancova": ("ANCOVA Calculator: Adjusted Means & C.D. (Free)",
+               "Free analysis of covariance for CRD and RBD: adjusted means with SE and C.D., regression coefficient and "
+               "equal-slopes test. Paste from Excel."),
+    "repeated": ("Repeated Measures ANOVA Calculator Online (Free)",
+                 "Free repeated measures ANOVA for treatments measured over time: Mauchly's test, Greenhouse-Geisser and "
+                 "Huynh-Feldt corrected p values, C.D."),
     "genparam": ("GCV, PCV, Heritability & Genetic Advance Calculator",
                  "Free GCV, PCV, broad-sense heritability and genetic advance (% of mean) from replicated RBD data, many "
                  "characters at once, with the ANOVA. No login."),
@@ -229,6 +260,15 @@ META = {
     "augmented": ("Augmented Block Design Analysis Online (Federer)",
                   "Free augmented block design (Federer) analysis: ANOVA, block effects from the checks, adjusted means, SE(d) "
                   "and C.D. Paste block, entry and value."),
+    "lattice": ("Alpha Lattice Design Analysis Online (Free)",
+                "Free alpha lattice analysis: intra-block ANOVA, REML block variance, adjusted means, SE(d), C.D. and "
+                "relative efficiency over RBD."),
+    "ammi": ("AMMI Analysis Online: Biplot & Stability Value (Free)",
+             "Free AMMI analysis of genotype x environment data: combined ANOVA, IPCA F tests, AMMI1 and AMMI2 biplots, "
+             "AMMI stability value and ranking."),
+    "gge": ("GGE Biplot Online: Which Won Where (Free)",
+            "Free GGE biplot for multi-environment trials: which-won-where polygon, winning genotype of each environment "
+            "and environment vectors."),
     "d2": ("Mahalanobis D2 & Tocher Clustering Online (Free)",
            "Free Mahalanobis D-square genetic divergence and Tocher clustering of genotypes from replicated data, "
            "with cluster means and inter-cluster distances."),
@@ -278,8 +318,8 @@ META = {
             "Free response surface analysis for two factors, e.g. nitrogen and phosphorus: second-order model, 3D surface, "
             "optimum dose and economic optimum."),
     "layout": ("Field Layout & Randomization Generator (RBD, Latin Square)",
-               "Free random field layouts for CRD, RBD, Latin square, split plot and factorial trials, with a field map "
-               "and a field book. Reproducible with a seed."),
+               "Free random field layouts for CRD, RBD, Latin square, split plot, factorial and alpha lattice "
+               "trials, with a field map and field book."),
     "convert": ("Convert Prism Data to One Row per Plot",
                 "Free converter from GraphPad Prism grouped tables to the standard SK Stat sheet "
                 "(one row per plot). Download as Excel."),

@@ -10,9 +10,11 @@ import numpy as np
 from scipy import stats
 
 from .common import Result
+from .lattice import alpha_design, concurrence, efficiency_factor, fewest_meetings
 
 DESIGNS = {"crd": "Completely Randomized Design", "rbd": "Randomized Block Design", "lsd": "Latin Square Design",
-           "split": "Split Plot Design (main plots in RBD)", "factorial": "Factorial in RBD"}
+           "split": "Split Plot Design (main plots in RBD)", "factorial": "Factorial in RBD",
+           "alpha": "Alpha Lattice Design (resolvable incomplete blocks)"}
 
 
 def _rng(seed):
@@ -21,11 +23,13 @@ def _rng(seed):
 
 
 def field_layout(design: str, treatments: list[str], reps: int, seed: int | None = None,
-                 sub_treatments: list[str] | None = None, serpentine: bool = True) -> Result:
-    """Randomize a trial. For split plot / factorial, `treatments` is factor A and `sub_treatments` factor B."""
+                 sub_treatments: list[str] | None = None, serpentine: bool = True,
+                 block_size: int | None = None) -> Result:
+    """Randomize a trial. For split plot / factorial, `treatments` is factor A and `sub_treatments` factor B;
+    an alpha lattice needs `block_size`, which must divide the number of treatments."""
     design = design.lower()
     if design not in DESIGNS:
-        raise ValueError("Choose CRD, RBD, Latin square, split plot or factorial.")
+        raise ValueError("Choose CRD, RBD, Latin square, split plot, factorial or alpha lattice.")
     T = [t for t in treatments if t]
     if len(T) < 2:
         raise ValueError("Enter at least two treatment names.")
@@ -75,6 +79,18 @@ def field_layout(design: str, treatments: list[str], reps: int, seed: int | None
                     col += 1
                     book.append([(b + 1) * base + col, b + 1, b + 1, col, f"{a} {s}", a, s])
         head = ["Plot", "Block", "Row", "Column", "Treatment", "Main plot", "Sub plot"]
+    elif design == "alpha":
+        if not block_size:
+            raise ValueError("An alpha lattice needs the block size: the number of plots in each small block.")
+        plan = alpha_design(len(T), block_size, reps, rng)
+        while len(T) >= base:
+            base *= 10
+        for b, block in enumerate(b for rep in plan for b in rep):       # one row of the field per incomplete block
+            rep = b // len(plan[0])
+            for j, v in enumerate(block):
+                pos = (b % len(plan[0])) * block_size + j + 1
+                book.append([(rep + 1) * base + pos, rep + 1, b + 1, b + 1, j + 1, T[v]])
+        head = ["Plot", "Replication", "Block", "Row", "Column", "Treatment"]
     else:  # factorial in RBD
         combos = [(a, s) for a in T for s in S]
         for b in range(reps):
@@ -91,6 +107,18 @@ def field_layout(design: str, treatments: list[str], reps: int, seed: int | None
     res.table("Plan", ["Design", "Treatments", "Replications", "Plots", "Field grid (rows × columns)", "Random seed"],
               [[DESIGNS[design], len(T) * (len(S) if design in ("split", "factorial") else 1),
                 len(T) if design == "lsd" else reps, len(book), f"{nrow} × {ncol}", seed]])
+    if design == "alpha":
+        met = concurrence(plan, len(T))[np.triu_indices(len(T), 1)].astype(int)
+        most, need = int(met.max()), fewest_meetings(len(T), block_size, reps)
+        res.table("Alpha lattice", ["Block size", "Blocks per replication", "Most blocks shared by a pair of treatments",
+                                    "Pairs that share that many", "Average efficiency factor"],
+                  [[block_size, len(plan[0]), most, int((met == most).sum()), efficiency_factor(plan, len(T))]])
+        res.note((f"No pair of treatments meets in more than {most} block{'s' if most > 1 else ''}, the fewest possible for "
+                  "this number of treatments, block size and replications." if most == need else
+                  f"Some pairs of treatments meet in {most} blocks; no arrangement with at most {need} was found for this number "
+                  "of treatments, block size and replications.")
+                 + " Analyse the trial with the Alpha Lattice Design analysis, using the Replication, Block and Treatment "
+                   "columns of the field book.", "Alpha lattice")
     ti, ri, ci = head.index("Treatment"), head.index("Row"), head.index("Column")
     grid = [["" for _ in range(ncol)] for _ in range(nrow)]
     for r in book:
@@ -107,15 +135,18 @@ def field_layout(design: str, treatments: list[str], reps: int, seed: int | None
                        "appears once in each row and each column.",
                 "split": "Main-plot treatments are randomized within each block and sub-plot treatments are "
                          "randomized separately within each main plot.",
-                "factorial": "All treatment combinations are randomized within each block."}[design]
+                "factorial": "All treatment combinations are randomized within each block.",
+                "alpha": "Each replication holds every treatment once, split into small blocks (one row of the map each). "
+                         "Treatments are allotted to the design at random, and replications, blocks and plots within "
+                         f"blocks are in random order; plot numbers are replication × {base} + position."}[design]
              + " Lay blocks across the fertility gradient, and download the field book to record observations.",
              "How to use")
     tlist = sorted({r[ti] for r in book})
     res.chart("field", "Field map", {
         "rows": nrow, "cols": ncol, "legend": tlist,
         "plots": [{"row": r[ri], "col": r[ci], "plot": r[0], "label": r[ti], "key": tlist.index(r[ti]),
-                   "block": (r[1] if design not in ("crd",) else 0)} for r in book],
-        "group_rows": design in ("rbd", "split", "factorial")})
+                   "block": 0 if design == "crd" else r[head.index("Block")] if design == "alpha" else r[1]} for r in book],
+        "group_rows": design in ("rbd", "split", "factorial", "alpha")})
     res.data("book", book)
     res.data("seed", seed)
     res.data("head", head)

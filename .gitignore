@@ -11,6 +11,9 @@ playwright-report/
 app/data/*
 !app/data/.gitkeep
 
+# R package data under the GPL: used by the tests when present, not published here
+app/tests/data/local/
+
 # Local notes
 research/
 

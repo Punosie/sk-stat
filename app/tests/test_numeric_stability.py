@@ -12,7 +12,8 @@ SHIFTS = [1e4, 1e5, 1e6, 1e7]
 # analysis -> the data box whose values are shifted, and the columns of it that are labels, not values
 CASES = {"multichar": ("data", 0), "crd": ("data", 0), "rbd": ("data", 0), "lsd": ("data", 0), "factorial": ("data", 0),
          "split": ("data", 0), "strip": ("data", 0), "splitsplit": ("data", 0), "pooled": ("data", 0),
-         "augmented": ("data", 2), "missrbd": ("data", 0), "misslsd": ("data", 0), "diallel": ("data", 2),
+         "augmented": ("data", 2), "lattice": ("data", 3), "ammi": ("data", 0), "gge": ("data", 1),
+         "missrbd": ("data", 0), "misslsd": ("data", 0), "diallel": ("data", 2),
          "stability": ("data", 0), "lxt": ("data", 0), "oneway": ("data", 0), "twoway": ("data", 0)}
 INVARIANT = {"SS", "MSS", "MS", "F cal.", "F", "p", "p-value", "SE(d)", "SE(m) ±", "C.D. (5%)", "C.D. (1%)", "bi", "GCA"}
 

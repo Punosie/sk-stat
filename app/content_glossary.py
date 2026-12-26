@@ -107,6 +107,15 @@ GLOSSARY: list[tuple[str, str, str, list[str]]] = [
     ("stability", "Stability parameters (Eberhart and Russell)",
      "For each genotype the regression coefficient b<sub>i</sub> of its mean on the environmental index and the deviation from regression "
      "S²d<sub>i</sub>. A desirable stable genotype has a high mean, b<sub>i</sub> near 1 and S²d<sub>i</sub> near 0 (Eberhart and Russell, 1966).", ["stability"]),
+    ("alpha-lattice", "Alpha lattice (incomplete blocks)",
+     "A design for many entries in which each replication holds every genotype once and is split into small blocks. Means are adjusted "
+     "for the blocks a genotype fell in; the gain over an RBD is given as relative efficiency (Patterson and Williams, 1976).", ["lattice", "layout"]),
+    ("ammi", "AMMI, IPCA and ASV",
+     "AMMI splits the genotype × environment interaction into interaction principal components (IPCA). The AMMI stability value, ASV = "
+     "√[(SS<sub>IPCA1</sub>/SS<sub>IPCA2</sub> × IPCA1)² + IPCA2²], is small for a stable genotype (Purchase, 1997).", ["ammi"]),
+    ("gge", "GGE biplot (which won where)",
+     "A plot of the genotype effect plus the genotype × environment interaction. The genotype at a corner of the polygon is the predicted "
+     "winner in the environments that lie in its sector.", ["gge"]),
     ("d2", "Mahalanobis D²",
      "A measure of genetic divergence between genotypes that accounts for the correlation of characters; D² clusters (Tocher's method) "
      "group genotypes with small mutual distances.", ["d2"]),

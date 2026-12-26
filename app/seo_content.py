@@ -20,6 +20,8 @@ ALSO_CALLED = {
     "pooled": ["pooled analysis over years", "pooled ANOVA over locations", "combined analysis of RBD",
                "Bartlett's test for homogeneity of error variances"],
     "augmented": ["augmented block design", "Federer augmented design", "checks and test entries", "adjusted means"],
+    "lattice": ["alpha lattice design analysis", "alpha design", "resolvable incomplete block design", "PBIB analysis",
+                "square lattice", "adjusted means", "relative efficiency over RBD"],
     "missrbd": ["missing plot technique", "Yates missing value formula", "RBD with missing data"],
     "misslsd": ["missing plot in Latin square", "Latin square missing value"],
     "dunnett": ["Dunnett test", "comparison with control", "many-to-one comparison", "treatments vs check",
@@ -39,6 +41,9 @@ ALSO_CALLED = {
     "diallel": ["diallel analysis", "Griffing method 1 2 3 4", "general and specific combining ability", "GCA SCA"],
     "stability": ["stability analysis", "Eberhart and Russell", "regression coefficient bi and S2di",
                   "genotype x environment interaction", "G x E"],
+    "ammi": ["AMMI analysis", "additive main effects and multiplicative interaction", "AMMI biplot", "AMMI stability value (ASV)",
+             "IPCA scores", "genotype x environment interaction"],
+    "gge": ["GGE biplot", "which-won-where", "mega-environment analysis", "polygon view", "multi-environment trial"],
     "d2": ["Mahalanobis D2", "D square analysis", "Tocher's clustering", "genetic divergence", "cluster distances"],
     "gma": ["generation mean analysis", "Hayman's six-parameter model", "scaling tests A B C D", "gene action"],
     "descriptive": ["descriptive statistics", "mean, SD, SE, C.V.", "skewness and kurtosis"],
@@ -67,7 +72,7 @@ ALSO_CALLED = {
     "survival": ["Kaplan-Meier survival curve", "log-rank test", "survival analysis"],
     "rsm": ["response surface methodology", "RSM", "optimum dose", "second-order model", "economic optimum"],
     "layout": ["field layout randomization", "randomization of treatments", "field map and field book",
-               "RBD layout", "Latin square layout"],
+               "RBD layout", "Latin square layout", "alpha lattice layout"],
     "power": ["number of replications needed", "power analysis", "sample size for field trials"],
     "convert": ["convert Prism data", "long format to wide", "data layout conversion", "Excel template for ANOVA"],
 }
@@ -114,11 +119,12 @@ FAQ = [
      "Paste straight from Excel, or upload CSV, TSV, TXT or Excel (.xlsx) files. A heading row and a label column are "
      "always allowed. The standard data sheet — one row per plot with factor columns, a Replication column and one "
      "column per character — works with the designs (CRD, RBD, factorial, split, strip, split-split) and with "
-     "genetic parameters, correlations, path analysis, D², stability and the pooled analysis over environments (add "
-     "an Environment column for the last two); the converter turns GraphPad Prism grouped tables into it."),
+     "genetic parameters, correlations, path analysis, D², stability, AMMI, GGE biplot and the pooled analysis over environments "
+     "(add an Environment column for the last four); the converter turns GraphPad Prism grouped tables into it."),
     ("Which plant breeding analyses does SK Stat do?",
      "GCV, PCV, heritability and genetic advance; genotypic and phenotypic correlations; path coefficient analysis; "
      "line × tester and diallel (Griffing methods 1–4) for combining ability; Eberhart and Russell stability; "
+     "AMMI analysis and GGE biplots for genotype × environment interaction; "
      "Mahalanobis D² with Tocher clustering; and generation mean analysis."),
     ("Can I export the results for my thesis?",
      "Yes. Results export to Excel, CSV and PDF, graphs download as SVG or PNG, and any table can be copied straight "
@@ -254,6 +260,15 @@ META = {
     "augmented": ("Augmented Block Design Analysis Online (Federer)",
                   "Free augmented block design (Federer) analysis: ANOVA, block effects from the checks, adjusted means, SE(d) "
                   "and C.D. Paste block, entry and value."),
+    "lattice": ("Alpha Lattice Design Analysis Online (Free)",
+                "Free alpha lattice analysis: intra-block ANOVA, REML block variance, adjusted means, SE(d), C.D. and "
+                "relative efficiency over RBD."),
+    "ammi": ("AMMI Analysis Online: Biplot & Stability Value (Free)",
+             "Free AMMI analysis of genotype x environment data: combined ANOVA, IPCA F tests, AMMI1 and AMMI2 biplots, "
+             "AMMI stability value and ranking."),
+    "gge": ("GGE Biplot Online: Which Won Where (Free)",
+            "Free GGE biplot for multi-environment trials: which-won-where polygon, winning genotype of each environment "
+            "and environment vectors."),
     "d2": ("Mahalanobis D2 & Tocher Clustering Online (Free)",
            "Free Mahalanobis D-square genetic divergence and Tocher clustering of genotypes from replicated data, "
            "with cluster means and inter-cluster distances."),
@@ -303,8 +318,8 @@ META = {
             "Free response surface analysis for two factors, e.g. nitrogen and phosphorus: second-order model, 3D surface, "
             "optimum dose and economic optimum."),
     "layout": ("Field Layout & Randomization Generator (RBD, Latin Square)",
-               "Free random field layouts for CRD, RBD, Latin square, split plot and factorial trials, with a field map "
-               "and a field book. Reproducible with a seed."),
+               "Free random field layouts for CRD, RBD, Latin square, split plot, factorial and alpha lattice "
+               "trials, with a field map and field book."),
     "convert": ("Convert Prism Data to One Row per Plot",
                 "Free converter from GraphPad Prism grouped tables to the standard SK Stat sheet "
                 "(one row per plot). Download as Excel."),

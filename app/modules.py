@@ -7,6 +7,7 @@ import re
 import numpy as np
 from field_info import info_for, options_for
 from opstat_engine import (
+    ammi,
     basic,
     breeding,
     contrasts,
@@ -14,6 +15,7 @@ from opstat_engine import (
     covariance,
     designs,
     genetics,
+    lattice,
     longform,
     multichar,
     multivariate,
@@ -378,6 +380,31 @@ def _augmented(f):
     return res
 
 
+def _lattice(f):
+    names, sets = lattice.read_plots(f["data"])
+    method = f.get("method", "lsd")
+    if len(sets) == 1:
+        return lattice.alpha_lattice(sets[0], method)
+    parts = []
+    for name, recs in zip(names, sets):
+        try:
+            parts.append(lattice.alpha_lattice(recs, method))
+        except ValueError as e:
+            raise ValueError(f"{name}: {e}") from e
+    res = thesis.combine(parts, names, f"{parts[0].title} — {len(parts)} characters")
+    res.sections.insert(0, {"type": "note", "heading": "Data", "text": (
+        f"Read as {len(parts)} characters, one value column each: {', '.join(names)}. Each character is analysed "
+        "on its own, exactly as if pasted alone.")})
+    return res
+
+
+def _gge(f):
+    """Environment blocks, or one table of means whose heading row names the environments."""
+    blocks = parse_blocks(f["data"])
+    heads = f.get("_heads", {}).get("data") if len(blocks) == 1 else None
+    return ammi.gge(blocks, _names(f.get("names")), heads)
+
+
 def _survival_records(text):
     """Rows: time, event (1 = event, 0 = censored), optional group. A heading row is skipped."""
     out = []
@@ -733,6 +760,157 @@ SAMPLE_GMA = """85.2\t12.4\t30
 82.6\t24.1\t60
 70.8\t22.7\t60"""
 
+# spring oats, alpha design: 24 genotypes, 3 replications, 6 blocks of 4 plots (John and Williams 1995; agridat john.alpha)
+SAMPLE_LATTICE = """Replication	Block	Genotype	Yield
+R1	B1	G11	4.1172
+R1	B1	G04	4.4461
+R1	B1	G05	5.8757
+R1	B1	G22	4.5784
+R1	B2	G21	4.654
+R1	B2	G10	4.1736
+R1	B2	G20	4.0141
+R1	B2	G02	4.335
+R1	B3	G23	4.2323
+R1	B3	G14	4.7572
+R1	B3	G16	4.4906
+R1	B3	G18	3.9737
+R1	B4	G13	4.253
+R1	B4	G03	3.342
+R1	B4	G19	4.7269
+R1	B4	G08	4.9989
+R1	B5	G17	4.7876
+R1	B5	G15	5.0902
+R1	B5	G07	4.1505
+R1	B5	G01	5.1202
+R1	B6	G06	4.7085
+R1	B6	G12	5.256
+R1	B6	G24	4.9577
+R1	B6	G09	3.3986
+R2	B1	G08	3.9926
+R2	B1	G20	3.6056
+R2	B1	G14	4.5294
+R2	B1	G04	4.3599
+R2	B2	G24	3.9039
+R2	B2	G15	4.9114
+R2	B2	G03	3.7999
+R2	B2	G23	4.3042
+R2	B3	G12	5.3127
+R2	B3	G11	5.1163
+R2	B3	G21	5.3802
+R2	B3	G17	5.0744
+R2	B4	G05	5.1202
+R2	B4	G09	4.2955
+R2	B4	G10	4.9057
+R2	B4	G01	5.7161
+R2	B5	G02	5.1566
+R2	B5	G18	5.0988
+R2	B5	G13	5.484
+R2	B5	G22	5.0969
+R2	B6	G19	5.3148
+R2	B6	G07	4.6297
+R2	B6	G06	5.1751
+R2	B6	G16	5.3024
+R3	B1	G11	3.9205
+R3	B1	G01	4.6512
+R3	B1	G14	4.3887
+R3	B1	G19	4.5552
+R3	B2	G02	4.051
+R3	B2	G15	4.6783
+R3	B2	G09	3.1407
+R3	B2	G08	3.9821
+R3	B3	G17	4.3234
+R3	B3	G18	4.2486
+R3	B3	G04	4.396
+R3	B3	G06	4.2474
+R3	B4	G12	4.1746
+R3	B4	G13	4.7512
+R3	B4	G10	4.0875
+R3	B4	G23	3.8721
+R3	B5	G21	4.413
+R3	B5	G22	4.2397
+R3	B5	G16	4.3852
+R3	B5	G24	3.5655
+R3	B6	G03	2.8873
+R3	B6	G05	4.1972
+R3	B6	G20	3.7349
+R3	B6	G07	3.6096"""
+
+# sorghum yields of genotypes G01-G08 in 6 environments x 4 replications (agridat omer.sorghum)
+SAMPLE_AMMI = """139.82	141.26	126.72	114.52
+182.52	182.52	182.52	182.52
+171.71	160.97	138.15	166.4
+200.49	164.43	143.66	233.68
+157.23	157.23	157.23	157.23
+177.22	209.38	97.89	173.92
+55.36	36.59	17.81	36.59
+89.54	186.04	105.88	109.22
+
+401.71	210.38	166.95	192.17
+296.22	375.53	337.11	314.83
+180.31	51.14	385.3	231.17
+102.44	87.83	148.35	176.17
+174.77	38.22	104.99	102.79
+101.79	59.34	104.79	404.35
+342.7	60.21	84.98	266.55
+635.42	470.73	238.12	585.9
+
+449.4	440.62	663.81	773.59
+457.84	515.34	625.93	462.25
+545.45	962.56	932.53	779.18
+546.92	908.08	671.24	870.78
+784.27	444.36	700.09	642.91
+501.1	295.59	195.59	266.32
+1098.97	937.06	798.29	913.92
+882.42	579.89	795.27	707.95
+
+458.43	192.78	338.52	186.69
+862.26	591.57	604.8	500.43
+400.05	242.55	204.12	242.97
+393.5	417.9	442.26	320.46
+65.73	411.81	397.74	952.35
+219.24	32.97	153.3	181.02
+237.09	634.2	607.53	618.03
+716.52	277.83	341.25	340.62
+
+195.35	195.1	197.93	199.5
+168.85	158.85	147.01	157.01
+195.12	200.0	211.63	278.85
+123.12	121.4	118.53	122.5
+220.0	199.4	213.55	196.61
+190.89	181.13	197.81	195.0
+159.1	159.1	159.1	159.1
+130.89	130.89	130.89	130.89
+
+984.38	689.06	836.72	836.68
+984.38	1220.62	1594.68	1082.81
+754.69	885.69	951.56	1017.19
+885.93	271.88	918.75	1181.25
+1209.37	885.69	1181.25	1443.75
+1214.06	1170.31	787.5	1509.38
+984.38	1050.0	1246.88	1345.31
+1181.25	1082.81	1312.5	1378.13"""
+
+# winter wheat in Ontario, 1993: 18 varieties x 9 environments, means in t/ha (Yan and Kang 2002; agridat yan.winterwheat)
+SAMPLE_GGE = """Genotype	BH93	EA93	HW93	ID93	KE93	NN93	OA93	RN93	WP93
+Ann	4.46	4.15	2.849	3.084	5.94	4.45	4.351	4.039	2.672
+Ari	4.417	4.771	2.912	3.506	5.699	5.152	4.956	4.386	2.938
+Aug	4.669	4.578	3.098	3.46	6.07	5.025	4.73	3.9	2.621
+Cas	4.732	4.745	3.375	3.904	6.224	5.34	4.226	4.893	3.451
+Del	4.39	4.603	3.511	3.848	5.773	5.421	5.147	4.098	2.832
+Dia	5.178	4.475	2.99	3.774	6.583	5.045	3.985	4.271	2.776
+Ena	3.375	4.175	2.741	3.157	5.342	4.267	4.162	4.063	2.032
+Fun	4.852	4.664	4.425	3.952	5.536	5.832	4.168	5.06	3.574
+Ham	5.038	4.741	3.508	3.437	5.96	4.859	4.977	4.514	2.859
+Har	5.195	4.662	3.596	3.759	5.937	5.345	3.895	4.45	3.3
+Kar	4.293	4.53	2.76	3.422	6.142	5.25	4.856	4.137	3.149
+Kat	3.151	3.04	2.388	2.35	4.229	4.257	3.384	4.071	2.103
+Luc	4.104	3.878	2.302	3.718	4.555	5.149	2.596	4.956	2.886
+m12	3.34	3.854	2.419	2.783	4.629	5.09	3.281	3.918	2.561
+Reb	4.375	4.701	3.655	3.592	6.189	5.141	3.933	4.208	2.925
+Ron	4.94	4.698	2.95	3.898	6.063	5.326	4.302	4.299	3.031
+Rub	3.786	4.969	3.379	3.353	4.774	5.304	4.322	4.858	3.382
+Zav	4.238	4.654	3.607	3.914	6.641	4.83	5.014	4.363	3.111"""
+
 # Meadowfoam thousand-seed weight, augmented design: 6 blocks, checks G89-G91 (agridat kling.augmented)
 SAMPLE_AUGMENTED = """B1\tG08\t9.25
 B1\tG45\t9.43
@@ -1061,6 +1239,17 @@ MODULES = [
          fields=[dict(name="data", label="Block, Entry, Value (one plot per row)", type="textarea",
                       default=SAMPLE_AUGMENTED)],
          run=_augmented),
+    dict(id="lattice", group="Experimental Designs", name="Alpha Lattice Design (incomplete blocks)",
+         desc="Alpha lattice, square and rectangular lattice trials: intra-block ANOVA, block variance by REML, adjusted "
+              "means, SE(d), C.D. and relative efficiency over RBD.",
+         help="Paste one row per plot: replication, block, genotype, observation (e.g. R1, B1, G11, 4.12), with a heading "
+              "row. Every genotype must occur once in each replication. Blocks may be numbered afresh in each replication. "
+              "Several characters in one go: add one observation column per character.",
+         fields=[dict(name="data", label="Replication, Block, Genotype, Value (one plot per row)", type="textarea",
+                      default=SAMPLE_LATTICE),
+                 dict(name="method", label="Mean comparison", type="select",
+                      options=[["lsd", "LSD / C.D."], ["tukey", "Tukey HSD"], ["none", "None"]], default="lsd")],
+         run=_lattice),
     dict(id="missrbd", group="Experimental Designs", name="RBD with Missing Plots",
          desc="Yates' missing plot technique: estimates of missing values (iterative for several), ANOVA with "
               "reduced error df and bias-corrected treatment SS.",
@@ -1204,6 +1393,24 @@ MODULES = [
                       default="24659.48")],
          run=_sheet(lambda f, p: _per_env(f, p, "Stability analysis", lambda b, n, e: breeding.eberhart_russell(b, n, env_names=e)),
                     _stability)),
+    dict(id="ammi", group="Plant Breeding & Genetics", name="AMMI Analysis (G x E, stability value)",
+         desc="Genotype x environment interaction by AMMI: combined ANOVA, interaction axes (IPCA) with Gollob's F test, "
+              "AMMI1 and AMMI2 biplots, AMMI stability value (ASV) and ranking.",
+         help="Paste one Genotypes x Replications block per environment (at least 3 environments, RBD in each), separated by "
+              "blank lines. Keep the same genotypes and number of replications in every block.",
+         fields=[dict(name="data", label="Environment blocks (genotypes x replications)", type="textarea", default=SAMPLE_AMMI),
+                 dict(name="names", label="Genotype names", type="text", default="")],
+         run=_sheet(lambda f, p: _per_env(f, p, "AMMI analysis", ammi.ammi),
+                    lambda f: ammi.ammi(parse_blocks(f["data"]), _names(f.get("names"))))),
+    dict(id="gge", group="Plant Breeding & Genetics", name="GGE Biplot (which won where)",
+         desc="GGE biplot of a multi-environment trial: which genotype won in which environment, the polygon view, and how "
+              "the environments rank the genotypes.",
+         help="Paste a Genotypes x Environments table of means with the environment names in the heading row, or one Genotypes x "
+              "Replications block per environment separated by blank lines (at least 3 environments).",
+         fields=[dict(name="data", label="Genotype x Environment table of means, or environment blocks", type="textarea",
+                      default=SAMPLE_GGE),
+                 dict(name="names", label="Genotype names", type="text", default="")],
+         run=_sheet(lambda f, p: _per_env(f, p, "GGE biplot", ammi.gge), _gge)),
     dict(id="d2", group="Plant Breeding & Genetics", name="Mahalanobis D² & Tocher Clustering",
          desc="Genetic divergence (Rao 1952): D² between genotypes from replicated data, Tocher's clusters, "
               "intra/inter-cluster distances, cluster means and contribution of each character.",
@@ -1388,23 +1595,25 @@ MODULES = [
                                             (f.get("response") or "Response").strip(), _opt_num(f.get("price")),
                                             _two_nums(f.get("costs")))),
     dict(id="layout", group="Planning, Simulation & 3D", name="Field Layout & Randomization",
-         desc="Randomize a trial before sowing: CRD, RBD, Latin square, split plot or factorial RBD. Gives the field "
-              "sketch, a coloured field map and a field book to download (Excel / CSV) — reproducible with the seed.",
+         desc="Randomize a trial before sowing: CRD, RBD, Latin square, split plot, factorial RBD or alpha lattice. Gives "
+              "the field sketch, a coloured field map and a field book to download (Excel / CSV) — reproducible with the seed.",
          help="Type the treatment names separated by commas, the number of replications, and (for split plot or "
-              "factorial) the factor B names. Leave the seed empty for a fresh randomization.",
+              "factorial) the factor B names. An alpha lattice needs a block size that divides the number of treatments. Leave the seed empty for a fresh randomization.",
          fields=[dict(name="design", label="Design", type="select",
                       options=[["rbd", "RBD"], ["crd", "CRD"], ["lsd", "Latin square"], ["split", "Split plot"],
-                               ["factorial", "Factorial (RBD)"]], default="rbd"),
+                               ["factorial", "Factorial (RBD)"], ["alpha", "Alpha lattice"]], default="rbd"),
                  dict(name="names", label="Treatments (factor A / main plots)", type="text",
-                      default="Control, Urea, DAP, NPK, FYM"),
+                      default="Control, Urea, DAP, NPK, FYM, Vermicompost"),
                  dict(name="sub", label="Factor B / sub-plot treatments (split plot and factorial)", type="text",
                       default="V1, V2, V3"),
                  dict(name="reps", label="Replications (blocks)", type="number", default="4"),
+                 dict(name="k", label="Block size (alpha lattice)", type="number", default="3"),
                  dict(name="seed", label="Random seed (optional)", type="text", default="2026"),
                  dict(name="serp", label="CRD plot numbering", type="select",
                       options=[["1", "Serpentine (zig-zag)"], ["0", "Row by row"]], default="1")],
          run=lambda f: planning.field_layout(f.get("design", "rbd"), _names(f.get("names")) or [], _num(f.get("reps") or 0),
-                                             _opt_num(f.get("seed"), int), _names(f.get("sub")), f.get("serp", "1") == "1")),
+                                             _opt_num(f.get("seed"), int), _names(f.get("sub")), f.get("serp", "1") == "1",
+                                             _num(f.get("k") or 0) if f.get("design") == "alpha" else None)),
     dict(id="power", group="Planning, Simulation & 3D", name="Replications & Power (simulation)",
          desc="How many replications do you need? Exact power of the ANOVA F test and the LSD (C.D.) test for a "
               "given C.V. and difference to detect, confirmed by Monte Carlo simulation of the whole trial.",
@@ -1454,9 +1663,9 @@ MODULES.insert(next(i for i, m in enumerate(MODULES) if m["id"] == "crd"), dict(
                                             f.get("layout", "auto"), _names(f.get("chars")), _names(f.get("names")),
                                             f.get("method", "lsd"), f.get("pairwise", "0") == "1")))
 
-# thesis-set analyses: one row per plot with a Genotype column (Environment too for stability and pooled)
-THESIS_IDS = ("genparam", "gcorr", "path", "d2", "stability", "pooled")
-ENV_IDS = ("stability", "pooled")
+# thesis-set analyses: one row per plot with a Genotype column (Environment too for ENV_IDS)
+THESIS_IDS = ("genparam", "gcorr", "path", "d2", "stability", "ammi", "gge", "pooled")
+ENV_IDS = ("stability", "ammi", "gge", "pooled")
 for m_ in MODULES:
     if m_["id"] in THESIS_IDS:
         m_["long"] = True
@@ -1558,15 +1767,16 @@ NAMES_FROM = {"descriptive": "header", "corr": "header", "regression": "header_x
               "mannwhitney": "header", "wilcoxon": "header", "kruskal": "header", "pcorr": "header", "pca": "header",
               "oneway": "header", "colstats": "header",
               "rbd": "labels", "pooled": "labels", "missrbd": "labels", "friedman": "labels", "stability": "labels",
-              "dunnett": "labels", "contrasts": "labels", "trend": "labels"}
+              "dunnett": "labels", "contrasts": "labels", "trend": "labels",
+              "ammi": "labels", "gge": "labels"}
 # these read text in the body themselves (entry names, group names) and skip their own heading row
-OWN_HEADINGS = {"augmented", "survival", "ancova", "repeated"}
+OWN_HEADINGS = {"augmented", "lattice", "survival", "ancova", "repeated"}
 # a first column of numbers under its own heading (Dose: 0, 40, 80) names the rows here
 NUMBER_LABELS = {"dunnett", "contrasts", "trend"}
 # every column is a group of measurements here, so whole numbers under "Treatment" are not row codes
 COLUMN_GROUPS = {"t2", "tpaired", "mannwhitney", "wilcoxon", "oneway", "kruskal", "colstats"}
 # rows are matched by their labels here, so an uploaded file keeps its label column
-MATCH_LABELS = {"genparam", "gcorr", "path", "d2", "pooled", "stability", "gma", "lxt", "factorial", "split", "strip",
+MATCH_LABELS = {"genparam", "gcorr", "path", "d2", "pooled", "stability", "ammi", "gge", "gma", "lxt", "factorial", "split", "strip",
                 "splitsplit"}
 
 
@@ -1692,6 +1902,7 @@ def _accept_headings(m, run):
             text, header, labels_ = strip_headings(f[fd["name"]], m["id"] in MATCH_LABELS, m["id"] in COLUMN_GROUPS)
             f[fd["name"]] = text
             f.setdefault("_labels", {})[fd["name"]] = labels_       # for analyses that match rows by name
+            f.setdefault("_heads", {})[fd["name"]] = header        # for analyses that name the columns (environments)
             if fd["name"] == "data":
                 found = (header, labels_)
         note = None
@@ -1809,6 +2020,7 @@ KEYWORDS = {
     "lsd": _DESIGN_WORDS + " latin square", "factorial": _DESIGN_WORDS + " factorial two factor three factor interaction",
     "split": _DESIGN_WORDS + " split plot main plot sub plot", "strip": _DESIGN_WORDS + " strip plot",
     "splitsplit": _DESIGN_WORDS + " split split plot", "pooled": _DESIGN_WORDS + " pooled years locations seasons combined multi location multilocation",
+    "lattice": _DESIGN_WORDS + " alpha lattice design incomplete block pbib resolvable reml relative efficiency adjusted mean",
     "augmented": _DESIGN_WORDS + " augmented checks", "missrbd": _DESIGN_WORDS + " missing plot",
     "misslsd": _DESIGN_WORDS + " missing plot latin",
     "dunnett": "dunnett control check comparison many to one adjusted p critical difference crd rbd latin factorial",
@@ -1820,6 +2032,8 @@ KEYWORDS = {
     "gcorr": "genotypic correlation phenotypic correlation",
     "path": "path coefficient direct indirect effects", "lxt": "line x tester lxt gca sca combining ability",
     "diallel": "diallel griffing gca sca combining ability", "stability": "stability eberhart russell gxe g x e gei genotype environment interaction multi environment",
+    "ammi": "ammi gxe gei genotype environment interaction ipca biplot asv stability value gollob multi environment trial met",
+    "gge": "gge biplot which won where mega environment polygon gxe genotype environment interaction multi environment trial met",
     "d2": "d2 mahalanobis tocher divergence cluster", "gma": "generation mean scaling test gene action",
     "mannwhitney": "mann whitney u test wilcoxon rank sum nonparametric",
     "wilcoxon": "wilcoxon signed rank nonparametric paired", "kruskal": "kruskal wallis h test nonparametric",
@@ -1829,7 +2043,7 @@ KEYWORDS = {
     "colstats": "column statistics normality descriptive", "grubbs": "outlier grubbs",
     "fisher": "fisher exact 2x2", "doseresp": "dose response ec50 ic50 logistic 4pl",
     "survival": "survival kaplan meier log rank", "rsm": "response surface optimum dose 3d",
-    "layout": "field layout randomization randomisation plan", "power": "power sample size replications",
+    "layout": "field layout randomization randomisation plan alpha lattice", "power": "power sample size replications",
 }
 
 

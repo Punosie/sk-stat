@@ -510,7 +510,7 @@ def test_field_layout_map_and_book(app_page, tmp_path):
     open_module(app_page, "layout")
     analyse(app_page)
     fig = app_page.locator("#out .chart.graph").first
-    expect(fig.locator("svg g[data-tip]")).to_have_count(20)              # 5 treatments x 4 blocks
+    expect(fig.locator("svg g[data-tip]")).to_have_count(24)              # 6 treatments x 4 blocks
     expect(fig.locator("svg")).to_contain_text("Block 4")
     expect(app_page.locator("#out")).to_contain_text("Re-use seed 2026")
     with app_page.expect_download() as dl:

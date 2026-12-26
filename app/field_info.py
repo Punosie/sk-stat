@@ -134,9 +134,13 @@ MODULE_FIELD_INFO = {
     ("lxt", "t"): "Number of testers (male parents).",
     ("power", "t"): "Number of treatments in the planned trial.",
     ("power", "design"): "The design of the planned trial: CRD or RBD.",
-    ("layout", "design"): "The design to randomize: CRD, RBD, Latin square, split plot or factorial.",
+    ("layout", "design"): "The design to randomize: CRD, RBD, Latin square, split plot, factorial or alpha lattice.",
     ("layout", "names"): "Treatment names (or main-plot treatments for a split plot), separated by commas.",
     ("layout", "reps"): "Number of replications (blocks) in the field.",
+    ("layout", "k"): "For an alpha lattice only: plots in each small block. It must divide the number of treatments, e.g. 4 "
+                     "for 24 treatments.",
+    ("ammi", "names"): "Genotype names, separated by commas, in the order of the rows.",
+    ("gge", "names"): "Genotype names, separated by commas, in the order of the rows.",
     ("stability", "reps"): "For a table of means only: the number of replications in each environment.",
     ("stability", "names"): "Genotype names, separated by commas, in the order of the rows.",
     ("diallel", "method"): "Griffing's method: 1 = parents, F1s and reciprocals; 2 = parents and F1s; 3 = F1s and "
@@ -206,6 +210,8 @@ OPTION_INFO = {
         "split": ("Split plot: main-plot treatments on large plots, sub-plot treatments within them.", None),
         "factorial": ("Factorial in RBD: every combination of two factors in each block.", None),
         "factcrd": ("Factorial in CRD: every combination of the factors, plots allotted at random without blocks.", None),
+        "alpha": ("Alpha lattice: each replication is split into small blocks, for trials with many entries. The number of "
+                  "treatments must be a multiple of the block size.", None),
     },
     "compare": {
         "cols_in_rows": ("Within each row-factor level, compare the column-factor levels.", None),

@@ -510,8 +510,11 @@ const WIZARD = {
     { label: 'Two or three factors, every combination', hint: 'Factorial experiment', rec: [['factorial', 'Main effects and interactions of 2 or 3 factors in a CRD or RBD.']] },
     { label: 'Main plots divided into sub-plots', hint: 'Split plot', next: 'splitq' },
     { label: 'Two factors in strips across the whole block', hint: 'Strip plot', rec: [['strip', 'Horizontal and vertical strips, each with its own error term.']] },
-    { label: 'The same trial over years or locations', hint: 'Pooled analysis', rec: [['pooled', 'Pools RBD trials over environments and tests the interaction with them.']] },
+    { label: 'The same trial over years or locations', hint: 'Pooled analysis', rec: [
+      ['pooled', 'Pools RBD trials over environments and tests the interaction with them.'],
+      ['ammi', 'Splits the genotype x environment interaction and ranks stability.']] },
     { label: 'Checks replicated, new lines not', hint: 'Augmented design', rec: [['augmented', 'Adjusts unreplicated entries using the replicated checks (Federer).']] },
+    { label: 'Many entries, each replication split into small blocks', hint: 'Alpha lattice, incomplete blocks', rec: [['lattice', 'Adjusts the means for the small blocks (REML) and compares the precision with RBD.']] },
     { label: 'Many characters from the same trial', hint: 'One sheet, one row per plot', rec: [
       ['multichar', 'Runs CRD or RBD ANOVA for every character at once.'],
       ['thesis', 'ANOVA, genetic parameters, correlations and path from one sheet.']] },
@@ -550,7 +553,10 @@ const WIZARD = {
     { label: 'GCV, PCV, heritability and genetic advance', rec: [['genparam', 'Genetic parameters from a replicated trial.']] },
     { label: 'Combining ability of lines and testers', rec: [['lxt', 'Line x tester analysis.']] },
     { label: 'Combining ability in a diallel cross', rec: [['diallel', 'Griffing diallel analysis.']] },
-    { label: 'Performance across environments', rec: [['stability', 'Eberhart and Russell stability parameters.']] },
+    { label: 'Performance across environments', rec: [
+      ['stability', 'Eberhart and Russell stability parameters.'],
+      ['ammi', 'AMMI: interaction axes, biplots and the AMMI stability value.'],
+      ['gge', 'GGE biplot: which genotype wins in which environments.']] },
     { label: 'Genetic divergence between genotypes', rec: [['d2', 'D2 statistic and Tocher clustering.']] },
     { label: 'Gene action from generation means', rec: [['gma', 'Generation mean analysis for scaling and epistasis.']] }] },
   small: { q: 'What type of data do you have?', opts: [
@@ -1344,6 +1350,11 @@ function updateStatus(ta) {
   const shape = lo === hi ? `${n} rows × ${hi} columns of values` : `${n} rows, ${lo}–${hi} values per row`;
   st.textContent = (blocks.length > 1 ? `${blocks.length} blocks · ${shape} in total` : shape) +
     (named && !isLabelField(f) && !state.current.raw ? ' · headings / labels used as names (not counted)' : '');
+  // 1, 2, 3 ... down the first column with no heading is read as data, but is usually a serial or treatment number
+  const col = rows.map(r => (r[0] || '').trim());
+  if (!named && !isLabelField(f) && !state.current.raw && f.name === 'data' && width > 2 && col.length > 2 && col.every((c, i) => c === String(i + 1))) {
+    st.textContent += '. The first column counts 1, 2, 3 … and is read as measurements: if it only numbers the rows, delete it or add a heading row';
+  }
 }
 
 /* ---------- preview: the first rows as SK Stat reads them, with the cells that need a look outlined ---------- */
@@ -2046,6 +2057,59 @@ function fieldMap(sec, W, th) {
   return head(H).replace(`width="${W}"`, `width="${width}"`).replace(`viewBox="0 0 ${W} ${H}"`, `viewBox="0 0 ${width} ${H}"`).replace(`<rect width="${W}"`, `<rect width="${width}"`) + out + '</svg>';
 }
 
+/** Genotypes and environments on two axes (AMMI, GGE). spec: genotypes / environments [[name, x, y]], x0 / y0 reference lines,
+ *  equal (same scale on both axes), vectors (lines to the environments), hull (genotype indexes), rays ([dx, dy]). */
+function biplotSVG(sec, W, th) {
+  const s = sec.spec, { ink, muted, grid, bg, pal, head } = th;
+  const gen = s.genotypes, env = s.environments, all = gen.concat(env);
+  const m = { l: 60, r: 18, t: 34, b: 44 }, H = Math.round(Math.max(340, Math.min(560, W * 0.75)));
+  const range = k => {
+    const v = all.map(p => p[k]).concat(k === 1 ? s.x0 : s.y0), lo = Math.min(...v), hi = Math.max(...v), pad = (hi - lo || 1) * 0.09;
+    return [lo - pad, hi + pad];
+  };
+  let [xa, xb] = range(1), [ya, yb] = range(2);
+  const pw = W - m.l - m.r, ph = H - m.t - m.b;
+  if (s.equal) {                                          // right angles and vector lengths need one scale
+    const u = Math.max((xb - xa) / pw, (yb - ya) / ph), cx = (xa + xb) / 2, cy = (ya + yb) / 2;
+    [xa, xb, ya, yb] = [cx - u * pw / 2, cx + u * pw / 2, cy - u * ph / 2, cy + u * ph / 2];
+  }
+  const X = v => m.l + pw * (v - xa) / (xb - xa), Y = v => m.t + ph * (yb - v) / (yb - ya);
+  const line = (x1, y1, x2, y2, col, extra) => `<line x1="${x1.toFixed(1)}" y1="${y1.toFixed(1)}" x2="${x2.toFixed(1)}" y2="${y2.toFixed(1)}" stroke="${col}" ${extra || ''}/>`;
+  let out = '';
+  niceTicks(xa, xb).filter(v => v >= xa && v <= xb).forEach(v => {
+    out += line(X(v), H - m.b, X(v), H - m.b + 4, ink) + `<text x="${X(v)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="${muted}">${esc(fmtTick(v))}</text>`;
+  });
+  niceTicks(ya, yb).filter(v => v >= ya && v <= yb).forEach(v => {
+    out += line(m.l, Y(v), W - m.r, Y(v), grid) + `<text x="${m.l - 7}" y="${Y(v) + 4}" text-anchor="end" font-size="11" fill="${muted}">${esc(fmtTick(v))}</text>`;
+  });
+  out += line(X(s.x0), m.t, X(s.x0), H - m.b, muted, 'stroke-dasharray="5 4"') + line(m.l, Y(s.y0), W - m.r, Y(s.y0), muted, 'stroke-dasharray="5 4"');
+  if (s.hull) out += `<polygon points="${s.hull.map(i => `${X(gen[i][1]).toFixed(1)},${Y(gen[i][2]).toFixed(1)}`).join(' ')}" fill="${pal[0]}" fill-opacity="0.05" stroke="${pal[0]}" stroke-width="1.4"/>`;
+  (s.rays || []).forEach(([dx, dy]) => {                  // from the centre to the edge of the plot
+    const k = Math.min(dx ? ((dx > 0 ? xb : xa) / dx) : Infinity, dy ? ((dy > 0 ? yb : ya) / dy) : Infinity);
+    out += line(X(0), Y(0), X(dx * k), Y(dy * k), ink, 'stroke-opacity="0.6" stroke-width="1.1"');
+  });
+  if (s.vectors) env.forEach(p => { out += line(X(0), Y(0), X(p[1]), Y(p[2]), pal[1], 'stroke-opacity="0.55" stroke-width="1.2"'); });
+  const boxes = all.map(p => [X(p[1]) - 4, Y(p[2]) - 4, X(p[1]) + 4, Y(p[2]) + 4]);
+  const free = b => b[0] >= m.l && b[2] <= W - 2 && b[1] >= m.t - 6 && b[3] <= H - m.b && !boxes.some(o => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1]);
+  const put = (p, col, kind, square) => {
+    const x = X(p[1]), y = Y(p[2]), name = String(p[0]), lab = name.length > 14 ? name.slice(0, 13) + '…' : name, w = lab.length * 6.3;
+    const spots = [[x + 6, y + 4], [x - 6 - w, y + 4], [x - w / 2, y - 7], [x - w / 2, y + 15], [x + 5, y - 6], [x + 5, y + 13], [x - 5 - w, y - 6], [x - 5 - w, y + 13]];
+    const at = spots.find(([a, b]) => free([a, b - 9, a + w, b + 2]));
+    const mark = square ? `<rect x="${x - 3.5}" y="${y - 3.5}" width="7" height="7" fill="${col}"/>` : `<circle cx="${x}" cy="${y}" r="3.6" fill="${col}"/>`;
+    let label = '';                                       // no free place: the name is in the tooltip
+    if (at) { boxes.push([at[0], at[1] - 9, at[0] + w, at[1] + 2]); label = `<text x="${at[0].toFixed(1)}" y="${at[1].toFixed(1)}" font-size="11" fill="${ink}"${square ? ' font-weight="650"' : ''}>${esc(lab)}</text>`; }
+    out += `<g class="gpt"><title>${kind}: ${esc(name)}\n${esc(s.xlabel)}: ${tipNum(p[1])}\n${esc(s.ylabel)}: ${tipNum(p[2])}</title>${mark}${label}</g>`;
+  };
+  env.forEach(p => put(p, pal[1], 'Environment', true));
+  gen.forEach(p => put(p, pal[0], 'Genotype', false));
+  out += `<rect x="${m.l}" y="${m.t}" width="${pw}" height="${ph}" fill="none" stroke="${ink}" stroke-opacity="0.5"/>
+    <circle cx="${m.l + 6}" cy="14" r="3.6" fill="${pal[0]}"/><text x="${m.l + 15}" y="18" font-size="11.5" fill="${ink}">Genotype</text>
+    <rect x="${m.l + 86}" y="10.5" width="7" height="7" fill="${pal[1]}"/><text x="${m.l + 98}" y="18" font-size="11.5" fill="${ink}">Environment</text>
+    <text x="${m.l + pw / 2}" y="${H - 8}" text-anchor="middle" font-size="12" fill="${ink}">${esc(s.xlabel)}</text>
+    <text transform="translate(16 ${m.t + ph / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="${ink}">${esc(s.ylabel)}</text>`;
+  return head(H) + out + '</svg>';
+}
+
 function graphSVG(sec, W, opts) {
   const s = sec.spec, ink = css('--ink'), muted = css('--muted'), grid = css('--line'), bg = css('--surface'), pal = palette();
   const head = (H) => `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" font-family="system-ui, Segoe UI, sans-serif"><rect width="${W}" height="${H}" fill="${bg}"/>`;
@@ -2124,6 +2188,7 @@ function graphSVG(sec, W, opts) {
     return head(H) + f.g + body + legend + xl.svg + `<text x="${W - m.r}" y="${m.t - 4}" text-anchor="end" font-size="11" fill="${muted}">${esc(s.err_label || '')}</text></svg>`;
   }
   if (sec.kind === 'surface3d' || sec.kind === 'scatter3d') return view3d(sec, W, opts || {}, { ink, muted, grid, bg, pal, head });
+  if (sec.kind === 'biplot') return biplotSVG(sec, W, { ink, muted, grid, bg, pal, head });
   if (sec.kind === 'field') return fieldMap(sec, W, { ink, muted, bg, pal, head });
   // xy and step share a numeric x axis
   const all = (s.series || []).flatMap(x => x.points.concat(x.censored || [])).concat((s.curves || []).flatMap(c => c.points));

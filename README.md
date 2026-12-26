@@ -29,7 +29,7 @@
 
 | | |
 |---|---|
-| 📊 **53 analyses** | Designs, breeding & genetics, non-parametric, multivariate, Prism-style ANOVA and graphs |
+| 📊 **56 analyses** | Designs, breeding & genetics, non-parametric, multivariate, Prism-style ANOVA and graphs |
 | 📋 **One data sheet** | One row per plot — factors, `Replication`, characters. Converts Prism grouped tables |
 | 🎓 **Thesis-ready output** | ANOVA, SE(m), SE(d), C.D. at 5% / 1%, C.V., letter groupings and p values; the **Thesis set** runs ANOVA, genetic parameters, correlations and path analysis from one paste |
 | 📝 **Write-up** | A draft results paragraph, methods sentence and references built from your tables |
@@ -75,7 +75,7 @@ python server.py            # → http://127.0.0.1:8000
 
 Multi-character CRD / RBD (quick paste) · CRD with unequal replication · RBD · Latin square · 2- and 3-factor factorial
 (CRD / RBD) · split plot · strip plot · split-split plot · pooled RBD over environments · augmented block design ·
-missing-plot estimation (RBD, Latin square) · Dunnett's test against a control · treatment contrasts · dose trends (linear,
+alpha lattice (REML, adjusted means) · missing-plot estimation (RBD, Latin square) · Dunnett's test against a control · treatment contrasts · dose trends (linear,
 quadratic, cubic) · ANCOVA · repeated measures.
 
 Mean comparison by LSD / DMRT / Tukey with letter groupings — including interaction means, levels of one factor within
@@ -88,7 +88,7 @@ the other in split and strip plots (weighted-t C.D.), and Tukey-Kramer / Kramer-
 <br>
 
 GCV, PCV, heritability and genetic advance · genotypic & phenotypic correlation · path analysis · line × tester (with
-or without parents) · diallel (Griffing methods 1–4) · Eberhart & Russell stability · Mahalanobis D² with Tocher
+or without parents) · diallel (Griffing methods 1–4) · Eberhart & Russell stability · AMMI · GGE biplot · Mahalanobis D² with Tocher
 clustering · generation mean analysis.
 </details>
 

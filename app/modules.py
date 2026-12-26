@@ -319,7 +319,11 @@ def _records_multi(text):
     missing value leaves that plot out of that character only."""
     out, head, ncol = [], None, None
     for i, line in enumerate([l for l in text.strip().splitlines() if l.strip()], 1):
-        cells = [c.strip() for c in _split(line.strip())]
+        # a trailing tab is a blank last value, not white space: the first plot may be the one with a value missing
+        cells = [c.strip() for c in _split(line.lstrip().rstrip(" \r\n"))]
+        if ncol:
+            while len(cells) - 2 > ncol and not cells[-1]:
+                cells.pop()                     # empty columns beyond the last character
         if len(cells) < 3 or not cells[0] or not cells[1]:
             raise ValueError(f"Row {i}: each row needs block, entry name and at least one observation "
                              "(one column per character).")
@@ -328,6 +332,9 @@ def _records_multi(text):
                 [float(c) for c in cells[2:] if c]
             except ValueError:
                 head = cells[2:]            # heading row such as "Block, Entry, Yield, Height"
+                while len(head) > 1 and not head[-1]:
+                    head.pop()
+                ncol = len(head)
                 continue
         ncol = ncol or len(cells) - 2
         if len(cells) - 2 > ncol:

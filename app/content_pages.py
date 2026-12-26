@@ -99,6 +99,15 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.11.0", "26 December 2026", [
+        "The write-up (draft results, methods and references) is now available for Dunnett's test, contrasts, dose trend, "
+        "ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",
+        "Write-ups judge significance from the unrounded p value. Before this, a p just below 0.05 that is shown as 0.05 "
+        "was described as not significant.",
+        "Correlation tables: with a variable named P (phosphorus), its negative correlations were shown as “< 0.0001”. "
+        "They are now shown as the correlation. The p values and the calculation were right.",
+        "With 2 or 3 decimals chosen, the coefficients of fitted equations keep all their digits.",
+    ]),
     ("0.10.0", "26 December 2026", [
         "A new look built for reading numbers: a quiet page, ruled tables like the ones in a thesis, stronger contrast in "
         "light and dark, and graph colours checked for colour-blind readers.",

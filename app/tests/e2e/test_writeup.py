@@ -47,3 +47,28 @@ def test_writeup_after_crd_rbd_and_back_uses_the_crd_numbers(app_page):
     expect(box).to_contain_text("completely randomized design (CRD)")
     expect(box).not_to_contain_text("randomized block design (RBD)")
     expect(box).to_contain_text("3 treatments")
+
+
+@pytest.mark.parametrize("mid,said", [("dunnett", "Dunnett's two-sided test"), ("contrasts", "The contrast Control vs rest was highly significant"),
+                                      ("trend", "cubic equation"), ("ancova", "After adjustment for Plant stand"),
+                                      ("repeated", "treatment × time interaction"), ("lattice", "alpha lattice"),
+                                      ("ammi", "AMMI stability value"), ("gge", "which-won-where")])
+def test_writeup_of_the_newer_analyses(app_page, mid, said):
+    _open(app_page, mid)
+    app_page.locator("#runBtn").click()
+    expect(app_page.locator("#out h2")).not_to_be_empty()
+    app_page.locator('#out [data-act="writeup"]').click()
+    expect(app_page.locator("#writeupText")).to_contain_text(said)
+    expect(app_page.locator("#writeup")).to_contain_text("Verify these results")
+
+
+def test_equation_keeps_its_digits_with_two_decimals(app_page):
+    _open(app_page, "trend")
+    app_page.locator("#runBtn").click()
+    expect(app_page.locator("#out h2")).not_to_be_empty()
+    app_page.locator('#out [data-act=decimals][data-d="2"]').click()
+    app_page.locator('#out [data-act="writeup"]').click()
+    text = app_page.locator("#writeupText")
+    expect(text).to_contain_text("y = 24.3708 + 0.2695x − 0.00125x² + 1.2752e-06x³")
+    expect(text).to_contain_text("F(4, 12) = 2655.90")
+    expect(app_page.locator("#out table", has_text="Lack of fit F").first).to_contain_text("0.2478")

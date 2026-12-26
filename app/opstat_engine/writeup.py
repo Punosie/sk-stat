@@ -8,11 +8,14 @@ import re
 from typing import Any
 
 from . import __version__
+from .compare import group_labels
 
 SITE = "https://sk-stat.vercel.app"
 YEAR = "2026"
 DRAFT_NOTICE = "Draft text — check against your results and your university's style before use."
 VERIFY = "Verify these results against your own calculation or a reference package before you publish them."
+
+LEVELS = "Effects with p < 0.01 are reported as highly significant and those with p < 0.05 as significant."
 
 REF_GOMEZ = ("Gomez, K. A., & Gomez, A. A. (1984). Statistical procedures for agricultural research (2nd ed.). "
              "John Wiley & Sons.")
@@ -230,7 +233,7 @@ def _effect_sentences(e: dict, char_phrase: str, means, cd, method) -> list[str]
 def _at_par(means, top, cd) -> list | None:
     """The means that do not differ from the highest one, highest first; None when nothing in the tables tells."""
     if all(m[3] for m in means):
-        par = [m for m in means if m is not top and set(m[3]) & set(top[3])]
+        par = [m for m in means if m is not top and group_labels(m[3]) & group_labels(top[3])]
     elif cd is not None:
         par = [m for m in means if m is not top and abs(top[1] - m[1]) < cd[1]]
     else:
@@ -362,13 +365,18 @@ def summary(res: Any) -> list[dict] | None:
 
 def build(res: Any) -> dict:
     """The write-up: {'title', 'notice', 'blocks': [{'heading', 'paragraphs'}], 'text'}."""
+    from . import writeup_methods  # it uses the helpers above
+    own = writeup_methods.build(res)
+    if own:
+        return own
     title, sections = _sections(res)
     groups = _group_tables(sections)
     scopes = [(c, tb) for c, tb in groups.items()
               if any(t["columns"][:1] == ["Source of variation"] and h.endswith("ANOVA") for h, t in tb)]
     if not scopes:
         raise ValueError("The write-up is available for design analyses (CRD, RBD, Latin square, factorial, split, "
-                         "strip, split-split, missing-plot, many-character and thesis set).")
+                         "strip, split-split, missing-plot, many-character and thesis set) and for Dunnett's test, contrasts, "
+                         "dose trend, ANCOVA, repeated measures, alpha lattice, AMMI and GGE.")
     method = _method(groups)
     table = _summary_table(groups)
 
@@ -420,9 +428,7 @@ def build(res: Any) -> dict:
                "Effects were tested at the 5% level of significance; no multiple comparison test was applied to the means.")
     methods = (f"The experiment was laid out as a {design} with {layout}."
                f"{' ' + missing[0].upper() + missing[1:] + '.' if missing else ''} The data were subjected to analysis of "
-               f"variance (Gomez and Gomez, 1984). {compare} "
-               "Effects with p < 0.01 are reported as highly significant and those with p < 0.05 as significant. "
-               f"The data were analysed using SK Stat v{__version__} ({SITE}).")
+               f"variance (Gomez and Gomez, 1984). {compare} {LEVELS}")
     refs = [REF_GOMEZ]
     if method in (None, "lsd") and any_cd:
         refs.append(REF_PANSE)
@@ -430,8 +436,14 @@ def build(res: Any) -> dict:
         refs.append(REF_DUNCAN)
     if method == "tukey":
         refs.append(REF_TUKEY)
-    refs.append(f"Kaushik, S. [Shubhankar], & Kaushik, S. [Shashank]. ({YEAR}). SK Stat (Version {__version__}) "
-                f"[Computer software]. {SITE}")
+    return assemble(blocks, methods, refs)
+
+
+def assemble(blocks: list[dict], methods: str, refs: list[str]) -> dict:
+    """The parts every write-up shares: the software and its reference, the draft notice and the plain text."""
+    methods += f" The data were analysed using SK Stat v{__version__} ({SITE})."
+    refs = refs + [f"Kaushik, S. [Shubhankar], & Kaushik, S. [Shashank]. ({YEAR}). SK Stat (Version {__version__}) "
+                f"[Computer software]. {SITE}"]
 
     out_blocks = [{"heading": "Results", "paragraphs": []}]
     if len(blocks) == 1 and blocks[0]["heading"] == "Results":

@@ -209,7 +209,11 @@ def p_words(p: float) -> str:
 
 
 def is_p_column(name: str) -> bool:
-    n = str(name).strip().lower()
+    """The analyses write 'p'; a capital P alone is phosphorus, a variable of the user."""
+    n = str(name).strip()
+    if n == "P":
+        return False
+    n = n.lower()
     return n in ("p", "p value") or n.startswith(("p-value", "p value", "p (", "adjusted p"))
 
 
@@ -221,7 +225,10 @@ def _is_sig_column(name: str) -> bool:
 def _show_p_values(columns: list[str], rows: list[list[Any]]):
     """Displayed table: p-value columns as '< 0.0001' / 0.0123; a significance-mark column is dropped when a p-value
     column already shows the same p values, otherwise its marks are replaced by the p values."""
-    p_cols = [j for j, c in enumerate(columns) if is_p_column(c)]
+    def within_0_1(j):              # a variable the user called p holds other values
+        return all(-1e-9 <= r[j] <= 1 + 1e-9 for r in rows if j < len(r) and isinstance(r[j], (int, float, np.floating))
+                   and not math.isnan(r[j]))
+    p_cols = [j for j, c in enumerate(columns) if is_p_column(c) and within_0_1(j)]
     drop, rename = set(), {}
     for j, c in enumerate(columns):
         if not _is_sig_column(c):

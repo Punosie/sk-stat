@@ -636,8 +636,8 @@ def filled_sheet(req: SheetRequest):
                     headers={"Content-Disposition": 'attachment; filename="SK_Stat_data_sheet.xlsx"'})
 
 
-@app.post("/api/analyze/{module_id}")
-def analyze(module_id: str, req: AnalyzeRequest):
+def _run(module_id: str, req: AnalyzeRequest):
+    """The Result of an analysis, or the JSON response that explains why there is none."""
     mod = BY_ID.get(module_id)
     if not mod:
         raise HTTPException(404, f"Unknown module {module_id}")
@@ -649,11 +649,7 @@ def analyze(module_id: str, req: AnalyzeRequest):
         except ValueError as e:
             raise HTTPException(400, f"Input problem: {e}")
     try:
-        res = mod["run"](req.fields)
-        out = res.to_dict()
-        if card := writeup.summary(res):
-            out["summary"] = card
-        return out
+        return mod["run"](req.fields)
     except (ValueError, IndexError, KeyError, ZeroDivisionError, np.linalg.LinAlgError) as e:
         # the "Input problem:" tag marks a data problem for API callers; the page shows only the explanation
         msg, action = explain_error_action(mod, req.fields, e)
@@ -670,10 +666,21 @@ def analyze(module_id: str, req: AnalyzeRequest):
         return JSONResponse({"detail": msg, "request_id": request_id}, status_code=500)
 
 
+@app.post("/api/analyze/{module_id}")
+def analyze(module_id: str, req: AnalyzeRequest):
+    res = _run(module_id, req)
+    if isinstance(res, JSONResponse):
+        return res
+    out = res.to_dict()
+    if card := writeup.summary(res):
+        out["summary"] = card
+    return out
+
+
 @app.post("/api/writeup/{module_id}")
 def writeup_text(module_id: str, req: AnalyzeRequest):
     """Draft thesis text (results, methods, references) for a design analysis, from the same inputs as the analysis."""
-    res = analyze(module_id, req)
+    res = _run(module_id, req)            # the unrounded p decides the wording
     if isinstance(res, JSONResponse):     # the analysis itself failed: same message as /api/analyze
         return res
     try:

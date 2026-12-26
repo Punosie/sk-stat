@@ -20,7 +20,7 @@ from .common import (
     clean_ss,
     f_test,
     is_label_heading,
-    p_text,
+    p_words,
     sig_mark,
     t_crit,
     to_number,
@@ -213,7 +213,7 @@ def ancova(d: PlotRows, design: str = "crd") -> Result:
     se_b = math.sqrt(mse / E[0])
     res.table("Regression coefficient", ["Covariate", "b", "SE(b)", "t", "p-value"], [[x_name, b, se_b, b / se_b, p_b]])
     if p_b >= 0.05:
-        res.note(f"{x_name} has no significant effect on {y_name} (p = {p_text(p_b)}), so the adjustment gains little; an ordinary "
+        res.note(f"{x_name} has no significant effect on {y_name} ({p_words(p_b)}), so the adjustment gains little; an ordinary "
                  "ANOVA may serve as well.", "Note")
     _equal_slopes(res, d, Z, R, ess, dfe0, rbd, tot[1], raw[1], x_name)
 
@@ -221,7 +221,7 @@ def ancova(d: PlotRows, design: str = "crd") -> Result:
     F, p = f_test(max(0.0, clean_ss(trs[0], tot[0], raw[0])) / (t - 1), E[0] / dfe0, t - 1, dfe0)
     res.table(f"Do the treatments differ in {x_name}?", ["Source", "df", "Error df", "F", "p-value"], [["Treatments", t - 1, dfe0, F, p]])
     if p < 0.05:
-        res.note(f"The treatments differ in the covariate {x_name} (p = {p_text(p)}). If the treatments themselves changed "
+        res.note(f"The treatments differ in the covariate {x_name} ({p_words(p)}). If the treatments themselves changed "
                  f"{x_name}, the adjustment removes part of their effect; ANCOVA is meant for a covariate they cannot influence, "
                  "such as one measured before they were applied.", "Warning")
 
@@ -292,18 +292,18 @@ def _equal_slopes(res, d, Z, R, ess, dfe0, rbd, scale, raw, x_name):
     res.table(heading, ANOVA_COLS, [[f"Treatments x {x_name}", t - 1, ss, ss / (t - 1), F, p, sig_mark(p)],
                                     ["Error (separate slopes)", df2, own_ss, own_ss / df2, None, None, None]])
     if p < 0.05:
-        res.note(f"The slopes differ between treatments (p = {p_text(p)}), so one common adjustment is not valid: the difference "
+        res.note(f"The slopes differ between treatments ({p_words(p)}), so one common adjustment is not valid: the difference "
                  f"between treatments depends on the value of {x_name}. Do not rely on the adjusted means below.", "Warning")
     else:
-        res.note(f"The slopes do not differ significantly (p = {p_text(p)}), so one common slope is acceptable.")
+        res.note(f"The slopes do not differ significantly ({p_words(p)}), so one common slope is acceptable.")
 
 
 # ---------------------------------------------------------------- repeated measures
 def sphericity(S: np.ndarray, df: int) -> dict:
     """Mauchly's test and the epsilons from S = C·SSP·C' (C: orthonormal contrasts among the times) on df error degrees
-    of freedom. The p value of W is the one R's mauchly.test gives: chi-square with a second-order term, whose 3p counts
-    the times (k + 1), not the contrasts, as in the R source (stats/R/mlm.R). The Huynh-Feldt
-    epsilon uses the error df of the design (Lecoutre, 1991), as R does."""
+    of freedom. The p value of W follows R's mauchly.test (stats/R/mlm.R): chi-square with a second-order term. R's
+    term has 3 x number of times where Box's approximation has 3 x number of contrasts, so it differs slightly from it in
+    small trials. The Huynh-Feldt epsilon uses the error df of the design (Lecoutre, 1991), as R does."""
     k = len(S)
     tr = float(np.trace(S))
     gg = min(1.0, tr ** 2 / (k * float((S * S).sum())))
@@ -312,9 +312,10 @@ def sphericity(S: np.ndarray, df: int) -> dict:
     out = dict(gg=gg, hf=None if hf is None else max(gg, min(1.0, hf)), W=None, chi2=None, chi_df=None, p=None)
     if k == 1:
         return dict(out, gg=1.0, hf=1.0)
-    sign, logdet = np.linalg.slogdet(S / (tr / k))
-    if df < k or sign <= 0 or logdet < -60:
+    lam = np.linalg.eigvalsh(S / (tr / k))
+    if df < k or lam[0] <= 1e-12 * lam[-1]:                  # too few plots, or exactly related contrasts
         return out
+    logdet = float(np.log(lam).sum())
     rho = 1 - (2 * k * k + k + 2) / (6 * k * df)
     w2 = (k + 2) * (k - 1) * (k - 2) * (2 * k ** 3 + 6 * k * k + 3 * (k + 1) + 2) / (288 * (df * k * rho) ** 2)
     z, f = -df * rho * logdet, k * (k + 1) // 2 - 1
@@ -365,8 +366,10 @@ def repeated_measures(d: PlotRows, design: str = "crd") -> Result:
     s = sphericity(S, dfe)
     if k > 1:
         if s["W"] is None:
-            res.note(f"Mauchly's test needs at least {k} error degrees of freedom between plots and data that are not exactly "
-                     f"related; this trial has {dfe}. Use the Greenhouse-Geisser p values below.", "Mauchly's test")
+            why = (f"it needs at least {k} error degrees of freedom between plots and this trial has {dfe}" if dfe < k else
+                   "some differences between the times are exactly related (for example one time is a constant plus or a "
+                   "multiple of the others, or a column was copied)")
+            res.note(f"Mauchly's test cannot be calculated: {why}. Use the Greenhouse-Geisser p values below.", "Mauchly's test")
         else:
             res.table("Mauchly's test of sphericity", ["Mauchly's W", "Chi-square (approx.)", "df", "p-value"],
                       [[s["W"], s["chi2"], s["chi_df"], s["p"]]])
@@ -383,11 +386,11 @@ def repeated_measures(d: PlotRows, design: str = "crd") -> Result:
     if k == 1:
         res.note("With only two times there is a single difference per plot, so sphericity always holds and no correction is needed.", "Sphericity")
     elif corrected:
-        res.note("Sphericity " + ("is rejected" if s["p"] is not None else "could not be tested")
-                 + ": the differences between times do not all have the same variance. Report the corrected p values for Time and "
+        res.note(("Sphericity is rejected: the differences between times do not all have the same variance." if s["p"] is not None
+                  else "Sphericity could not be tested, so it is not assumed.") + " Report the corrected p values for Time and "
                  "Treatments x Time; the Greenhouse-Geisser one is the cautious choice, and it decides where NS is shown below.", "Sphericity")
     else:
-        res.note(f"Mauchly's test is not significant (p = {p_text(s['p'])}), so the uncorrected p values may be used. The test has "
+        res.note(f"Mauchly's test is not significant ({p_words(s['p'])}), so the uncorrected p values may be used. The test has "
                  "little power in small trials; when an epsilon is well below 1, prefer the corrected p values.", "Sphericity")
 
     gm = float(d.Y.mean())

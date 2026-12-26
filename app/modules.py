@@ -24,7 +24,7 @@ from opstat_engine import (
     rsm,
     thesis,
 )
-from opstat_engine.common import parse_blocks, parse_matrix, strip_headings, to_number
+from opstat_engine.common import parse_blocks, parse_matrix, reject_non_finite, strip_headings, to_number
 
 METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
                 "options": [["lsd", "LSD / C.D."], ["dmrt", "DMRT (Duncan)"], ["tukey", "Tukey HSD"], ["none", "None"]],
@@ -421,24 +421,44 @@ def _control(s):
 
 def _number_labels(text, word=None):
     """A first column of plain numbers under its own heading ("Nitrogen", then 0, 40, 80) names the rows. It is marked as
-    'Nitrogen 0', 'Nitrogen 40' ... (or with the given word), so that it is not read as a replication. Sheets with one row per plot are left alone."""
+    'Nitrogen 0', 'Nitrogen 40' ... (or with the given word), so that it is not read as a replication. Sheets with one row
+    per plot are left alone; with one block per character every block is treated by itself."""
+    blocks = _character_blocks(text)
+    if blocks:
+        out = []
+        for lines in blocks:
+            name = [lines[0]] if _character_name(lines) else []
+            out.append("\n".join([*name, _number_labels("\n".join(lines[len(name):]), word)]))
+        return "\n\n".join(out)
     try:
         if longform.parse(text) is not None:
             return text
     except ValueError:
         return text
-    out = []
-    for lines in _text_blocks(text):
-        name = [lines[0]] if _character_name(lines) else []
-        rows = [[c.strip() for c in _split(ln)] for ln in lines[len(name):]]
-        head = rows[0]
-        if len(rows) > 2 and len(head) > 2 and head[0] and not _is_number(head[0]) and not longform.is_rep_heading(head[0]) \
-                and not longform.REP_CODE.match(head[0]) and all(_is_number(r[0]) for r in rows[1:]):
-            label = word or re.sub(r"[^A-Za-z ]", "", re.sub(r"\([^)]*\)", "", head[0])).strip() or "Dose"
-            rows = [head] + [[f"{label} {r[0]}"] + r[1:] for r in rows[1:]]
-            lines = name + ["\t".join(r) for r in rows]
-        out.append("\n".join(lines))
-    return "\n\n".join(out)
+    rows = [[c.strip() for c in _split(ln)] for ln in text.replace("\r", "").split("\n") if ln.strip()]
+    head = rows[0] if rows else []
+    if len(rows) > 2 and len(head) > 2 and head[0] and not _is_number(head[0]) and not longform.is_rep_heading(head[0]) \
+            and not longform.REP_CODE.match(head[0]) and all(_is_number(r[0]) for r in rows[1:]):
+        label = word or re.sub(r"[^A-Za-z ]", "", re.sub(r"\([^)]*\)", "", head[0])).strip() or "Dose"
+        return "\n".join("\t".join(r) for r in [head] + [[f"{label} {r[0]}"] + r[1:] for r in rows[1:]])
+    return text
+
+
+def _name_repeated_rows(text):
+    """A treatment written on two rows of a treatments x replications table is named; in a sheet with one row per plot
+    names repeat by design."""
+    rows = [[c.strip() for c in _split(ln)] for ln in text.replace("\r", "").split("\n") if ln.strip()]
+    head = rows[0][1:]
+    if any(_is_number(c) for c in head) and not head == [str(k + 1) for k in range(len(head))]:        # no heading row
+        first = {r[1] for r in rows if len(r) > 1}
+        if first == {str(k + 1) for k in range(len(first))}:                                          # replication numbers
+            return
+    elif len(head) > 1 and all(longform.REP_CODE.match(c) or c.isdigit() for c in head):
+        rows = rows[1:]
+    else:
+        return
+    if len(head) > 1 and all(c.lower() in MISSING_TOKENS or c == "" or _is_number(c) for r in rows for c in r[1:]):
+        contrasts.check_names([r[0] for r in rows if r[0]])
 
 
 def _is_number(c):
@@ -453,6 +473,8 @@ def _trial(f, p=None):
     """The design analysis behind planned comparisons, from a grid (rows = treatments) or a one-row-per-plot sheet."""
     design = f.get("design", "rbd")
     what = "The comparison of treatments"
+    if p is not None and not p.side:
+        _name_repeated_rows(f["data"])
     if design == "lsd":
         if p is not None and not p.side:
             raise ValueError("For a Latin square paste the values as a grid in field layout and the treatment names in the "
@@ -478,8 +500,24 @@ def _trial(f, p=None):
 
 
 def _trend(f, p=None):
+    note = None
+    if p is None and not f.get("_labels", {}).get("data") and str(f.get("doses") or "").strip():
+        M = parse_matrix(f["data"], allow_ragged=f.get("design") == "crd")
+        first, typed = [r[0] for r in M], contrasts.typed_doses(f["doses"])
+        if min(map(len, M)) > 1 and first == typed:
+            f = dict(f, data="\n".join("\t".join(map(repr, r[1:])) for r in M))
+            if not _names(f.get("names")):
+                f["names"] = ", ".join(f"Dose {v:g}" for v in first)
+            note = ("The first column of the data is the same as the doses typed, so it was read as the dose of each row, not as "
+                    "a replication.")
+        elif len(M) > 2 and min(map(len, M)) > 1 and contrasts.are_codes(first):
+            raise ValueError(f"The first column of the data holds only the row numbers {first[0]:g}, {first[1]:g}, {first[2]:g} ... "
+                             "It would be read as a replication. Remove it, or put a heading row above the data.")
     tr = _trial(f, p)
-    return contrasts.dose_trend(tr, contrasts.doses_of(tr.names, f.get("doses")))
+    res = contrasts.dose_trend(tr, contrasts.doses_of(tr.names, f.get("doses")))
+    if note:
+        res.sections.insert(0, {"type": "note", "heading": "Data", "text": note})
+    return res
 
 
 SAMPLE_RBD = """25.1\t26.0\t24.8
@@ -1051,7 +1089,8 @@ MODULES = [
          desc="Planned comparisons of groups of treatments, such as control vs the rest: estimate, SE, t, F, p and sum of "
               "squares, and whether the set is orthogonal.",
          help="Paste one row per treatment and one column per replication, then write one contrast per line: a name, a colon and "
-              "one coefficient per treatment in the order of the rows, adding up to 0 (Control vs rest: 3, -1, -1, -1).",
+              "one coefficient per treatment in the order of the rows, adding up to 0 (Control vs rest: 3, -1, -1, -1). For a "
+              "Latin square paste the values in field layout; the coefficients follow the first row of the treatment grid.",
          fields=[dict(name="data", label="Treatments x Replications", type="textarea", default=SAMPLE_CONTROL),
                  dict(name="contrasts", label="Contrasts, one per line", type="textarea", as_typed=True,
                       default="Control vs rest: 3, -1, -1, -1\nFYM vs fertilisers: 0, 2, -1, -1\nUrea vs NPK: 0, 0, 1, -1"),
@@ -1540,6 +1579,24 @@ def _text_blocks(text):
     return blocks
 
 
+def _character_blocks(text):
+    """The blocks of a table pasted once per character with its label column: every block starts with a line holding only
+    the character's name, or the blocks repeat the same heading row over the same row names. None for anything else, such as
+    one sheet with blank rows in it."""
+    blocks = _text_blocks(text)
+    if len(blocks) < 2:
+        return None
+    if all(_character_name(b) and len(_split(b[1])) > 2 for b in blocks):
+        return blocks
+    names = [[_split(ln)[0].strip().lower() for ln in b[1:]] for b in blocks]
+    head = [c.strip() for c in _split(blocks[0][0])]
+    same = all(b[0].strip() == blocks[0][0].strip() and sorted(n) == sorted(names[0]) for b, n in zip(blocks, names))
+    if same and len(head) > 2 and names[0] and all(names[0]) and len(set(names[0])) == len(names[0]) \
+            and any(not _is_number(c) for c in head):
+        return blocks
+    return None
+
+
 def _character_name(lines):
     """A block's own name: a first line holding one word or phrase and no numbers (e.g. 'Plant height')."""
     cells = [c.strip() for c in re.split(r"\t|,", lines[0]) if c.strip()]
@@ -1593,6 +1650,9 @@ def _accept_headings(m, run):
 
     def wrapped(f):
         if m.get("blocks") or (m.get("long") and not m.get("sheet")):
+            blocks = _character_blocks(f.get("data", "")) if m.get("long") else None
+            if blocks:
+                return _per_character(m, one, f, blocks)
             sheet = None
             if m.get("long"):
                 try:
@@ -1645,6 +1705,19 @@ def _accept_headings(m, run):
     return wrapped
 
 
+def _finite_only(m, run):
+    """Every analysis refuses an infinite or not-a-number value in its data and number boxes, before anything reads them."""
+    def checked(f):
+        for fd in m["fields"]:
+            v = str(f.get(fd["name"], "") or "")
+            if fd["type"] == "textarea":
+                reject_non_finite(v)
+            elif fd["type"] == "number" and _is_number(v) and not np.isfinite(float(v)):
+                raise ValueError(f"'{fd['label']}' contains '{v.strip()}', which is not a usable number. Enter an ordinary number.")
+        return run(f)
+    return checked
+
+
 for m_ in MODULES:
     if m_["id"] in MATCH_LABELS:
         m_["match_labels"] = True
@@ -1655,6 +1728,7 @@ for m_ in MODULES:
     if m_["id"] in NUMBER_LABELS:
         m_["run"] = (lambda run, word: lambda f: run(dict(f, data=_number_labels(f.get("data", ""), word))))(
             m_["run"], "Dose" if m_["id"] == "trend" else None)
+    m_["run"] = _finite_only(m_, m_["run"])
 
 BY_ID = {m["id"]: m for m in MODULES}
 

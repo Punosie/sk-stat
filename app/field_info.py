@@ -122,7 +122,8 @@ MODULE_FIELD_INFO = {
                         "the values.",
     ("contrasts", "contrasts"): "One contrast per line: a name, a colon and one coefficient per treatment in the order of the "
                                 "rows. The coefficients must add up to 0; use 0 for a treatment left out. Fractions such as 1/3 "
-                                "are allowed. For a Latin square the treatments are taken in alphabetical order.",
+                                "are allowed. For a Latin square the order is that of the first "
+                                "row of the treatment grid. The result writes every contrast out with the treatment names.",
     ("contrasts", "design"): "The design of the trial: CRD, RBD or Latin square. For a factorial paste the combinations as rows "
                              "and choose RBD or CRD.",
     ("contrasts", "trt"): "Used only for a Latin square: the treatment of every plot, in the same row and column positions as "

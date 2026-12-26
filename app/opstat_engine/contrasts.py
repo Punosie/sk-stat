@@ -12,7 +12,7 @@ from fractions import Fraction
 import numpy as np
 
 from . import designs
-from .common import CD_NOTE, Cd, Result, clean_ss, f_test, p_text
+from .common import CD_NOTE, Cd, Result, clean_ss, f_test, p_words
 from .compare import dunnett_crit, dunnett_pvalue
 
 DESIGN_NAME = {"crd": "CRD", "rbd": "RBD", "lsd": "Latin square", "factorial": "factorial in RBD",
@@ -61,7 +61,8 @@ def trial(design: str, data, names=None, trt=None, levels=None, factors=None, le
         base = designs.latin_square(data, trt or [], "none")
         names, code = designs._latin_layout(np.asarray(data, float), trt)
         Y = np.asarray(data, float)
-        groups = [Y[code == i] for i in range(len(names))]
+        first = list(dict.fromkeys(code.ravel().tolist()))        # treatments in the order of the first row of the grid
+        groups, names = [Y[code == i] for i in first], [names[i] for i in first]
     else:
         groups = [np.asarray(row, float) for row in data]
         names = designs.labels("T", len(groups), names)
@@ -77,7 +78,7 @@ def trial(design: str, data, names=None, trt=None, levels=None, factors=None, le
             lv = level_names or [[f"{fn[i]}{k + 1}" for k in range(n)] for i, n in enumerate(levels)]
         else:
             raise ValueError(f"Unknown design '{design}'.")
-    _different(names)
+    check_names(names)
     anova = base.raw_rows("ANOVA")
     p = next(r for r in anova if r[0] in ("Treatments", "Treatment combinations"))[5]
     at = next((i for i, s in enumerate(base.sections) if "ssumption" in (s.get("heading") or "")), None)
@@ -85,7 +86,8 @@ def trial(design: str, data, names=None, trt=None, levels=None, factors=None, le
     return Trial(design, list(names), groups, anova, checks, p, lv, fn)
 
 
-def _different(names):
+def check_names(names):
+    """Every treatment needs its own name."""
     twice = next((n for i, n in enumerate(names) if n in names[:i]), None)
     if twice is not None:
         raise ValueError(f"The treatment name '{twice}' occurs more than once. Give every treatment its own name; put the "
@@ -155,13 +157,13 @@ def dunnett(tr: Trial, control: str) -> Result:
             effects.append((f, p))
             crit.append(_dunnett_table(res, f"Comparison with the control: {f}", f, tr.levels[i], list(m + centre),
                                        np.full(dims[i], r * len(z) / dims[i]), int(pos[i]), err, p))
-    ns = [f"{n} (p = {p_text(p)})" for n, p in effects if p >= 0.05]
+    ns = [f"{n} ({p_words(p)})" for n, p in effects if p >= 0.05]
     if ns or any(p >= 0.01 for _, p in effects):
         res.note(CD_NOTE.split(". ")[0] + ". " + (f"Not significant at 5%: {', '.join(ns)}. " if ns else "")
                  + "The adjusted p values are given in every case, because Dunnett's test controls the error rate by itself.", "NS")
     res.table("Dunnett critical values (two-sided)", ["Comparison", "Treatments compared", "d (5%)", "d (1%)"], crit)
-    res.note("A treatment differs from the control when its adjusted p is below 0.05, which is the same as a difference larger "
-             "than the critical difference d × SE(d). The adjusted p allows for all the comparisons in the table (exact "
+    res.note("A treatment differs from the control when its adjusted p is below 0.05. The critical difference is d × SE(d); where "
+             "it is given, a larger difference is significant. The adjusted p allows for all the comparisons in the table (exact "
              "two-sided Dunnett, 1955, with the error mean square and degrees of freedom of the ANOVA above). Treatments are "
              "not compared with each other.")
     return res
@@ -198,6 +200,16 @@ def parse_contrasts(text: str, names: list[str]) -> list[tuple[str, list[Fractio
     if not out:
         raise ValueError("Enter at least one contrast, e.g. Control vs rest: 3, -1, -1, -1 (one coefficient per treatment).")
     return out
+
+
+def written_out(coef, names) -> str:
+    """3, -1, -1 -> '3 × Control − FYM − Urea'."""
+    text = ""
+    for c, n in zip(coef, names):
+        if c:
+            size = "" if abs(c) == 1 else f"{abs(c)} × "
+            text += (" − " if c < 0 else " + ") + size + n if text else ("−" if c < 0 else "") + size + n
+    return text
 
 
 def _contrast(c, z, reps, mse):
@@ -243,6 +255,11 @@ def contrasts(tr: Trial, text: str) -> Result:
     res.table("Treatment means and coefficients", ["Treatment", "Replications", "Mean"] + [n for n, _ in given],
               [[n, int(r), m] + [float(f[i]) for _, f in given]
                for i, (n, r, m) in enumerate(zip(tr.names, reps, tr.means))])
+    res.table("What each contrast compares", ["Contrast", "Coefficients with the treatment names"],
+              [[n, written_out(c, tr.names)] for n, c in given])
+    if tr.design == "lsd":
+        res.note(f"The coefficients were taken in the order of the first row of the treatment grid: {', '.join(tr.names)}.",
+                 "Order of the treatments")
     if len(given) == 1:
         res.note(f"One contrast with 1 df, tested against the error mean square on {dfe} df.")
     elif clash:
@@ -288,26 +305,38 @@ def _tidy(c):
     return c / abs(c).max()
 
 
+def are_codes(values) -> bool:
+    """1, 2, 3 ... or 0, 1, 2 ... in any order: level numbers, not doses."""
+    return len(values) > 1 and sorted(values) in (list(range(len(values))), list(range(1, len(values) + 1)))
+
+
+def typed_doses(typed: str) -> list[float]:
+    out = []
+    for tok in re.split(r"[,;\s]+", str(typed).strip(" \t\r\n,;")):
+        try:
+            out.append(float(tok))
+        except ValueError:
+            raise ValueError(f"Doses: '{tok}' is not a number. Type the doses separated by commas, e.g. 0, 40, 80, 120.") from None
+    return out
+
+
 def doses_of(labels_: list[str], typed: str | None) -> list[float]:
     """The dose of every treatment: typed by the user, or the number inside each treatment label (N40, 40 kg)."""
     found = [re.findall(r"(?:(?<![\w.])-)?\d+(?:\.\d+)?", str(x)) for x in labels_]
     read = [float(f[0]) for f in found] if all(len(f) == 1 for f in found) else None
     bare = read is not None and all(re.fullmatch(r"(dose\s+)?-?\d+(\.\d+)?", str(x).strip(), re.I) for x in labels_)
+    codes = read is not None and are_codes(read)
     if str(typed or "").strip():
-        out = []
-        for tok in re.split(r"[,;\s]+", str(typed).strip(" \t,;")):
-            try:
-                out.append(float(tok))
-            except ValueError:
-                raise ValueError(f"Doses: '{tok}' is not a number. Type the doses separated by commas, e.g. 0, 40, 80, 120.") from None
+        out = typed_doses(typed)
         if len(out) != len(labels_):
             raise ValueError(f"{len(out)} doses were typed but the data has {len(labels_)} treatments (rows). Give one dose per "
                              "row, in the order of the rows.")
-        if bare and read != out:
+        if bare and not codes and read != out:
             raise ValueError("The doses typed are not the same as the doses in the first column of the data. Correct them, or "
                              "leave the Doses box empty to use the ones in the data.")
-    elif read is None or (not bare and sorted(read) == list(range(1, len(read) + 1))):
-        raise ValueError("Type the dose of each treatment in the Doses box, separated by commas in the order of the rows, "
+    elif read is None or codes:
+        why = (f"The rows are labelled {', '.join(map(str, labels_[:3]))} ..., which look like level numbers and not doses. " if codes else "")
+        raise ValueError(why + "Type the dose of each treatment in the Doses box, separated by commas in the order of the rows, "
                          "e.g. 0, 40, 80, 120.")
     else:
         out = read
@@ -365,14 +394,14 @@ def dose_trend(tr: Trial, doses: list[float], xname: str = "Dose") -> Result:
     else:
         f = fits[top]
         eq = f"y = {f[1]:.10g} " + " ".join(f"{_signed(f[2 + j])}{t}" for j, t in enumerate(("x", "x²", "x³")[:top + 1]))
-        text = f"The highest significant trend is {names[top].lower()} (p = {p_text(ps[top])}): {eq}, for doses from {x[0]:g} to {x[-1]:g}."
+        text = f"The highest significant trend is {names[top].lower()} ({p_words(ps[top])}): {eq}, for doses from {x[0]:g} to {x[-1]:g}."
         if top == 1:
             best = -f[2] / (2 * f[3])
             if x[0] < best < x[-1]:
                 res.data("turning_point", best)
                 text += f" The fitted curve has its {'highest' if f[3] < 0 else 'lowest'} point at a dose of {best:.4g}."
         if f[8] is not None and f[8] < 0.05:
-            text += (f" The lack of fit is still significant (p = {p_text(f[8])}), so this equation does not describe all the "
+            text += (f" The lack of fit is still significant ({p_words(f[8])}), so this equation does not describe all the "
                      "differences between the doses.")
         res.note(text, "Trend")
     res.note("The treatment sum of squares is split into trends of 1 df each, tested against the error mean square of the ANOVA. "

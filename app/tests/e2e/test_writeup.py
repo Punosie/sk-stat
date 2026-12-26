@@ -47,3 +47,16 @@ def test_writeup_after_crd_rbd_and_back_uses_the_crd_numbers(app_page):
     expect(box).to_contain_text("completely randomized design (CRD)")
     expect(box).not_to_contain_text("randomized block design (RBD)")
     expect(box).to_contain_text("3 treatments")
+
+
+@pytest.mark.parametrize("mid,said", [("dunnett", "Dunnett's two-sided test"), ("contrasts", "The contrast Control vs rest was highly significant"),
+                                      ("trend", "cubic equation"), ("ancova", "After adjustment for Plant stand"),
+                                      ("repeated", "treatment × time interaction"), ("lattice", "alpha lattice"),
+                                      ("ammi", "AMMI stability value"), ("gge", "which-won-where")])
+def test_writeup_of_the_newer_analyses(app_page, mid, said):
+    _open(app_page, mid)
+    app_page.locator("#runBtn").click()
+    expect(app_page.locator("#out h2")).not_to_be_empty()
+    app_page.locator('#out [data-act="writeup"]').click()
+    expect(app_page.locator("#writeupText")).to_contain_text(said)
+    expect(app_page.locator("#writeup")).to_contain_text("Verify these results")

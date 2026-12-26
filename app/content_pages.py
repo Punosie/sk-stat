@@ -99,6 +99,12 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.9.0", "26 December 2026", [
+        "The write-up (draft results, methods and references) is now available for Dunnett's test, contrasts, dose trend, "
+        "ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",
+        "Write-ups judge significance from the unrounded p value. Before this, a p just below 0.05 that is shown as 0.05 "
+        "was described as not significant.",
+    ]),
     ("0.8.0", "26 December 2026", [
         "Eight new analyses: Dunnett's test against a control, treatment contrasts, dose trends (linear, quadratic, cubic, "
         "also for unequal doses), ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",

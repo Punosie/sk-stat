@@ -24,7 +24,8 @@ const ICON = {
   template: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M10 9v11"/></svg>',
 };
 
-const WRITEUP_MODS = new Set(['crd', 'rbd', 'lsd', 'factorial', 'split', 'strip', 'splitsplit', 'missrbd', 'misslsd', 'multichar', 'thesis']);
+const WRITEUP_MODS = new Set(['crd', 'rbd', 'lsd', 'factorial', 'split', 'strip', 'splitsplit', 'missrbd', 'misslsd', 'multichar', 'thesis',
+  'dunnett', 'contrasts', 'trend', 'ancova', 'repeated', 'lattice', 'ammi', 'gge']);
 const state = { modules: [], current: null, lastResult: null, lastFields: null, upload: null, running: false, page: null };
 const TEMPLATE_GROUP = 'Data Sheet & Template';
 

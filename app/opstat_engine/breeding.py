@@ -11,7 +11,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import CD_NOTE, Cd, Result, f_test, labels, p_text, sig_mark
+from .common import CD_NOTE, Cd, Result, centred, f_test, labels, p_text, sig_mark
 from .designs import ANOVA_COLS, rbd_core
 
 
@@ -56,15 +56,16 @@ def eberhart_russell(envs: list[list[list[float]]], names: list[str] | None = No
     if sI2 <= 0:
         raise ValueError("Every environment has the same mean, so the environments cannot be ranked (the "
                          "environmental index is zero). Check the data.")
-    CF = Y.sum() ** 2 / (g * e)
-    tss = (Y ** 2).sum() - CF
-    gss = (Y.sum(axis=1) ** 2).sum() / e - CF
+    Z = centred(Y)
+    CF = Z.sum() ** 2 / (g * e)
+    tss = (Z ** 2).sum() - CF
+    gss = (Z.sum(axis=1) ** 2).sum() / e - CF
     env_ge = tss - gss
-    YI = Y @ I
+    YI = Z @ I
     b = YI / sI2
-    env_lin = (Y.sum(axis=0) @ I) ** 2 / sI2 / g
+    env_lin = (Z.sum(axis=0) @ I) ** 2 / sI2 / g
     ge_lin = (YI ** 2 / sI2).sum() - env_lin
-    dev = (Y ** 2).sum(axis=1) - Y.sum(axis=1) ** 2 / e - YI ** 2 / sI2     # Σ δ²ᵢⱼ per genotype
+    dev = (Z ** 2).sum(axis=1) - Z.sum(axis=1) ** 2 / e - YI ** 2 / sI2     # Σ δ²ᵢⱼ per genotype
     pooled_dev = dev.sum()
     df_pd = g * (e - 2)
     ms_pd = pooled_dev / df_pd

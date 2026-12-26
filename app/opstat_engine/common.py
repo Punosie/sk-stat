@@ -97,12 +97,20 @@ def fmt(v: Any, nd: int = 4):
     return v
 
 
+def centred(Y: np.ndarray) -> np.ndarray:
+    """Y minus its mean. Sums of squares do not change when a constant is taken off every value, but Σy² − CF loses
+    digits when the values are large and close together (yields of 1,000,000 ± 3), so every ANOVA works on this."""
+    Y = np.asarray(Y, float)
+    return Y - np.nanmean(Y)
+
+
 def clean_ss(ss: float, scale: float, raw: float = 0.0) -> float:
     """A sum of squares obtained by subtraction comes out as ±1e-13 when the true value is 0 (perfectly
     additive data); treat such rounding noise as 0 so square roots and F ratios stay meaningful. scale is the total
-    SS; raw is the uncorrected sum of y², which sets the rounding noise when the values are large and nearly equal.
+    SS; raw is the sum of y² of the data as entered: a value is stored to about 1 part in 1e16, so squared
+    deviations of centred data carry a noise of about 1e-29 × Σy².
     The rule has no absolute floor, so data recorded in very small units are not mistaken for noise."""
-    return 0.0 if abs(ss) <= max(1e-10 * abs(scale), 1e-14 * abs(raw)) else ss
+    return 0.0 if abs(ss) <= max(1e-10 * abs(scale), 1e-29 * abs(raw)) else ss
 
 
 class Cd(float):

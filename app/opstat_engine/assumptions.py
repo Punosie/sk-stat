@@ -33,6 +33,8 @@ def _safe(fn, *args, **kw):
             warnings.simplefilter("ignore")
             r = fn(*args, **kw)
         s, p = float(r[0]), float(r[1])
+        if np.isfinite(s) and s <= 0 and np.isnan(p):
+            p = 1.0                                    # equal variances: SciPy gives no p for a statistic of -1e-17
         return (s, p) if np.isfinite(s) and np.isfinite(p) else (float("nan"), float("nan"))
     except (ValueError, ZeroDivisionError, FloatingPointError):
         return float("nan"), float("nan")
@@ -66,12 +68,19 @@ def compute_checks(resid, groups, nonadditivity: tuple[float, float] | None = No
     """Rows [test, statistic, p, verdict] for residuals (any shape) and observations grouped by treatment."""
     resid = np.asarray(resid, float).ravel()
     groups = [np.asarray(g, float).ravel() for g in groups]
+    # differences this small are how the numbers are stored, not variation in the data
+    noise = 8 * np.finfo(float).eps * max((float(np.abs(g).max()) for g in groups if g.size), default=0.0)
     rows = []
     w, p = _safe(stats.shapiro, resid) if resid.size >= 3 else (float("nan"), float("nan"))
     rows.append(["Shapiro-Wilk W (normality of residuals)", w, p, _verdict(p)])
-    f, p = _safe(stats.levene, *groups, center="median") if len(groups) >= 2 else (float("nan"), float("nan"))
+    # with two replications both values are equally far from their median: Levene has nothing to compare
+    spread = [np.ptp(np.abs(g - np.median(g))) for g in groups if g.size]
+    if len(groups) >= 2 and max(spread, default=0.0) > noise:
+        f, p = _safe(stats.levene, *groups, center="median")
+    else:
+        f, p = float("nan"), float("nan")
     rows.append(["Levene F, median-centred (equal variances across treatments)", f, p, _verdict(p)])
-    if len(groups) >= 2 and all(len(g) >= 2 for g in groups):
+    if len(groups) >= 2 and all(len(g) >= 2 and np.ptp(g) > noise for g in groups):   # log(0) otherwise
         k, p = _safe(stats.bartlett, *groups)
     else:
         k, p = float("nan"), float("nan")
@@ -83,13 +92,13 @@ def compute_checks(resid, groups, nonadditivity: tuple[float, float] | None = No
 
 
 def add_assumption_checks(res: Result, resid, groups, nonadditivity=None, note: str | None = None) -> None:
-    """Insert the 'Assumption checks' table (and its note) right after the ANOVA table of `res`."""
+    """Insert the 'Assumption checks' table (and its note) right after the (pooled) ANOVA table of `res`."""
     rows = compute_checks(resid, groups, nonadditivity)
     before = len(res.sections)
     res.table(ASSUMPTION_HEADING, ASSUMPTION_COLS, rows)
     res.note((note + " " if note else "") + ASSUMPTION_NOTE)
     new = res.sections[before:]
     del res.sections[before:]
-    at = next((i for i, s in enumerate(res.sections) if s["type"] == "table" and s["heading"] == "ANOVA"), None)
+    at = next((i for i, s in enumerate(res.sections) if s["type"] == "table" and s["heading"] in ("ANOVA", "Pooled ANOVA")), None)
     at = len(res.sections) if at is None else at + 1
     res.sections[at:at] = new

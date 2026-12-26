@@ -6,6 +6,7 @@ import pytest
 import statsmodels.api as sm
 import statsmodels.formula.api as smf
 from opstat_engine import designs
+from opstat_engine.assumptions import compute_checks
 from scipy import stats
 
 TOL = 5e-5
@@ -98,6 +99,36 @@ def test_split_plot_checks_use_error_b_residuals():
     assert_rows(checks(res), expected(fit.resid.values, [r for r in M]))
 
 
+def test_strip_plot_checks_use_error_c_residuals():
+    rng = np.random.default_rng(11)
+    M = 20 + rng.normal(0, 1, (6, 4)) + np.arange(6)[:, None]
+    res = designs.strip_plot(M.tolist(), 2, 3)
+    df = pd.DataFrame([{"a": i // 3, "b": i % 3, "rep": j, "y": M[i, j]} for i in range(6) for j in range(4)])
+    fit = smf.ols("y ~ C(a) * C(b) + C(rep) + C(a):C(rep) + C(b):C(rep)", df).fit()
+    assert_rows(checks(res), expected(fit.resid.values, list(M)))
+
+
+def test_split_split_plot_checks_use_error_c_residuals():
+    rng = np.random.default_rng(12)
+    M = 20 + rng.normal(0, 1, (12, 3)) + np.arange(12)[:, None]
+    res = designs.split_split_plot(M.tolist(), 2, 3, 2)
+    df = pd.DataFrame([{"a": i // 6, "b": i // 2 % 3, "c": i % 2, "rep": j, "y": M[i, j]}
+                       for i in range(12) for j in range(3)])
+    fit = smf.ols("y ~ C(a) * C(b) * C(c) + C(a):C(b):C(rep)", df).fit()
+    assert_rows(checks(res), expected(fit.resid.values, list(M)))
+
+
+def test_pooled_rbd_checks_use_residuals_within_environments():
+    rng = np.random.default_rng(13)
+    M = 20 + rng.normal(0, 1, (3, 4, 3)) + np.arange(4)[None, :, None]
+    res = designs.pooled_rbd(M.tolist())
+    df = pd.DataFrame([{"e": e, "t": t, "rep": j, "y": M[e, t, j]} for e in range(3) for t in range(4) for j in range(3)])
+    fit = smf.ols("y ~ C(e) * C(t) + C(e):C(rep)", df).fit()
+    assert_rows(checks(res), expected(fit.resid.values, list(M.reshape(12, 3))))
+    heads = [s["heading"] for s in res.sections if s["type"] == "table"]
+    assert heads.index("Assumption checks") == heads.index("Pooled ANOVA") + 1
+
+
 def test_planted_outlier_and_heteroscedasticity_are_flagged():
     rng = np.random.default_rng(3)
     base = rng.normal(0, 0.3, size=(4, 5))
@@ -121,3 +152,22 @@ def test_well_behaved_data_is_ok_and_note_present():
 def test_constant_data_does_not_crash():
     res = designs.crd([[5, 5, 6], [7, 7, 7]])
     assert res.raw_rows("Assumption checks")
+
+
+@pytest.mark.parametrize("shift,scale", [(0, 1), (0.1, 0.1), (1e6, 0.1), (0, 1e-6)])
+def test_levene_is_not_available_with_two_replications(shift, scale):
+    """Both values are equally far from their median, so any F would be rounding noise."""
+    rng = np.random.default_rng(5)
+    for _ in range(50):
+        Y = shift + scale * rng.integers(20, 60, (5, 2)).astype(float)
+        assert compute_checks(Y - Y.mean(axis=1, keepdims=True), list(Y))[1][3] == "Not available"
+
+
+@pytest.mark.parametrize("shift,scale", [(0, 1), (0.1, 0.1), (1e6, 0.1)])
+def test_bartlett_is_not_available_with_a_constant_treatment(shift, scale):
+    rng = np.random.default_rng(6)
+    for r in (3, 7):
+        for _ in range(50):
+            Y = shift + scale * rng.integers(20, 60, (5, r)).astype(float)
+            Y[0] = Y[0, 0]
+            assert compute_checks(Y - Y.mean(axis=1, keepdims=True), list(Y))[2][3] == "Not available"

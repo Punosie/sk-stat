@@ -12,7 +12,7 @@ import math
 import numpy as np
 from scipy import stats
 
-from .common import Result, f_test, labels, sig_mark
+from .common import Result, centred, f_test, labels, sig_mark
 from .designs import ANOVA_COLS, _anova_rows, rbd_core
 
 K_SELECTION = {5: 2.06, 10: 1.76, 1: 2.64}  # selection differential (standardised)
@@ -23,6 +23,7 @@ def _mean_products(X: np.ndarray, Y: np.ndarray):
     """RBD analysis of covariance between traits X and Y (both t x r). Returns
     (MP_genotype, MP_error)."""
     t, r = X.shape
+    X, Y = centred(X), centred(Y)
     CF = X.sum() * Y.sum() / (t * r)
     rsp = (X.sum(axis=0) * Y.sum(axis=0)).sum() / t - CF
     gsp = (X.sum(axis=1) * Y.sum(axis=1)).sum() / r - CF
@@ -209,28 +210,31 @@ def line_tester(crosses: list[list[float]], l: int, t: int, parents: list[list[f
                              "replication columns, like the crosses box.")
         allG = np.vstack([Pm, C])
         core = rbd_core(allG)
+        Pz, Cz = Pm - allG.mean(), C - allG.mean()
         mse, dfe = core["mse"], core["dfe"]
         g = allG.shape[0]
-        CFp = Pm.sum() ** 2 / Pm.size
-        par_ss = (Pm.sum(axis=1) ** 2).sum() / r - CFp
-        CFc = C.sum() ** 2 / C.size
-        cross_ss = (C.sum(axis=1) ** 2).sum() / r - CFc
+        CFp = Pz.sum() ** 2 / Pm.size
+        par_ss = (Pz.sum(axis=1) ** 2).sum() / r - CFp
+        CFc = Cz.sum() ** 2 / C.size
+        cross_ss = (Cz.sum(axis=1) ** 2).sum() / r - CFc
         pvc_ss = core["trss"] - par_ss - cross_ss
-        Lp_ss = (Pm[:l].sum(axis=1) ** 2).sum() / r - Pm[:l].sum() ** 2 / Pm[:l].size if l > 1 else 0.0
-        Tp_ss = (Pm[l:].sum(axis=1) ** 2).sum() / r - Pm[l:].sum() ** 2 / Pm[l:].size if t > 1 else 0.0
+        Lp_ss = (Pz[:l].sum(axis=1) ** 2).sum() / r - Pz[:l].sum() ** 2 / Pm[:l].size if l > 1 else 0.0
+        Tp_ss = (Pz[l:].sum(axis=1) ** 2).sum() / r - Pz[l:].sum() ** 2 / Pm[l:].size if t > 1 else 0.0
         LvT_ss = par_ss - Lp_ss - Tp_ss
         rep_ss = core["rss"]
         total_ss, total_df = core["tss"], g * r - 1
     else:
         core = rbd_core(C)
+        Cz = centred(C)
         mse, dfe = core["mse"], core["dfe"]
         cross_ss = core["trss"]
         rep_ss = core["rss"]
         total_ss, total_df = core["tss"], l * t * r - 1
-        CFc = C.sum() ** 2 / C.size
+        CFc = Cz.sum() ** 2 / C.size
 
-    L_ss = (arr.sum(axis=(1, 2)) ** 2).sum() / (t * r) - CFc
-    T_ss = (arr.sum(axis=(0, 2)) ** 2).sum() / (l * r) - CFc
+    az = Cz.reshape(l, t, r)
+    L_ss = (az.sum(axis=(1, 2)) ** 2).sum() / (t * r) - CFc
+    T_ss = (az.sum(axis=(0, 2)) ** 2).sum() / (l * r) - CFc
     LT_ss = cross_ss - L_ss - T_ss
     dfL, dfT, dfLT = l - 1, t - 1, (l - 1) * (t - 1)
     MLT = LT_ss / dfLT
@@ -411,7 +415,7 @@ def diallel(entries: list[tuple[int, int, list[float]]], p: int, method: int = 2
     ymean = np.full((p, p), np.nan)
     for c in need:
         ymean[c] = vals[c].mean()
-    out = _griffing(ymean, p, method)
+    out = _griffing(centred(ymean), p, method)         # effects and SS are the same for centred means
     me = mse / r  # error mean square on the entry-mean basis
     df_g, df_s = p - 1, (p * (p - 1) // 2 if method in (1, 2) else p * (p - 3) // 2)
     rows = [("GCA", df_g, out["ss_g"], (me, dfe)), ("SCA", df_s, out["ss_s"], (me, dfe))]

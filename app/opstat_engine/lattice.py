@@ -33,6 +33,8 @@ _TRIAL = re.compile(r"^(location|site|place|year|season|environment|env|trial)s?
 
 
 def _role(heading: str) -> str | None:
+    if re.search(r"\d", heading):                       # 'Rep 1', 'Block 2': the label of a plot, not a heading
+        return None
     words = set(re.findall(r"[a-z]+", heading.lower()))
     if words & {"block", "blocks", "blk", "iblock", "blockno"}:
         return "Block"

@@ -342,7 +342,9 @@ def reject_non_finite(text: str) -> None:
             others = [r[j] for r in rows[1:] if j < len(r) and r[j].lower() not in MISSING_MARKS]
             words = sum(value(x) is None for x in others)
             numbers = sum(value(x) is not None and math.isfinite(value(x)) for x in others)
-            if re.search(r"\d", c) or words <= numbers:
+            # entry codes such as 12E405 read as infinite numbers: a column of words or of such codes holds names
+            codes = re.fullmatch(r"\d+E\d+", c) and not numbers and any(others)
+            if words <= numbers and not codes:
                 col, n = "", j + 1
                 while n > 0:
                     n, rem = divmod(n - 1, 26)

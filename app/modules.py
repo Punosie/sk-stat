@@ -494,6 +494,10 @@ def _control(s):
     return float(parts[0]), float(parts[1])
 
 
+# headings of replications without a digit: I, II, III; Rep I; Block A
+_REP_NAME = re.compile(r"^((r|rep|repl|replication|replicate|block|blk)[\s._-]*([ivx]+|[a-z])|[ivx]+)$", re.I)
+
+
 def _number_labels(text, word=None):
     """A first column of plain numbers under its own heading ("Nitrogen", then 0, 40, 80) names the rows. It is marked as
     'Nitrogen 0', 'Nitrogen 40' ... (or with the given word), so that it is not read as a replication. Sheets with one row
@@ -513,7 +517,8 @@ def _number_labels(text, word=None):
     rows = [[c.strip() for c in _split(ln)] for ln in text.replace("\r", "").split("\n") if ln.strip()]
     head = rows[0] if rows else []
     if len(rows) > 2 and len(head) > 2 and head[0] and not _is_number(head[0]) and not longform.is_rep_heading(head[0]) \
-            and not longform.REP_CODE.match(head[0]) and all(_is_number(r[0]) for r in rows[1:]):
+            and not longform.REP_CODE.match(head[0]) and not all(_REP_NAME.match(c) for c in head) \
+            and all(_is_number(r[0]) for r in rows[1:]):
         label = word or re.sub(r"[^A-Za-z ]", "", re.sub(r"\([^)]*\)", "", head[0])).strip() or "Dose"
         return "\n".join("\t".join(r) for r in [head] + [[f"{label} {r[0]}"] + r[1:] for r in rows[1:]])
     return text
@@ -1972,7 +1977,8 @@ def _finite_only(m, run):
         for fd in m["fields"]:
             v = str(f.get(fd["name"], "") or "")
             if fd["type"] == "textarea":
-                reject_non_finite(v)
+                if not _is_label_field(fd):
+                    reject_non_finite(v)
             elif fd["type"] == "number" and _is_number(v) and not np.isfinite(float(v)):
                 raise ValueError(f"'{fd['label']}' contains '{v.strip()}', which is not a usable number. Enter an ordinary number.")
         return run(f)
@@ -1982,7 +1988,7 @@ def _finite_only(m, run):
 for m_ in MODULES:
     if m_["id"] in MATCH_LABELS:
         m_["match_labels"] = True
-    if m_["id"] in OWN_HEADINGS:
+    if m_["id"] in OWN_HEADINGS | NUMBER_LABELS:
         m_["own_headings"] = True   # the page imports an uploaded file unchanged (no heading/label column cut)
     if not m_.get("raw") and m_["id"] not in OWN_HEADINGS and any(fd["type"] == "textarea" for fd in m_["fields"]):
         m_["run"] = _accept_headings(m_, m_["run"])

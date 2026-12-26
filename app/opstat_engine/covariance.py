@@ -25,12 +25,15 @@ from .common import (
     t_crit,
     to_number,
 )
-from .compare import cd_note, letters_from_significance, protect, protect_note
+from .compare import cd_note, letter_groups, letters_from_significance, protect, protect_note
 from .designs import ANOVA_COLS, SE_COLS, _anova_rows, _require_error, _se_cd_row, _weighted_row
 from .limits import check_cells, check_text_size
 from .longform import is_rep_heading
 
 _UNIT_HEAD = re.compile(r"^(plots?|plants?|pots?|trees?|subjects?|animals?|units?)(\s*(no|number|id|code)\.?)?$", re.I)
+
+_REP_CELL = re.compile(r"^(r|rep|repl|replication|replicate|block|blk)[\s._-]*(\d+|[ivx]+)$", re.I)
+PAIRWISE_UP_TO = 50          # more treatments than this: letters from the average SE(d), as in the lattice analysis
 
 
 # ---------------------------------------------------------------- reading one row per plot
@@ -46,6 +49,32 @@ class PlotRows:
     @property
     def n(self) -> np.ndarray:
         return np.bincount(self.trt, minlength=len(self.treatments))
+
+
+def _is_plot_heading(h: str) -> bool:
+    return is_rep_heading(h) or bool(_UNIT_HEAD.match(h))
+
+
+def _columns_swapped(head: list[str] | None, rows: list[list[str]], what: str, lay: str) -> bool:
+    """Is the replication in the first column and the treatment in the second? Stops when the second column cannot be a
+    replication, so that a measurement is never used as one."""
+    a, b = ([r[j] for r in rows if r[j]] for j in (0, 1))
+    if head:
+        if _is_plot_heading(head[1]):
+            return False
+        if _is_plot_heading(head[0]):
+            return True
+        where: dict[str, set[str]] = {}
+        for r in rows:
+            where.setdefault(r[1], set()).add(r[0])
+        if any(len(t) < 2 for t in where.values()):             # a replication holds several treatments
+            raise ValueError(f"The second column ({head[1] or 'no heading'}) does not look like a replication. {what} needs the "
+                             f"columns {lay}. Add a Replication column (in a CRD, number the plots of each treatment).")
+        return False
+    if a and b and all(_REP_CELL.match(c) for c in a) and not any(_REP_CELL.match(c) or c.isdigit() for c in b):
+        raise ValueError(f"The replications seem to be in the first column. {what} needs the columns {lay}. Change the order, or "
+                         "add a heading row with the words Treatment and Replication.")
+    return False
 
 
 def read_plots(text: str, what: str, n_values: int | None = None, rep_optional: bool = False) -> PlotRows:
@@ -73,11 +102,19 @@ def read_plots(text: str, what: str, n_values: int | None = None, rep_optional: 
             return c.lower() not in MISSING_MARKS
     first = rows[0] + [""] * (width - len(rows[0]))
     head = None
-    if any(text_cell(c) for c in first[lead:]) and len(rows) > 1 and not all(text_cell(c) for c in rows[1][lead:]) \
-            or (lead == 2 and (is_rep_heading(first[1]) or _UNIT_HEAD.match(first[1]))) \
+    # one word among the values of the first row is a typing error, reported below, not a heading row
+    if all(text_cell(c) for c in first[lead:]) and len(rows) > 1 and not all(text_cell(c) for c in rows[1][lead:]) \
+            or (lead == 2 and (_is_plot_heading(first[0]) or _is_plot_heading(first[1]))) \
             or (is_label_heading(first[0]) and text_cell(first[1]) and not re.search(r"\d", first[1])):
         head, rows = first, rows[1:]
     off = 2 if head else 1
+    if lead == 2:
+        rows = [r + [""] * (width - len(r)) for r in rows]
+        swapped = _columns_swapped(head, rows, what, lay)
+        if swapped:
+            rows = [[r[1], r[0]] + r[2:] for r in rows]
+            for k in range(1, len(rows)):                       # a replication written once for its group
+                rows[k][1] = rows[k][1] or rows[k - 1][1]
     trts, blks, trt, blk, Y, seen = [], [], [], [], [], {}
     last = ""
     for i, r in enumerate(rows):
@@ -239,7 +276,11 @@ def ancova(d: PlotRows, design: str = "crd") -> Result:
         sig[i][j] = sig[j][i] = abs(diff) >= t_crit(0.05, dfe) * sed
         pairs.append([f"{d.treatments[i]} vs {d.treatments[j]}", diff, sed, Cd(t_crit(0.05, dfe) * sed, p_t, 0.05),
                       Cd(t_crit(0.01, dfe) * sed, p_t, 0.01), 2 * float(stats.t.sf(abs(diff) / sed, dfe))])
-    tags = letters_from_significance(list(adj), sig)
+    sed = math.sqrt(sum(var) / len(var))
+    if t <= PAIRWISE_UP_TO:
+        tags = letters_from_significance(list(adj), sig)
+    else:                                           # pair-by-pair letters take minutes and become unreadable
+        tags = letter_groups(list(adj), lambda _: t_crit(0.05, dfe) * sed)
     rows = [[nm, int(k), a + gx, c + gy, m + gy, s, g] for nm, k, a, c, m, s, g in zip(d.treatments, n, xm, ym, adj, se, tags)]
     rows, ns = protect(rows, p_t, 6)
     res.table("Adjusted means", ["Treatment", "Replications", f"Mean {x_name}", f"Mean {y_name}", f"Adjusted mean {y_name}",
@@ -247,8 +288,9 @@ def ancova(d: PlotRows, design: str = "crd") -> Result:
     if ns:
         protect_note(res, p_t, "Adjusted treatment means")
     else:
-        res.note("Adjusted means sharing a common letter do not differ significantly at 5% (C.D. of each pair).")
-    sed = math.sqrt(sum(var) / len(var))
+        res.note("Adjusted means sharing a common letter do not differ significantly at 5% " + (
+            "(C.D. of each pair)." if t <= PAIRWISE_UP_TO else
+            f"(average C.D., used for the letters with more than {PAIRWISE_UP_TO} treatments; the exact C.D. of a pair is below)."))
     res.table("SE(d) and C.D. between adjusted means (average)", ["Comparison", "SE(d)", "C.D. (5%)", "C.D. (1%)", "Error df"],
               [["Adjusted treatment means", sed, Cd(t_crit(0.05, dfe) * sed, p_t, 0.05), Cd(t_crit(0.01, dfe) * sed, p_t, 0.01), dfe]])
     cd_note(res)

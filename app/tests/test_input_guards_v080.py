@@ -100,3 +100,76 @@ def test_gge_refuses_a_plot_list_without_headings_and_bare_years():
     assert named.raw("ss") == pytest.approx(run("gge", tsv(means)).raw("ss"), abs=1e-9)
     counts = [[int(v * 3) for v in row] for row in Y.mean(axis=2).T]       # whole-number means are ordinary data
     run("gge", tsv([[f"G{i}", *m] for i, m in enumerate(counts)]))
+
+
+# ---------------------------------------------------------------- code review of v0.8.0
+def example(mid):
+    return {fd["name"]: str(fd.get("default", "")) for fd in BY_ID[mid]["fields"]}
+
+
+@pytest.mark.parametrize("mid", ["ancova", "repeated"])
+def test_replication_column_first_is_the_same_analysis(mid):
+    f = example(mid)
+    d = rows(f["data"])
+    want = BY_ID[mid]["run"](f)
+    got = BY_ID[mid]["run"]({**f, "data": tsv([[r[1], r[0]] + r[2:] for r in d])})
+    assert [s["_raw"] for s in got.sections if s["type"] == "table"] == [s["_raw"] for s in want.sections if s["type"] == "table"]
+    bare = [[f"R{r[1]}" if r[1].isdigit() else r[1], r[0]] + r[2:] for r in d[1:]]
+    with pytest.raises(ValueError, match="first column"):
+        BY_ID[mid]["run"]({**f, "data": tsv(bare)})
+
+
+def test_repeated_measures_never_uses_the_first_time_as_replication():
+    rng = np.random.default_rng(2)
+    d = [["Treatment", "30 DAS", "60 DAS", "90 DAS", "120 DAS"]] + [
+        [f"T{i + 1}"] + [f"{10 * (j + 1) + i + rng.normal():.1f}" for j in range(4)] for i in range(3) for _ in range(4)]
+    with pytest.raises(ValueError, match="does not look like a replication"):
+        BY_ID["repeated"]["run"]({"data": tsv(d), "design": "crd"})
+
+
+def test_a_typing_error_in_the_first_plot_is_reported():
+    d = rows(example("ancova")["data"])[1:]
+    d[0][2] = "4O"
+    with pytest.raises(ValueError, match="4O"):
+        BY_ID["ancova"]["run"]({"data": tsv(d), "design": "crd"})
+
+
+@pytest.mark.parametrize("heads", [["I", "II", "III"], ["Rep I", "Rep II", "Rep III"], ["Rep A", "Rep B", "Rep C"]])
+def test_roman_replication_headings_keep_the_first_replication(heads):
+    vals = [["20.1", "21.4", "19.8"], ["25.2", "26.1", "24.7"], ["30.3", "29.5", "31.0"], ["22.8", "23.9", "22.1"]]
+    f = {**example("contrasts"), "names": "", "design": "rbd"}
+    a = BY_ID["contrasts"]["run"]({**f, "data": tsv([heads] + vals)})
+    b = BY_ID["contrasts"]["run"]({**f, "data": tsv(vals)})
+    assert a.raw_rows("ANOVA") == b.raw_rows("ANOVA") and a.raw_rows("ANOVA")[0][1] == 2
+
+
+def test_uploads_of_planned_comparisons_keep_their_headings():
+    assert all(BY_ID[m].get("own_headings") for m in ("dunnett", "contrasts", "trend"))
+
+
+def test_ancova_with_many_entries_is_quick():
+    import time
+    rng = np.random.default_rng(5)
+    d = [["Entry", "Replication", "Stand", "Yield"]] + [
+        [f"V{i + 1}", r + 1, f"{(x := rng.normal(50, 5)):.2f}", f"{20 + i / 20 + .2 * x + r + rng.normal():.2f}"] for i in range(120) for r in range(3)]
+    t0 = time.perf_counter()
+    res = BY_ID["ancova"]["run"]({"data": tsv(d), "design": "rbd"})
+    assert time.perf_counter() - t0 < 10
+    assert any("average C.D., used for the letters" in s.get("text", "") for s in res.sections)
+
+
+def test_lattice_labels_such_as_rep_1_are_not_headings():
+    p = plots()
+    want = run("lattice", tsv(p))
+    got = run("lattice", tsv([(f"Rep {r}", f"Block {b}", g, y) for r, b, g, y in p]))
+    assert got.raw_rows("ANOVA") == want.raw_rows("ANOVA")
+
+
+def test_entry_codes_that_look_like_huge_numbers_are_names():
+    p = plots()
+    for swap in ({"V01": "12E405"}, {f"V{k:02}": f"{k}E405" for k in range(1, 13)}):
+        got = run("lattice", tsv([("Rep", "Block", "Genotype", "Yield")] + [(r, b, swap.get(g, g), y) for r, b, g, y in p]))
+        assert got.raw_rows("ANOVA")[-1][2] == pytest.approx(run("lattice", tsv(p)).raw_rows("ANOVA")[-1][2], abs=1e-9)
+        assert any("12E405" in str(c) for s in got.sections if s["type"] == "table" for x in s["rows"] for c in x)
+    with pytest.raises(ValueError, match="1e400"):
+        run("lattice", tsv([(r, b, g, "1e400" if i == 5 else y) for i, (r, b, g, y) in enumerate(p)]))

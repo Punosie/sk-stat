@@ -92,7 +92,7 @@ def test_interaction_chart_groups_bars_with_a_legend(app_page):
 def test_chart_export_includes_axis_error_bars_and_legend(app_page, tmp_path):
     open_and_run(app_page, "factorial")
     with app_page.expect_download() as dl:
-        app_page.locator("#out .sec").last.locator("[data-act=svg]").click()
+        app_page.locator("#out .sec [data-act=svg]").last.click()
     path = tmp_path / dl.value.suggested_filename
     dl.value.save_as(path)
     text = path.read_text(encoding="utf-8")

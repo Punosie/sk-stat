@@ -99,6 +99,16 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.10.0", "26 December 2026", [
+        "A new look built for reading numbers: a quiet page, ruled tables like the ones in a thesis, stronger contrast in "
+        "light and dark, and graph colours checked for colour-blind readers.",
+        "The home page starts from what you have (a trial, groups, breeding material or a plan) and shows a real worked "
+        "example, from the plots in the field to the finished table.",
+        "Type or paste your data into a table of cells, with undo and the cell to check outlined. The plain text box is one "
+        "click away, and is still the default on phones.",
+        "Results open with the answer, then ANOVA, means with their graph, C.D. and the checks. Exports keep their usual order.",
+        "Every analysis now says in one line what it is for, and the menu opens where you are.",
+    ]),
     ("0.8.0", "26 December 2026", [
         "Eight new analyses: Dunnett's test against a control, treatment contrasts, dose trends (linear, quadratic, cubic, "
         "also for unequal doses), ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",
@@ -317,8 +327,8 @@ class Content:
 
     def _open(self, mid: str, label: str | None = None) -> str:
         m = self.p.by_id[mid]
-        return (f'<p><a class="btn" href="/#{escape(mid)}">{escape(label or "Open " + m["name"] + " in SK Stat")} →</a> '
-                '<span class="seo-free">Free · no login · nothing stored on our servers</span></p>')
+        return (f'<p><a class="btn" href="/#{escape(mid)}">{escape(label or "Open " + m["name"] + " in SK Stat")}</a> '
+                '<span class="seo-free">Free, no login, nothing stored on our servers</span></p>')
 
     def _links(self, ids: list[str], heading: str = "Related analyses") -> str:
         items = [f'<a href="/analyses/{i}">{escape(self.p.by_id[i]["name"])}</a>' for i in ids if i in self.p.by_id]
@@ -338,7 +348,7 @@ class Content:
 
     # ---- about, contact, cite, validation, changelog
     def about(self) -> str:
-        body = f"""<p class="seo-kicker">About</p><h1>About SK Stat</h1>
+        body = f"""<h1>About SK Stat</h1>
 <p class="seo-lead seo-answer">SK Stat is a free statistics web app for agricultural and life-science research, made by {AUTHORS[0]} and {AUTHORS[1]}
 as a personal, non-commercial project. It offers {self.n} analyses: field designs with SE(m), C.D. and C.V., plant breeding statistics, common tests and graphs. There is no login, and your data is not stored.</p>
 <h2>What it is for</h2>
@@ -353,13 +363,13 @@ SK Stat puts them in one free browser tool that accepts what you already have (a
 <p>SK Stat is made by {AUTHORS[0]} and {AUTHORS[1]}. It is independent: it is not affiliated with GraphPad, IBM or any other tool it mentions. If you are choosing between tools, see <a href="/compare/graphpad-prism-alternative">SK Stat or GraphPad Prism</a> and <a href="/compare/free-spss-alternative">SK Stat or SPSS</a>.</p>
 <h2>Get in touch</h2>
 <p>Questions, bug reports and feature requests are welcome: see <a href="/contact">Contact</a>.</p>
-<p><a class="btn" href="/">Open SK Stat →</a> <a href="/guides">Read the guides</a></p>"""
+<p><a class="btn" href="/">Open SK Stat</a> <a href="/guides">Read the guides</a></p>"""
         return self.p._page("/about", "About SK Stat: Free Statistics for Agri Research",
                             "SK Stat is a free, no-login statistics app for agricultural and life-science research, made as a personal non-commercial project by Shubhankar and Shashank Kaushik.",
                             body, [("Home", "/"), ("About", None)], "")
 
     def contact(self) -> str:
-        body = f"""<p class="seo-kicker">Contact</p><h1>Contact SK Stat</h1>
+        body = f"""<h1>Contact SK Stat</h1>
 <p class="seo-lead seo-answer">The quickest way to reach us is the Feedback button inside the app. You can also write to
 <a href="mailto:{EMAIL}">{EMAIL}</a>. We read every message, but SK Stat is a personal project, so replies can take a few days.</p>
 <h2>Ways to reach us</h2>
@@ -381,7 +391,7 @@ If a result differs from another program, say which program and options, so that
         bib = (f"@misc{{skstat{year},\n  author       = {{Kaushik, Shubhankar and Kaushik, Shashank}},\n  title        = {{{{SK Stat}}: free statistics for agricultural research}},\n"
                f"  year         = {{{year}}},\n  version      = {{{v}}},\n  howpublished = {{\\url{{https://sk-stat.vercel.app}}}},\n  note         = {{Computer software, web application}}\n}}")
         refs = "".join(f"<tr><td>{escape(a)}</td><td>{b}</td></tr>" for a, b in CITE_REFS)
-        body = f"""<p class="seo-kicker">Cite</p><h1>How to cite SK Stat</h1>
+        body = f"""<h1>How to cite SK Stat</h1>
 <p class="seo-lead seo-answer">Cite SK Stat as software in the form below, with the version you used ({v}) and the date you ran your analysis. Also cite the original references of the statistical methods,
 and check important results independently before publishing: SK Stat is provided as is.</p>
 <h2>APA (7th edition)</h2><pre class="seo-cite">{apa}</pre>
@@ -402,7 +412,7 @@ Name the design, the error terms, the mean comparison test and the significance 
     def validation(self) -> str:
         rows = "".join(f"<tr><td>{escape(a)}</td><td>{escape(b)}</td><td>{escape(c)}</td><td>{escape(d)}</td><td><code>{escape(e)}</code></td></tr>"
                        for a, b, c, d, e in VALIDATION)
-        body = f"""<p class="seo-kicker">Validation</p><h1>How SK Stat results are checked</h1>
+        body = f"""<h1>How SK Stat results are checked</h1>
 <p class="seo-lead seo-answer">Each analysis is tested against an independent reference: R output, statsmodels or SciPy computations, or values printed in a textbook, using public datasets. The tests run automatically
 on every change. This lowers the chance of errors but is not a guarantee; results are provided as is, so verify important ones.</p>
 <h2>What is checked, and against what</h2>
@@ -430,7 +440,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
     def changelog(self) -> str:
         blocks = "".join(f'<h2>{escape(v)} <small class="seo-meta">· {escape(d)}</small></h2>' + _list([escape(i) for i in items])
                          for v, d, items in CHANGELOG)
-        body = f"""<p class="seo-kicker">Changelog</p><h1>SK Stat changelog</h1>
+        body = f"""<h1>SK Stat changelog</h1>
 <p class="seo-lead seo-answer">What changed in SK Stat, newest first. The engine version is shown in the app's API at <code>/api/version</code>; this build reports {escape(self.p.version)}.</p>{blocks}
 <p class="seo-meta">Dates for the 0.2.x entries come from the project's history; versions of individual releases within 0.2.x are not itemised.</p>"""
         return self.p._page("/changelog", "SK Stat Changelog: New Features by Version",
@@ -448,7 +458,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
         ld = {"@context": "https://schema.org", "@type": "DefinedTermSet", "name": "SK Stat glossary", "url": self.p.site + "/glossary",
               "hasDefinedTerm": [{"@type": "DefinedTerm", "name": t, "description": plain(d), "url": f"{self.p.site}/glossary#{i}",
                                   "inDefinedTermSet": self.p.site + "/glossary"} for i, t, d, an in terms]}
-        body = f"""<p class="seo-kicker">Glossary</p><h1>Glossary of agricultural statistics terms</h1>
+        body = f"""<h1>Glossary of agricultural statistics terms</h1>
 <p class="seo-lead seo-answer">Definitions and formulas for the terms in SK Stat results: SE(m), SE(d), C.D., C.V., LSD, DMRT, Tukey HSD, weighted t and Satterthwaite degrees of freedom, heritability, GCV and PCV, GCA and SCA, and more.</p>
 <p class="seo-meta">{len(terms)} terms · <a href="/guides">step-by-step guides</a> · <a href="/analyses">all analyses</a></p>{items}"""
         desc = ("Plain definitions and formulas for SE(m), SE(d), C.D., C.V., LSD, DMRT, Tukey HSD, heritability, GCV, PCV, "
@@ -461,7 +471,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
     def guides_index(self) -> str:
         cards = "".join(f'<a class="seo-card" href="/guides/{g["slug"]}"><b>{escape(g["h1"])}</b><small>{escape(plain(g["intro"])[:150].rsplit(" ", 1)[0])}…</small></a>'
                         for g in GUIDES)
-        body = f"""<p class="seo-kicker">Guides</p><h1>Statistics guides for agricultural and life-science research</h1>
+        body = f"""<h1>Statistics guides for agricultural and life-science research</h1>
 <p class="seo-lead seo-answer">Step-by-step guides with formulas and worked examples whose numbers are computed by the SK Stat engine: critical difference, ANOVA by hand, transformations, heritability, Mann-Whitney, survival curves and more.</p>
 <div class="seo-grid">{cards}</div>
 <h2>See also</h2><ul><li><a href="/analyses">All {self.n} analyses</a></li><li><a href="/glossary">Glossary</a></li><li>Compare: <a href="/compare/graphpad-prism-alternative">SK Stat or GraphPad Prism</a> · <a href="/compare/free-spss-alternative">SK Stat or SPSS</a></li><li><a href="/faq">FAQ</a></li></ul>"""
@@ -470,7 +480,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
                             body, [("Home", "/"), ("Guides", None)], "")
 
     def guide(self, g: dict) -> str:
-        parts = [f'<p class="seo-kicker">Guide</p><h1>{escape(g["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(g["intro"])}</p>',
+        parts = [f'<h1>{escape(g["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(g["intro"])}</p>',
                  self._open(g["open"]), self._updated(),
                  "<h2>Steps</h2>" + _list(g["steps"], "ol")]
         if g.get("formulas"):
@@ -490,7 +500,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
             parts.append("<h2>Terms</h2>" + _list([f'<a href="/glossary#{i}">{escape(t)}</a>' for i, t, _, _ in terms]))
         others = [x for x in GUIDES if x["slug"] != g["slug"]][:6]
         parts.append('<h2>More guides</h2>' + _list([f'<a href="/guides/{x["slug"]}">{escape(x["h1"])}</a>' for x in others])
-                     + '<p><a href="/guides">All guides →</a></p>')
+                     + '<p><a href="/guides">All guides</a></p>')
         steps = [{"@type": "HowToStep", "position": i + 1, "name": plain(s)[:90], "text": plain(s)} for i, s in enumerate(g["steps"])]
         path = f"/guides/{g['slug']}"
         lds = [self._article_ld(path, g["h1"], g["desc"])]       # every guide is an article; how-to guides also carry HowTo
@@ -515,7 +525,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
     # ---- compare and use cases
     def comparison(self, c: dict) -> str:
         rows = "".join(f"<tr><td>{escape(a)}</td><td>{escape(b)}</td><td>{escape(o)}</td></tr>" for a, b, o in c["rows"])
-        parts = [f'<p class="seo-kicker">Compare</p><h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
+        parts = [f'<h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
                  self._open(c["open"], "Try SK Stat"), f'<p class="seo-meta">{escape(NOT_AFFILIATED.format(who=c["who"]))}</p>',
                  f"<h2>About {escape(c['other'])}</h2><p>{escape(c['about_other'])}</p>",
                  f'<h2>Feature comparison</h2><div class="seo-table"><table><thead><tr><th></th><th>SK Stat</th><th>{escape(c["other"])}</th></tr></thead><tbody>{rows}</tbody></table></div>'
@@ -532,7 +542,7 @@ on every change. This lowers the chance of errors but is not a guarantee; result
 
     def use_case(self, c: dict) -> str:
         secs = "".join(f"<h2>{escape(h)}</h2>" + _list(items) for h, items in c["sections"])
-        parts = [f'<p class="seo-kicker">Use case</p><h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
+        parts = [f'<h1>{escape(c["h1"])}</h1>', f'<p class="seo-lead seo-answer">{escape(c["intro"])}</p>',
                  self._open(c["open"], "Open SK Stat"), secs, "<h2>Questions</h2>" + _qa_html(c["qa"]),
                  self._links(c["analyses"], "Start with"),
                  '<p>See also: <a href="/guides">guides</a> · <a href="/validation">how results are checked</a> · <a href="/cite">how to cite SK Stat</a>'

@@ -26,6 +26,7 @@ from opstat_engine import (
     rsm,
     thesis,
 )
+from purposes import PURPOSE
 from opstat_engine.common import parse_blocks, parse_matrix, reject_non_finite, strip_headings, to_number
 
 METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
@@ -2101,6 +2102,7 @@ def catalog():
     for m in MODULES:
         entry = {k: v for k, v in m.items() if k != "run"}
         entry["keywords"] = KEYWORDS.get(m["id"], "")
+        entry["purpose"] = PURPOSE[m["id"]]
         entry["fields"] = [dict(fd, info=fd.get("info") or info_for(m, fd, NAMES_FROM.get(m["id"])),
                                 **({"option_info": options_for(fd)} if fd["type"] == "select" else {}))
                            for fd in m["fields"]]

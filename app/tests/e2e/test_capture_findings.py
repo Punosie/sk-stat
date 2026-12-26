@@ -15,7 +15,7 @@ def open_module(page, mid):
 
 def test_b1_analysis_opened_from_a_scrolled_home_starts_at_the_form(app_page):
     app_page.set_viewport_size(PHONE)
-    card = app_page.locator("#home .mod-card").last
+    card = app_page.locator("#home .index li a").last
     card.scroll_into_view_if_needed()
     assert app_page.evaluate("scrollY") > 500
     card.click()

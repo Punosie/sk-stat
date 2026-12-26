@@ -61,9 +61,9 @@ def test_search_filters_and_slash_focuses(app_page):
 def test_groups_start_collapsed_and_remember_expansion(app_page):
     open_module(app_page, "crd")                                          # the home page has no side menu
     groups = app_page.locator(".nav-group")
-    for i in range(groups.count()):
-        expect(groups.nth(i)).to_have_class(re.compile("collapsed"))        # all collapsed by default
-    expect(app_page.locator(".nav-group.current")).to_have_count(1)        # the open analysis's group is marked
+    expect(app_page.locator(".nav-group.current")).to_have_count(1)        # the open analysis's group is marked and open
+    expect(app_page.locator(".nav-group.current")).not_to_have_class(re.compile("collapsed"))
+    expect(app_page.locator(".nav-group.collapsed")).to_have_count(groups.count() - 1)      # all others start collapsed
     grp = groups.first
     grp.locator("> button").click()
     expect(grp).not_to_have_class(re.compile("collapsed"))
@@ -339,8 +339,11 @@ CONTRAST_JS = """() => {
   return {
     ink_bg: ratio('--ink', '--bg'), ink_surface: ratio('--ink', '--surface'), muted_surface: ratio('--muted', '--surface'),
     muted_bg: ratio('--muted', '--bg'), primary_btn: ratio('--primary-ink', '--primary'), primary_surface: ratio('--primary', '--surface'),
-    accent_soft: ratio('--accent', '--accent-soft'), accent_surface: ratio('--accent', '--surface'),
-    danger_soft: ratio('--danger', '--danger-soft'), sig_surface: ratio('--sig', '--surface'),
+    primary_bg: ratio('--primary', '--bg'), primary_soft: ratio('--primary', '--primary-soft'), primary_hover: ratio('--primary-ink', '--primary-hover'),
+    ink_mark: ratio('--ink', '--mark-soft'), mark_ink: ratio('--mark-ink', '--mark-soft'), muted_band: ratio('--muted', '--surface-3'),
+    top_bar: ratio('--on-canopy', '--canopy'), top_bar_link: ratio('--on-canopy-2', '--canopy-2'),
+    danger_soft: ratio('--danger', '--danger-soft'), sig_surface: ratio('--sig', '--surface'), sig_cell: ratio('--sig', '--sig-bg'),
+    controls: ['--border-strong', '--focus'].flatMap(n => [ratio(n, '--surface'), ratio(n, '--bg')]),
     series: ['--s1', '--s2', '--s3', '--s4', '--s5', '--s6'].map(n => ratio(n, '--surface')),
   };
 }"""
@@ -352,6 +355,7 @@ def test_theme_colours_meet_wcag_contrast(app_page, theme):
     r = app_page.evaluate(CONTRAST_JS)
     assert r["ink_bg"] >= 7 and r["ink_surface"] >= 7, r                     # body text: AAA
     assert min(r.pop("series")) >= 3, "graph series colours need 3:1 against the background (WCAG non-text)"
+    assert min(r.pop("controls")) >= 3, "control borders and the focus ring need 3:1"
     low = {k: round(v, 2) for k, v in r.items() if v < 4.5}
     assert not low, f"{theme}: pairs below WCAG AA 4.5:1 — {low}"
 

@@ -18,13 +18,13 @@
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{title}} — SK Stat">
 <meta name="twitter:image" content="{{site}}/static/og-image.png">
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#0d3b2a">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
-<link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/static/fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/SourceSans3.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/AnekLatin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/legal.css?v={{v}}">
 <script>
   try { const t = localStorage.getItem('opstat-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) {}
@@ -34,13 +34,15 @@
 </head>
 <body class="legal-body">
 <header class="legal-top">
-  <a class="legal-brand" href="/"><img src="/static/logo.svg?v={{v}}" width="26" height="26" alt="">SK Stat</a>
-  <a class="legal-back" href="/">← Back to the app</a>
+  <a class="legal-brand" translate="no" href="/"><img src="/static/logo.svg?v={{v}}" width="34" height="34" alt="">SK Stat</a>
+  <nav class="site-links" aria-label="Site">
+    <a href="/analyses">Analyses</a><a href="/#which-test">Which test?</a><a href="/guides">Guides</a><a href="/validation">Validation</a>
+  </nav>
+  <a class="legal-back" href="/">Open the app</a>
 </header>
 <main class="legal-wrap">
   <nav class="legal-nav" aria-label="Legal pages">{{nav}}</nav>
   <article class="legal-doc">
-    <p class="legal-kicker">Legal</p>
     <h1>{{title}}</h1>
     <p class="legal-date">Last updated: {{updated}}</p>
 {{body}}

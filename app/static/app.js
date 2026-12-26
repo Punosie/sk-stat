@@ -35,7 +35,7 @@ function applyTheme(mode) {
   if (mode === 'system') delete root.dataset.theme; else root.dataset.theme = mode;
   const btn = $('#themeBtn');
   btn.dataset.mode = mode;
-  const label = `Theme: ${mode}${mode === 'system' ? ' (follows your device)' : ''} — click to change`;
+  const label = `Theme: ${mode}${mode === 'system' ? ' (follows your device)' : ''}. Click to change`;
   btn.setAttribute('aria-label', label);
   btn.title = label;
 }
@@ -44,16 +44,14 @@ function cycleTheme() {
   // stored raw (not JSON) because the inline script in <head> reads it before first paint
   try { localStorage.setItem('opstat-theme', next); } catch (e) { /* private mode */ }
   applyTheme(next);
-  const tb = $('#themeBtn');
-  tb.classList.remove('spin');
-  void tb.offsetWidth;                   // restart the spin animation
-  tb.classList.add('spin');
   drawCharts(true);          // graphs embed theme colours so exported files look right
   toast(`Theme: ${next}`);
 }
 function savedTheme() {
   try { const t = localStorage.getItem('opstat-theme'); return THEMES.includes(t) ? t : 'system'; } catch (e) { return 'system'; }
 }
+
+const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
 /* ------------------------------------------------------------------ toast */
 let toastTimer;
@@ -67,7 +65,6 @@ function announce(msg) {
 
 function toast(msg, action = null, opts = {}) {
   const t = $('#toast');
-  t.classList.toggle('celebrate', !!opts.celebrate);
   t.textContent = msg;
   if (action) {
     const b = document.createElement('button');
@@ -122,24 +119,12 @@ function sproutLoader(label) {
     <span class="lt-anim">${esc(label)}</span><span class="lt-static">Working…</span></div>`;
 }
 
-/** One-shot sparkle beside the results heading the first time significant results appear in a session. */
-let sparkled = false;
-const reducedMotion = () => !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-function maybeSparkle() {
-  if (sparkled || reducedMotion() || !$('#out td.pval.sig1, #out td.pval.sig2, #out td.mark.sig1, #out td.mark.sig2')) return;
-  const h = $('#out .res-head h2');
-  if (!h) return;
-  sparkled = true;
-  const st = f => `<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0.500L9.800 6.200 15.500 8 9.800 9.800 8 15.500 6.200 9.800 0.500 8 6.200 6.200z" fill="${f}" stroke="#14532d" stroke-width="1.100" stroke-linejoin="round"/></svg>`;
-  h.insertAdjacentHTML('beforeend', `<span class="sparkle" aria-hidden="true"><i>${st('#b6f24a')}</i><i>${st('#ff5fa2')}</i><i>${st('#b6f24a')}</i></span>`);
-}
-
 /** "Thesis-ready" toast on the first export ever in this browser; later exports get the plain message. */
 const CELEBRATED_KEY = 'opstat-celebrated';
 function exportToast(msg) {
   if (store.get(CELEBRATED_KEY, false)) { toast(msg); return; }
   store.set(CELEBRATED_KEY, true);
-  toast(`Thesis-ready 🌱 ${msg}`, null, { celebrate: true });
+  toast(`Thesis-ready. ${msg}`, null, { celebrate: true });
 }
 
 /* ------------------------------------------------------------------ recents and local data */
@@ -164,6 +149,7 @@ function forgetMyData(btn) {
   btn.dataset.armed = '';
   btn.textContent = 'Forget my data';
   store.wipe('opstat-draft:');
+  store.wipe('opstat-draft-backup:');                         // inputs set aside when an example or a link was opened
   document.documentElement.classList.remove('has-drafts');
   store.del(RECENT_KEY);
   store.del(CELEBRATED_KEY);
@@ -172,6 +158,7 @@ function forgetMyData(btn) {
   clearTimeout(draftTimer);                                   // no pending save may re-create a draft
   if (state.current) {
     resetForm(state.current);
+    $$('textarea', $('#formCard')).forEach(DataGrid.forget);
     $('#draftSlot').innerHTML = '';
     $('#err').innerHTML = '';
     const out = $('#out');
@@ -190,7 +177,9 @@ function forgetMyData(btn) {
 function buildNav(filter = '') {
   const list = $('#navList');
   const q = filter.trim().toLowerCase();
-  const expanded = store.get('opstat-expanded', []);         // groups start collapsed
+  const expanded = store.get('opstat-expanded', []);         // groups start collapsed, except the one you are in
+  const here = g => (state.current && state.current.group === g) || state.page === 'section:' + g;
+  const open = g => !!q || (here(g) ? state.shut !== g : expanded.includes(g));
   const groups = new Map();
   state.modules.forEach(m => {
     if (m.group === TEMPLATE_GROUP) return;                    // pinned at the bottom of the menu instead
@@ -204,8 +193,8 @@ function buildNav(filter = '') {
     return i < 0 ? esc(s) : esc(s.slice(0, i)) + '<mark>' + esc(s.slice(i, i + q.length)) + '</mark>' + esc(s.slice(i + q.length));
   };
   list.innerHTML = [...groups].map(([g, mods]) => `
-    <div class="nav-group${!q && !expanded.includes(g) ? ' collapsed' : ''}${(state.current && state.current.group === g) || state.page === 'section:' + g ? ' current' : ''}" data-group="${esc(g)}">
-      <button type="button" aria-expanded="${!!q || expanded.includes(g)}">
+    <div class="nav-group${open(g) ? '' : ' collapsed'}${here(g) ? ' current' : ''}" data-group="${esc(g)}">
+      <button type="button" aria-expanded="${open(g)}">
         <span class="gname">${esc(g)}</span><span class="gmeta"><span class="count">${mods.length}</span>${ICON.chevron}</span>
       </button>
       <div class="nav-items">${mods.map(m => `
@@ -225,7 +214,9 @@ function buildNav(filter = '') {
 
 function toggleGroup(g) {
   const expanded = new Set(store.get('opstat-expanded', []));
-  expanded.has(g) ? expanded.delete(g) : expanded.add(g);
+  const isOpen = $$('.nav-group').some(x => x.dataset.group === g && !x.classList.contains('collapsed'));
+  if (isOpen) expanded.delete(g); else expanded.add(g);
+  if ($$('.nav-group.current').some(x => x.dataset.group === g)) state.shut = isOpen ? g : null;
   store.set('opstat-expanded', [...expanded]);
   buildNav($('#search').value);
 }
@@ -375,29 +366,6 @@ function enter(el) {
   el.classList.add('enter');
 }
 
-/** Fade sections and cards up as they scroll into view (immediately when motion is reduced). */
-function revealOnScroll(root, belowFoldOnly = false) {
-  const items = $$('.home-sec, .mod-card, .cat-card, .how li', root);
-  const still = !('IntersectionObserver' in window) || matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if (still && belowFoldOnly) return;
-  if (!belowFoldOnly) items.forEach((el, k) => { el.classList.add('reveal'); el.style.setProperty('--d', `${(k % 6) * 60}ms`); });
-  if (still) { items.forEach(el => el.classList.add('in')); return; }
-  // server-rendered page: never hide what is already on screen. The observer's first report says what is in view
-  // (without a forced layout read); only items still below the fold are hidden, to fade up when scrolled to.
-  const seen = new WeakSet();
-  const io = new IntersectionObserver(entries => entries.forEach(e => {
-    const firstLook = !seen.has(e.target);
-    seen.add(e.target);
-    if (belowFoldOnly && firstLook) {
-      if (e.isIntersecting) io.unobserve(e.target);
-      else e.target.classList.add('reveal');
-      return;
-    }
-    if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); }
-  }), { rootMargin: '0px 0px -40px 0px', threshold: 0.08 });
-  items.forEach(el => io.observe(el));
-}
-
 /** Graphs animate on their first draw only; later redraws (resize, rotate, theme) are instant. */
 function animateCharts(root) {
   $$('.chart', root).forEach(fig => fig.classList.add('anim'));
@@ -405,16 +373,6 @@ function animateCharts(root) {
 }
 
 /* ------------------------------------------------------------------ home (landing page) */
-const GROUP_ICON = {
-  'Data Sheet & Template': '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M4 14.5h16M10 9v11"/>',
-  'Basic Statistics': '<path d="M5 19V9M10 19V5M15 19v-7M20 19v-4"/>',
-  'Experimental Designs': '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
-  'Plant Breeding & Genetics': '<path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zM12 11c0-3 2-5 5-5 0 3-2 5-5 5z"/>',
-  'Non-parametric Tests': '<path d="M4 18h16M6 15l3-5 3 3 4-7 2 3"/>',
-  'Multivariate & Other': '<circle cx="8" cy="9" r="2.5"/><circle cx="16" cy="8" r="2"/><circle cx="12" cy="16" r="3"/>',
-  'Advanced Analysis & Graphs': '<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/>',
-  'Planning, Simulation & 3D': '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
-};
 const GROUP_DESC = {
   'Basic Statistics': 'Describe your data and run the everyday tests: t-tests, chi-square, correlation, regression and transformations.',
   'Experimental Designs': 'ANOVA for field and lab trials — CRD, RBD, Latin square, factorial, split and strip plots, pooled and augmented designs.',
@@ -426,11 +384,8 @@ const GROUP_DESC = {
 };
 const groupSlug = g => g.toLowerCase().replace(/&/g, 'and').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-const icon = g => `<svg viewBox="0 0 24 24" aria-hidden="true">${GROUP_ICON[g] || GROUP_ICON['Basic Statistics']}</svg>`;
-
 function moduleCard(m) {
-  return `<a class="mod-card" href="#${esc(m.id)}"><span class="mod-ic">${icon(m.group)}</span>
-    <span class="mod-txt"><b>${esc(m.name)}</b><small>${esc(m.desc.length > 120 ? m.desc.slice(0, 117) + '…' : m.desc)}</small></span></a>`;
+  return `<a class="mod-card" href="#${esc(m.id)}"><span class="mod-txt"><b>${esc(m.name)}</b><small>${esc(m.purpose)}</small></span></a>`;
 }
 
 /** The landing page as the server rendered it (server.py, home_page.py); restored on every later visit. */
@@ -456,9 +411,6 @@ function showHome() {
     $('#homeRecent', home).innerHTML = `<div class="mod-grid">${recent.slice(0, 6).map(moduleCard).join('')}</div>`;
   }
   home.hidden = false;
-  if (!first) enter(home);
-  revealOnScroll(home, first);
-  startHero();
   buildNav($('#search').value);
   if (!first) window.scrollTo(0, 0);
 }
@@ -475,20 +427,42 @@ function showSection(slug) {
   $('#formCard').hidden = true;
   $('#out').hidden = true;
   openNav(false);
-  const expanded = new Set(store.get('opstat-expanded', []));
-  expanded.add(g);
-  store.set('opstat-expanded', [...expanded]);
+  state.shut = null;
   buildNav($('#search').value);
   const mods = state.modules.filter(m => m.group === g);
   const home = $('#home');
   home.hidden = false;
   home.innerHTML = `<section class="card sec-page">
-      <p class="crumb">Section</p>
-      <h2 class="sec-page-title"><span class="cat-ic">${icon(g)}</span>${esc(g)}</h2>
+      <h2 class="sec-page-title">${esc(g)}</h2>
       <p class="desc">${esc(GROUP_DESC[g] || '')}</p>
       <div class="mod-grid">${mods.map(moduleCard).join('')}</div>
     </section>`;
-  enter(home);
+  window.scrollTo(0, 0);
+}
+
+/** '#start': the first choice, for someone who arrives with data and no analysis in mind. */
+function showStart() {
+  state.current = null;
+  state.lastResult = null;
+  state.page = 'start';
+  document.body.classList.remove('home');
+  document.title = 'Analyse my data — SK Stat';
+  $('#formCard').hidden = true;
+  $('#out').hidden = true;
+  openNav(false);
+  buildNav($('#search').value);
+  const home = $('#home');
+  home.onclick = null;
+  home.hidden = false;
+  const way = (href, title, text) => `<a class="wiz-opt" href="${href}"><b>${title}</b><small>${text}</small></a>`;
+  home.innerHTML = `<section class="card sec-page"><h2 class="sec-page-title">How would you like to start?</h2>
+    <p class="desc">You can change your mind at any point.</p>
+    <div class="wiz-opts start-opts">
+      ${way('#section/experimental-designs', 'I know my design', 'Pick it from the list: CRD, RBD, factorial, split plot and more.')}
+      ${way('#which-test', 'Help me choose', 'Answer up to three questions and get a recommended analysis.')}
+      ${way('#multichar', 'I have one sheet with many characters', 'Upload or paste the whole sheet. Every character is analysed as a CRD or RBD.')}
+      ${way('#rbd?example=1', 'Show me an example first', 'See the RBD example with its finished tables and graph.')}
+    </div></section>`;
   window.scrollTo(0, 0);
 }
 
@@ -603,12 +577,10 @@ function showWizard() {
   wiz.path = [];
   const home = $('#home');
   home.hidden = false;
-  home.innerHTML = `<section class="card sec-page wizard" id="wizard"><p class="crumb">Guide</p>
-    <h2 class="sec-page-title" id="wizTitle" tabindex="-1">Which test should I use?</h2>
+  home.innerHTML = `<section class="card sec-page wizard" id="wizard"><h2 class="sec-page-title" id="wizTitle" tabindex="-1">Which test should I use?</h2>
     <div id="wizBody"></div></section>`;
   home.onclick = wizClick;
   renderWizard(false);
-  enter(home);
   window.scrollTo(0, 0);
 }
 
@@ -627,15 +599,14 @@ function renderWizard(focus) {
   if (!body) return;
   const last = wiz.path[wiz.path.length - 1];
   const crumbs = wiz.path.length ? `<p class="wiz-trail">${wiz.path.map(p => esc(p.label)).join(' › ')}</p>` : '';
-  const back = wiz.path.length ? '<button type="button" class="btn ghost" data-wiz-back>← Back</button>' : '';
+  const back = wiz.path.length ? '<button type="button" class="btn ghost" data-wiz-back>Back</button>' : '';
   const stepNo = `Step ${Math.min(wiz.path.length + 1, 3)}`;
   if (last && last.rec) {
     const recs = last.rec.filter(([id]) => state.modules.some(m => m.id === id));   // skip ids the catalogue lacks
     body.innerHTML = `${crumbs}<h3 id="wizHead" tabindex="-1">${recs.length > 1 ? 'Recommended analyses' : 'Recommended analysis'}</h3>
       <div class="wiz-recs">${recs.map(([id, why]) => {
         const m = state.modules.find(x => x.id === id);
-        return `<a class="mod-card wiz-rec" href="#${esc(id)}"><span class="mod-ic">${icon(m.group)}</span>
-          <span class="mod-txt"><b>${esc(m.name)}</b><small>${esc(why)}</small></span></a>`;
+        return `<a class="mod-card wiz-rec" href="#${esc(id)}"><span class="mod-txt"><b>${esc(m.name)}</b><small>${esc(why)}</small></span></a>`;
       }).join('') || '<p class="muted">No matching analysis is available.</p>'}</div>
       <div class="wiz-nav">${back}<button type="button" class="btn ghost" data-wiz-reset>Start over</button></div>`;
   } else {
@@ -667,16 +638,14 @@ function showExamples() {
   const home = $('#home');
   home.onclick = null;
   home.hidden = false;
-  home.innerHTML = `<section class="card sec-page"><p class="crumb">Gallery</p>
-    <h2 class="sec-page-title">Example gallery</h2>
+  home.innerHTML = `<section class="card sec-page"><h2 class="sec-page-title">Example gallery</h2>
     <p class="desc">Every analysis comes with a worked example. Open one to see the data layout and the finished tables, then replace the numbers with your own.</p>
     ${groups.map(g => {
       const mods = state.modules.filter(m => m.group === g && hasExample(m));
       return mods.length ? `<h3 class="ex-group">${esc(g)}</h3><div class="ex-grid">${mods.map(m => `
-        <div class="ex-card"><b>${esc(m.name)}</b><small>${esc(m.desc.length > 110 ? m.desc.slice(0, 107) + '…' : m.desc)}</small>
+        <div class="ex-card"><b>${esc(m.name)}</b><small>${esc(m.purpose)}</small>
           <a class="btn ghost" href="#${esc(m.id)}?example=1" aria-label="Open example: ${esc(m.name)}">Open example</a></div>`).join('')}</div>` : '';
     }).join('')}</section>`;
-  enter(home);
   window.scrollTo(0, 0);
 }
 
@@ -798,7 +767,6 @@ async function showTemplate() {
   const kind = j => (j <= rep ? 'lab-col' : 'val-col');
   home.innerHTML = `
     <section class="card tpl-page">
-      <p class="crumb">Data template</p>
       <h2>The standard data sheet</h2>
       <p class="desc">One sheet layout for the designs and the thesis set (genetic parameters, correlations, path, D², stability, pooled): <b>one row per plot</b>, the factor columns first, then a
         <b>Replication</b> column, then one column per character. This is the layout GraphPad Prism imports as
@@ -834,107 +802,34 @@ async function showTemplate() {
         <tbody>${t.designs.map(d => `<tr>${d.map(v => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody>
       </table></div>
     </section>`;
-  enter(home);
   window.scrollTo(0, 0);
 }
 
-/* ---------- hero: a slowly turning 3D response surface (yield over two factors) with readouts ---------- */
-const hexRgb = h => { const m = /^#?([0-9a-f]{6})$/i.exec(String(h).trim()); const n = m ? parseInt(m[1], 16) : 0x1d7a3f; return [n >> 16, (n >> 8) & 255, n & 255]; };
-const mixRgb = (a, b, t) => a.map((v, i) => Math.round(v + (b[i] - v) * t));
-
-function startHero() {
-  const cv = $('#heroCanvas');
-  if (!cv) return;
-  const ctx = cv.getContext('2d');
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const N = 24;
-  // yield response: a broad optimum, a second smaller rise, falling off at high doses
-  const f = (x, y) => 0.62 * Math.exp(-((x - 0.22) ** 2 + (y + 0.12) ** 2) * 1.7)
-    + 0.22 * Math.exp(-((x + 0.55) ** 2 + (y - 0.5) ** 2) * 3.2) - 0.06 * (x * x + y * y);
-  let seed = 7;
-  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const obs = Array.from({ length: 26 }, () => { const x = rnd() * 2 - 1, y = rnd() * 2 - 1; return [x, y, f(x, y) + (rnd() - 0.5) * 0.16]; });
-  let colors = null, frame = 0, visible = true, raf = 0, W = 0, H = 0;
-  const readColors = () => {
-    const c = name => hexRgb(css(name));
-    colors = { low: c('--mesh-low'), mid: c('--s1'), high: c('--mesh-high'), ink: c('--ink'), muted: c('--muted') };
-  };
-  const size = r => {                         // r: the ResizeObserver's content box, so no forced layout read
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    W = r.width; H = r.height;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  };
-  let last = -1e9, started = false;           // the turning starts once the page has loaded (see go below)
-  const loop = () => { if (started && !still && visible) raf = requestAnimationFrame(draw); };
-  const draw = t => {
-    if (!cv.isConnected) { cancelAnimationFrame(raf); return; }
-    if (started && !still && t - last < 32) { loop(); return; }    // about 30 frames a second is plenty
-    last = t;
-    if (!W) { loop(); return; }                                    // not measured yet
-    if (!colors || frame++ % 45 === 0) readColors();
-    ctx.clearRect(0, 0, W, H);
-    const az = still ? 0.75 : 0.6 + t * 0.00012, el = 0.92, s = Math.min(W, H) * 0.42, cx = W / 2, cy = H * 0.58;
-    const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
-    const P = (x, y, z) => {                     // rotate about the vertical axis, tilt, then perspective
-      const xr = x * ca - y * sa, yr = x * sa + y * ca;
-      const yv = yr * ce - z * 1.35 * se, depth = yr * se + z * 1.35 * ce;
-      const k = 3.2 / (3.2 + yr * 0.9);
-      return [cx + xr * s * k, cy + yv * s * k * 0.62, depth, yr];
-    };
-    const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
-    // floor grid
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= 8; i++) {
-      const u = -1 + i / 4;
-      for (const [a0, b0, a1, b1] of [[u, -1, u, 1], [-1, u, 1, u]]) {
-        const p = P(a0, b0, -0.32), q = P(a1, b1, -0.32);
-        ctx.strokeStyle = rgba(colors.muted, 0.16);
-        ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke();
-      }
-    }
-    // surface wireframe, coloured by height, fainter at the back
-    const pt = (i, j) => { const x = -1 + 2 * i / N, y = -1 + 2 * j / N, z = f(x, y); return [P(x, y, z), z]; };
-    const grid = [];
-    for (let i = 0; i <= N; i++) { grid.push([]); for (let j = 0; j <= N; j++) grid[i].push(pt(i, j)); }
-    const seg = (A, B) => {
-      const z = (A[1] + B[1]) / 2, tz = Math.max(0, Math.min(1, (z + 0.05) / 0.62));
-      const col = tz < 0.55 ? mixRgb(colors.low, colors.mid, tz / 0.55) : mixRgb(colors.mid, colors.high, (tz - 0.55) / 0.45);
-      const back = (A[0][3] + B[0][3]) / 2;
-      ctx.strokeStyle = rgba(col, 0.25 + 0.55 * (1 - (back + 1) / 2));
-      ctx.beginPath(); ctx.moveTo(A[0][0], A[0][1]); ctx.lineTo(B[0][0], B[0][1]); ctx.stroke();
-    };
-    ctx.lineWidth = 1.15;
-    for (let i = 0; i <= N; i++) for (let j = 0; j < N; j++) { seg(grid[i][j], grid[i][j + 1]); seg(grid[j][i], grid[j + 1][i]); }
-    // observations: stems from the floor and points, like plots measured in the field
-    obs.forEach(([x, y, z]) => {
-      const p = P(x, y, z), q = P(x, y, -0.32);
-      ctx.strokeStyle = rgba(colors.muted, 0.22);
-      ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
-      ctx.fillStyle = rgba(colors.ink, 0.75);
-      ctx.beginPath(); ctx.arc(p[0], p[1], 2.2, 0, 7); ctx.fill();
-    });
-    // the optimum glows
-    const o = P(0.22, -0.12, f(0.22, -0.12)), pulse = still ? 1 : 1 + 0.25 * Math.sin(t / 420);
-    const g = ctx.createRadialGradient(o[0], o[1], 0, o[0], o[1], 18 * pulse);
-    g.addColorStop(0, rgba(colors.high, 0.95)); g.addColorStop(0.35, rgba(colors.high, 0.35)); g.addColorStop(1, rgba(colors.high, 0));
-    ctx.fillStyle = g;
-    ctx.beginPath(); ctx.arc(o[0], o[1], 18 * pulse, 0, 7); ctx.fill();
-    ctx.fillStyle = rgba(colors.high, 1);
-    ctx.beginPath(); ctx.arc(o[0], o[1], 3.4, 0, 7); ctx.fill();
-    loop();
-  };
-  // a still first frame as soon as the canvas has a size; redraw on resize when not animating
-  new ResizeObserver(([e]) => { size(e.contentRect); if (!started || still || !visible) draw(performance.now()); }).observe(cv);
-  new IntersectionObserver(([e]) => {
-    visible = e.isIntersecting;
-    cancelAnimationFrame(raf);
-    loop();
-  }).observe(cv);
-  const go = () => { started = true; cancelAnimationFrame(raf); loop(); };
-  const idle = f => (window.requestIdleCallback ? requestIdleCallback(f, { timeout: 1500 }) : setTimeout(f, 200));
-  if (document.readyState === 'complete') go();
-  else window.addEventListener('load', () => idle(go), { once: true });
+/* ---------- hero: the field plan. Point at, tap or focus a treatment to see its plots and its mean together ---------- */
+function planShow(t) {
+  const plan = $('#plan');
+  if (!plan) return;
+  const on = t || plan.dataset.pin || '';
+  plan.classList.toggle('on', !!on);
+  $$('.plot', plan).forEach(p => p.classList.toggle('lit', p.dataset.t === on));
+  $$('.plan-means button', plan).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.t === on)));
+  const btn = on && $(`.plan-means button[data-t="${on}"]`, plan);
+  const say = (btn || $('#planSay')).dataset.say;
+  if ($('#planSay').textContent !== say) $('#planSay').textContent = say;
+}
+function bindPlan(home) {
+  const at = e => (e.target.closest ? e.target.closest('#plan [data-t]') : null);
+  home.addEventListener('pointerover', e => { if (e.pointerType !== 'touch' && $('#plan')) planShow(at(e) ? at(e).dataset.t : ''); });
+  home.addEventListener('pointerleave', () => planShow(''));
+  home.addEventListener('focusin', e => { if (at(e) && e.target.matches(':focus-visible')) planShow(at(e).dataset.t); });
+  home.addEventListener('focusout', e => { if (at(e)) planShow(''); });
+  home.addEventListener('click', e => {
+    const el = at(e);
+    if (!el) return;
+    const plan = $('#plan');
+    plan.dataset.pin = plan.dataset.pin === el.dataset.t ? '' : el.dataset.t;
+    planShow('');
+  });
 }
 
 /* ------------------------------------------------------------------ search
@@ -960,7 +855,7 @@ const requestLink = q => `<button type="button" class="link-btn" data-request="$
 function searchScore(m, q) {
   const fq = foldText(q);
   if (!fq) return 1;
-  const hay = m._hay || (m._hay = foldText(`${m.name} ${m.group} ${m.desc} ${m.id} ${m.keywords || ''}`));
+  const hay = m._hay || (m._hay = foldText(`${m.name} ${m.group} ${m.desc} ${m.purpose} ${m.id} ${m.keywords || ''}`));
   const compactHay = m._compact || (m._compact = hay.replace(/ /g, ''));
   const words = m._words || (m._words = hay.split(' '));
   if (foldText(m.name).includes(fq)) return 4;
@@ -991,32 +886,37 @@ function homeSearch(q) {
 
 function select(id, { push = true, restore = true } = {}) {
   const m = state.modules.find(x => x.id === id) || state.modules[0];
+  if (!state.current || state.current.group !== m.group) state.shut = null;
   state.current = m;
   state.page = null;
   document.body.classList.remove('home');
   $('#home').hidden = true;
   $('#formCard').hidden = false;
-  enter($('#formCard'));
   if (push && hashId() !== m.id) history.pushState(null, '', '#' + m.id);   // Back returns to the previous page
   document.title = `${m.name} — SK Stat`;
   const big = m.fields.filter(f => f.type === 'textarea');
   const small = m.fields.filter(f => f.type !== 'textarea');
   touchRecent(m.id);
   const draft = store.get(draftKey(m.id));
-  $('#formCard').innerHTML = `
-    <p class="crumb">${esc(m.group)}</p>
-    <h2>${esc(m.name)}</h2>
-    <p class="desc">${esc(m.desc)}</p>
-    ${m.help ? helpBox(m.help) : ''}
-    <div id="draftSlot"></div>
-    <div class="example-note" id="exampleNote" hidden>${ICON.example}<span><b>Example data.</b> Paste yours to replace it, or press ${esc(verb(m)[0])} to see how the results look.</span>
-      <button type="button" class="mini" data-act="own-data">Start with my data</button></div>
-    <form id="modForm" novalidate>
-      ${big.map(fieldHTML).join('')}
-      ${small.length ? `<div class="row">${small.map(fieldHTML).join('')}</div>` : ''}
-      <div class="actions">
+  const runBtn = `<div class="actions">
         <button type="submit" class="btn" id="runBtn">${ICON.play}<span>${esc(verb(m)[0])}</span></button>
         <span class="hint kbd-hint">or press <kbd>Ctrl</kbd> + <kbd>Enter</kbd></span>
+      </div>`;
+  const steps = [big.length && ['data', 'Data'], small.length && ['options', 'Options'], ['results', 'Results']].filter(Boolean);
+  $('#formCard').innerHTML = `
+    <p class="crumb"><a href="#section/${groupSlug(m.group)}">${esc(m.group)}</a></p>
+    <h2>${esc(m.name)}</h2>
+    <p class="desc">${esc(m.purpose)}</p>
+    <ol class="stepper" aria-label="Steps">${steps.map(([k, label], i) =>
+      `<li><button type="button" data-step="${k}"${k === 'results' ? ' disabled' : ''}><i>${i + 1}</i>${label}</button></li>`).join('')}</ol>
+    ${helpBox(m)}
+    <div id="draftSlot"></div>
+    <div class="example-note" id="exampleNote" hidden><span><b>Example data.</b> Paste yours over it, or press ${esc(verb(m)[0])} to see how the results look.</span>
+      <button type="button" class="mini" data-act="own-data">Use my own data</button></div>
+    <form id="modForm" novalidate>
+      <div class="form-grid${big.length && small.length ? '' : ' solo'}">
+        ${big.length ? `<div class="form-data"><h3 class="sr-only" id="stepData" tabindex="-1">Data</h3>${big.map(fieldHTML).join('')}${small.length ? '' : runBtn}</div>` : ''}
+        ${small.length ? `<div class="form-opts"><h3 id="stepOptions" tabindex="-1">Options</h3><div class="row">${small.map(fieldHTML).join('')}</div>${runBtn}</div>` : ''}
       </div>
       <div id="err"></div>
       <p class="drafts-note">Your inputs are saved as a draft in this browser only. On a shared or lab computer, use
@@ -1025,6 +925,7 @@ function select(id, { push = true, restore = true } = {}) {
     <input type="file" id="fileInput" aria-label="Upload data file" accept=".csv,.tsv,.txt,.tab,.dat,.xlsx,.xlsm,text/csv,text/plain" hidden>`;
   setValues(draft || defaults(m));
   if (draft) showDraftPill();
+  big.filter(f => !isLabelField(f) && f.name !== 'contrasts').forEach(f => DataGrid.mount($('#f_' + f.name), f.label));
   $$('textarea', $('#formCard')).forEach(updateStatus);
   $('#out').hidden = true;
   state.lastResult = null;
@@ -1291,6 +1192,8 @@ function saveDraft() {
 
 /** Live description of what was pasted, so layout mistakes show up before Analyse. */
 function updateStatus(ta) {
+  DataGrid.sync(ta);
+  DataGrid.mark(ta, null);
   if (ta.id === 'f_data') queueRowPreview();
   showExampleNote();
   queueDataPreview(ta);
@@ -1299,7 +1202,8 @@ function updateStatus(ta) {
   const f = state.current.fields.find(x => 'f_' + x.name === ta.id);
   const text = ta.value.replace(/\r/g, '');
   st.classList.remove('bad');
-  if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here. Typing? Separate values with Tab, a space or a comma (Esc, then Tab, leaves the box).'; return; }
+  if (!text.trim()) { st.textContent = DataGrid.isOn(ta) ? 'Empty. Paste from Excel, upload a file, drop one here, or type into the cells.'
+    : 'Empty. Paste from Excel, upload a file, or drop one here. Typing? Separate values with Tab, a space or a comma (Esc, then Tab, leaves the box).'; return; }
   const lines = text.replace(/^\n+|\n+$/g, '').split('\n');
   const blocks = [], starts = [];                    // starts: the line each block begins on, however many blank lines part them
   let cur = [];
@@ -1376,6 +1280,12 @@ function dataPreview(ta, message = '') {
   let box = $('#' + ta.id + '_pv');
   const text = ta.value.replace(/\r/g, '').replace(/^\n+|\s+$/g, '');
   const bad = namedCell(message) || (st.classList.contains('bad') ? namedCell(st.textContent) : null);
+  if (DataGrid.isOn(ta)) {                              // the table already shows every cell: outline the one to check
+    const lead = /^\n*/.exec(ta.value.replace(/\r/g, ''))[0].length;
+    DataGrid.mark(ta, bad && [bad[0] + lead, bad[1]]);
+    if (box) box.remove();
+    return;
+  }
   if (!text || (isExample(getValues()) && !bad)) { if (box) box.remove(); return; }
   const lines = text.split('\n').map(l => (l.trim() ? splitCells(l) : null));
   const width = Math.max(...lines.map(r => (r ? r.length : 0)));
@@ -1429,12 +1339,12 @@ function firstSentence(text) {
   return text;
 }
 
-/** "How to arrange your data": the first sentence always shows, the rest opens on request. */
-function helpBox(help) {
-  const first = firstSentence(help);
-  const rest = first === help ? '' : help.slice(first.length).trim();
-  return `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(first)}${rest
-    ? ` <details class="help-more"><summary>More layouts</summary>${esc(rest)}</details>` : ''}</div></div>`;
+/** How to arrange the data: one line always shows; the method and the other layouts open on request. */
+function helpBox(m) {
+  const help = m.help || m.desc, first = firstSentence(help);
+  const rest = [m.help ? m.desc : '', help.slice(first.length).trim()].filter(Boolean);
+  return `<div class="help"><b>How to arrange your data:</b> ${esc(first)}${rest.length
+    ? ` <details class="help-more"><summary>More about this analysis</summary>${rest.map(t => `<p>${esc(t)}</p>`).join('')}</details>` : ''}</div>`;
 }
 
 /** A results table wider than its card gets a "swipe for more columns" line (the edge shade alone is easy to miss). */
@@ -1442,7 +1352,7 @@ function markScrollTables(root) {
   requestAnimationFrame(() => $$('.tbl', root).forEach(t => {
     const more = t.scrollWidth > t.clientWidth + 4;
     const cue = t.previousElementSibling && t.previousElementSibling.classList.contains('scroll-cue') ? t.previousElementSibling : null;
-    if (more && !cue) t.insertAdjacentHTML('beforebegin', '<p class="scroll-cue">Swipe the table sideways for more columns →</p>');
+    if (more && !cue) t.insertAdjacentHTML('beforebegin', '<p class="scroll-cue">Scroll the table sideways for more columns.</p>');
     else if (!more && cue) cue.remove();
   }));
 }
@@ -1496,7 +1406,6 @@ async function run() {
     state.lastFields = values;
     state.lastResult = j;
     render(j);
-    maybeSparkle();
     saveLast(state.current, j);
     announce(`Results ready: ${j.title || state.current.id}.`);
   } catch (e) {
@@ -2288,6 +2197,7 @@ function drawCharts(force = false) {
   if (!state.lastResult) return;
   $$('#out .chart').forEach(fig => {
     if (fig.hidden) return;
+    if (force) fig.classList.remove('anim');           // a redraw for print or a new theme shows the final graph at once
     const sec = state.lastResult.sections[+fig.dataset.i];
     const W = chartWidth(sec, fig);
     if (!force && fig.dataset.w === String(W)) return;
@@ -2447,24 +2357,21 @@ function render(res, { scroll = true } = {}) {
   const example = isExample(state.lastFields || getValues());
   const tables = res.sections.filter(s => s.type === 'table');
   const fold = tables.length > 4;
-  let html = printHeader(res) + `<div class="res-head"><div><p class="crumb">Results${example ? ' <span class="example-tag">Example data</span>' : ''}</p><h2>${esc(res.title)}</h2></div>
-    <div class="res-actions">
-      <button class="mini" data-act="copy-all" title="Copy every table in one go — paste into Excel or Word">Copy all</button>
-      ${WRITEUP_MODS.has(state.current.id) ? '<button class="mini" data-act="writeup" aria-expanded="false" aria-controls="writeup" title="Draft results, methods and references for your thesis, written from these numbers">Write-up</button>' : ''}
-      <button class="mini more-btn" data-act="more" aria-expanded="false" aria-controls="moreActions">Export</button>
-      <span class="more-actions" id="moreActions">
-      <button class="mini" data-act="docx" title="Every table as an editable Word table">Word</button>
-      <button class="mini" data-act="xlsx">Excel</button>
-      <button class="mini" data-act="csv">CSV</button>
-      <button class="mini" data-act="print">Print / PDF</button>
-      <button class="mini" data-act="share" title="Copy a link that re-runs this analysis; your data travels inside the link">Share</button>
-      <button class="mini" data-act="whatsapp" title="Send the result link on WhatsApp; your data travels inside the link">WhatsApp</button>
-      </span>
-    </div></div>
-    <p class="res-notice small muted">${resultNotice()}</p>
-    <div class="decimals" role="group" aria-label="Decimals shown"><span class="small muted">Decimals</span>${[2, 3, 4].map(d =>
-      `<button type="button" class="mini" data-act="decimals" data-d="${d}" aria-pressed="${d === decimals()}">${d}</button>`).join('')}</div>
+  const act = (id, text, title, cls = '') => `<button type="button" class="mini${cls}" data-act="${id}"${title ? ` title="${title}"` : ''}>${text}</button>`;
+  let html = printHeader(res) + `<div class="res-head">${example ? '<p class="crumb"><span class="example-tag">Example data</span></p>' : ''}<h2>${esc(res.title)}</h2></div>
     ${summaryCard(full)}
+    <p class="res-notice small muted">${resultNotice()}</p>
+    <div class="res-actions">
+      <span class="act-group main">${act('copy-all', 'Copy all', 'Copy every table in one go, to paste into Excel or Word', ' go')}
+        ${WRITEUP_MODS.has(state.current.id) ? '<button type="button" class="mini" data-act="writeup" aria-expanded="false" aria-controls="writeup" title="Draft results, methods and references for your thesis, written from these numbers">Write-up</button>' : ''}
+        <button type="button" class="mini more-btn" data-act="more" aria-expanded="false" aria-controls="moreActions">Download or share</button></span>
+      <span class="more-actions" id="moreActions">
+        <span class="act-group" role="group" aria-label="Download"><span class="grp-lab">Download</span><span class="seg">${act('docx', 'Word', 'Every table as an editable Word table')}${act('xlsx', 'Excel')}${act('csv', 'CSV')}${act('print', 'Print / PDF')}</span></span>
+        <span class="act-group" role="group" aria-label="Share"><span class="grp-lab">Share</span><span class="seg">${act('share', 'Copy link', 'Copy a link that re-runs this analysis; your data travels inside the link')}${act('whatsapp', 'WhatsApp', 'Send the result link on WhatsApp; your data travels inside the link')}</span></span>
+      </span>
+      <span class="act-group decimals" role="group" aria-label="Decimals shown"><span class="grp-lab">Decimals</span><span class="seg">${[2, 3, 4].map(d =>
+        `<button type="button" class="mini" data-act="decimals" data-d="${d}" aria-pressed="${d === decimals()}">${d}</button>`).join('')}</span></span>
+    </div>
     <section class="writeup" id="writeup" hidden aria-label="Write-up (draft)"></section>`;
   if (res.use) {
     const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
@@ -2486,19 +2393,16 @@ function render(res, { scroll = true } = {}) {
     html += `<div class="char-tabs" role="tablist" aria-label="Characters">${['All', ...tabs].map((t, k) =>
       `<button type="button" role="tab" class="char-tab" id="ctab${k}" data-ctab="${k}" aria-selected="${k === 0}" aria-controls="ctabpanel" tabindex="${k === 0 ? 0 : -1}">${esc(t)}</button>`).join('')}</div>`;
   }
-  if (tables.length > 4) {
-    html += `<nav class="toc" aria-label="Result sections">${res.sections.map((s, i) => s.type === 'table'
-      ? `<a href="#sec${i}"${tabOf(s)}>${esc(s.heading.length > 42 ? s.heading.slice(0, 40) + '…' : s.heading)}</a>` : '').join('')}</nav>`;
-  }
-  html += `<div class="bento"${tabs ? ' id="ctabpanel" role="tabpanel" aria-labelledby="ctab0"' : ''}>`;
+  const blocks = [];                           // one per tile, each with the index it has in the result and in every export
   res.sections.forEach((s, i) => {
+    let html = '';
     if (s.type === 'table') {
       const chart = chartItems(full.sections[i]) !== null;
       const tall = s.rows.length > TALL_ROWS;
       const dec = columnDecimals(s);
       const later = fold && sectionTab(tabs, s) > 0;            // under All, characters after the first
       const folds = fold && FOLDS.test(s.heading) && !KEEPS.test(s.heading);
-      html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}${folds ? ' folds' : ''}${later ? ' folds-char' : ''}" data-w="${tableWidth(s)}" id="sec${i}"${tabOf(s)}>
+      html = `<section class="sec${chart ? ' b-full' : ''}${chart && tableWidth(s) < 460 ? ' with-chart' : ''}${tall ? ' b-tall' : ''}${folds ? ' folds' : ''}${later ? ' folds-char' : ''}" data-w="${tableWidth(s)}" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.heading)}</h3>
           <div class="sec-tools">${chart ? `<button class="mini" data-act="toggle-chart" data-i="${i}">Hide chart</button>
             <button class="mini" data-act="svg" data-i="${i}">SVG</button><button class="mini" data-act="png" data-i="${i}">PNG</button>` : ''}
@@ -2514,7 +2418,7 @@ function render(res, { scroll = true } = {}) {
           }).join('')}</tr>`).join('')}</tbody>
         </table></div>${sigKey(s)}${fixButtons(s)}</section>`;
     } else if (s.type === 'chart') {
-      html += `<section class="sec b-full" id="sec${i}"${tabOf(s)}>
+      html = `<section class="sec b-full" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.title)}</h3>
           <div class="sec-tools">${s.kind === 'surface3d' ? `<button class="mini" data-act="contour" data-i="${i}">Contour view</button>` : ''}
           ${/3d$/.test(s.kind) ? `<button class="mini" data-act="reset3d" data-i="${i}">Reset view</button>` : ''}
@@ -2526,13 +2430,22 @@ function render(res, { scroll = true } = {}) {
       const warn = /warning/i.test(s.heading || '');
       const text = `${s.heading ? `<b>${esc(s.heading)}:</b> ` : ''}${esc(s.text)}`;
       // a note that explains the tile above it goes inside that tile, so it does not break the row of tiles
-      if (!warn && !/^data$/i.test(s.heading || '') && html.endsWith('</section>')) {
-        html = html.slice(0, -'</section>'.length) + `<p class="tile-note">${text}</p></section>`;
+      if (!warn && !/^data$/i.test(s.heading || '') && blocks.length && blocks[blocks.length - 1].html.endsWith('</section>')) {
+        const last = blocks[blocks.length - 1];
+        last.html = last.html.slice(0, -'</section>'.length) + `<p class="tile-note">${text}</p></section>`;
       } else {
-        html += `<div class="note b-full${warn ? ' warn' : ''}"${tabOf({ heading: s.heading })}>${text}</div>`;
+        html = `<div class="note b-full${warn ? ' warn' : ''}"${tabOf({ heading: s.heading })}>${text}</div>`;
       }
     }
+      if (html) blocks.push({ i, s, html });
   });
+  readingOrder(blocks, tabs);
+  if (tables.length > 4) {
+    html += `<nav class="toc" aria-label="Result sections">${blocks.map(({ s, i }) => s.type === 'table'
+      ? `<a href="#sec${i}"${tabOf(s)}>${esc(s.heading.length > 42 ? s.heading.slice(0, 40) + '…' : s.heading)}</a>` : '').join('')}</nav>`;
+  }
+  html += `<div class="bento"${tabs ? ' id="ctabpanel" role="tabpanel" aria-labelledby="ctab0"' : ''}>`;
+  html += blocks.map(b => b.html).join('');
   html += '</div>';
   html += `<p class="cite-chip"><a class="mini" href="/cite" target="_blank" rel="noopener">How to cite SK Stat</a></p>`;
   out.innerHTML = html;
@@ -2542,10 +2455,29 @@ function render(res, { scroll = true } = {}) {
   layoutBento();
   markScrollTables(out);
   enter(out);
-  $$('.sec', out).forEach((sec, k) => sec.style.setProperty('--si', String(Math.min(k, 12))));
+  $('#formCard [data-step="results"]').disabled = false;
   animateCharts(out);
   drawCharts();
   if (scroll) out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+}
+
+/** Design results are read as ANOVA, means, C.D., then the checks behind them. Only the screen order changes: section
+ *  numbers, copies and exports keep the order of the engine. */
+const ORDERED = new Set(['crd', 'rbd', 'lsd', 'factorial', 'split', 'strip', 'splitsplit', 'missrbd', 'misslsd', 'multichar']);
+function readingOrder(blocks, tabs) {
+  if (!ORDERED.has(state.current.id)) return;
+  const title = s => { const h = s.heading || s.title || '', k = sectionTab(tabs, s); return k < 0 ? h : h.replace(/^.*?: /, ''); };
+  const isMean = h => /means?\b|^(LSD|Tukey|DMRT|Duncan)/i.test(h) && !/^SE/.test(h) && !/^Summary/.test(h);
+  const many = blocks.filter(b => isMean(title(b.s))).length > 3 && !tabs;   // several factors: C.D. before the long run of means
+  const rank = b => {
+    const h = title(b.s);
+    if (b.s.type === 'note' || /^(Summary|Estimated)/.test(h)) return 0;
+    if (/^ANOVA/.test(h)) return 1;
+    if (/^SE\b/.test(h)) return many ? 2 : 4;
+    if (isMean(h)) return 3;
+    return /assumption/i.test(h) ? 5 : 6;
+  };
+  blocks.sort((a, b) => sectionTab(tabs, a.s) - sectionTab(tabs, b.s) || rank(a) - rank(b) || a.i - b.i);
 }
 
 /** On a phone a long result opens with these tables folded to their heading; ANOVA, means and C.D. stay open. Print and
@@ -2630,14 +2562,24 @@ function summaryCard(res) {
     } else if (!e.level && e.means) s += '. Its means do not differ at 5%';
     return `<li>${s}.</li>`;
   };
+  const figs = keyFigures(res, num);
   const block = c => {
-    const cv = c.cv.length ? `<p class="small muted">C.V. ${c.cv.map(([k, v]) => `${num(v)}%${k ? ` (${esc(k)})` : ''}`).join(', ')}</p>` : '';
+    const cv = c.cv.length && !figs ? `<p class="small muted">C.V. ${c.cv.map(([k, v]) => `${num(v)}%${k ? ` (${esc(k)})` : ''}`).join(', ')}</p>` : '';
     return `${c.character ? `<h4>${esc(c.character)}</h4>` : ''}<ul>${c.effects.map(line).join('')}</ul>${cv}`;
   };
   const head = res.summary.slice(0, 3), rest = res.summary.slice(3);
-  return `<section class="summary-card" aria-labelledby="sumHead"><h3 id="sumHead">In short</h3>${head.map(block).join('')}${rest.length
+  return `<section class="summary-card" aria-labelledby="sumHead"><div><h3 id="sumHead">In short</h3>${head.map(block).join('')}${rest.length
     ? `<details><summary>${rest.length} more character${rest.length > 1 ? 's' : ''}</summary>${rest.map(block).join('')}</details>` : ''}
-    ${res.summary.some(c => c.effects.some(e => e.top)) ? '<p class="small muted">“Highest” is not always best: for disease, lodging or cost, look for the lowest mean.</p>' : ''}</section>`;
+    ${res.summary.some(c => c.effects.some(e => e.top)) ? '<p class="small muted">“Highest” is not always best: for disease, lodging or cost, look for the lowest mean.</p>' : ''}</div>${figs}</section>`;
+}
+/** C.D., C.V. and SE(m) beside the summary, when the analysis has one of each. */
+function keyFigures(res, num) {
+  const c = res.summary[0], cds = c.effects.filter(e => e.cd);
+  if (res.summary.length !== 1 || c.effects.length !== 1 || c.cv.length !== 1) return '';
+  const se = res.sections.find(s => s.type === 'table' && s.heading === 'SE and C.D.' && s.rows.length === 1);
+  const j = se ? se.columns.findIndex(x => /^SE\(m\)/.test(x)) : -1;
+  const figs = [cds.length === 1 && ['C.D. (5%)', num(cds[0].cd)], ['C.V.', `${num(c.cv[0][1])}%`], j >= 0 && ['SE(m) ±', num(String(se.rows[0][j]))]].filter(Boolean);
+  return `<dl class="key-figs">${figs.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('')}</dl>`;
 }
 /** What Copy all, CSV, Excel and Word write: the chosen decimals, and the title says so when the data is the example. */
 function exportResult() {
@@ -2722,7 +2664,7 @@ function tableWidth(s) {
 function layoutBento() {
   const grid = $('#out .bento');
   if (!grid || !grid.clientWidth) return;
-  const COLS = 6, GAP = 14, W = grid.clientWidth;
+  const COLS = 6, GAP = 32, W = grid.clientWidth;
   const col = (W - GAP * (COLS - 1)) / COLS;
   let row = [];
   const flush = () => {
@@ -2907,7 +2849,7 @@ function printHeader(res) {
     return [label, text || '—'];
   });
   return `<div class="print-head">
-    <div class="ph-brand"><span class="ph-logo"></span>SK Stat <span>· statistics for agricultural research</span></div>
+    <div class="ph-brand"><span class="ph-logo"></span>SK Stat <span>statistics for agricultural research</span></div>
     <h1>${esc(res.title)}${isExample(state.lastFields || getValues()) ? ' (example data)' : ''}</h1>
     <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
     <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
@@ -3026,7 +2968,7 @@ function insertUpload() {
   const n = body.filter(r => !r.blank).length;
   toast(`Imported ${n} rows into “${state.current.fields.find(f => f.name === u.target).label}”`
     + (counts.length ? ' — treatments, replications and characters will be read from the sheet' : ''));
-  ta.focus();
+  DataGrid.focus(ta);
 }
 
 /* ------------------------------------------------------------------ events */
@@ -3117,9 +3059,9 @@ function bind() {
   $('#home').addEventListener('keydown', e => {
     if (e.target.id === 'homeSearch' && e.key === 'Enter') { const first = $('#homeResults a'); if (first) location.hash = first.getAttribute('href'); }
   });
-  $('#home').addEventListener('click', e => {
-    if (e.target.closest('[data-home=browse]')) $('#allAnalyses').scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
+  bindPlan($('#home'));
+  // the same address again fires no hashchange, so the link scrolls by itself
+  document.addEventListener('click', e => { if (e.target.closest('a[href="#all"]') && hashId() === 'all') { e.preventDefault(); route(); } });
 
   document.addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) forgetMyData(b); });
   $('#shareOk').addEventListener('click', () => {
@@ -3145,6 +3087,10 @@ function bind() {
     ta.dispatchEvent(new Event('input', { bubbles: true }));
   });
   card.addEventListener('click', e => {
+    const step = e.target.closest('[data-step]');
+    if (step) { goToStep(step.dataset.step); return; }
+    const lab = e.target.closest('.field-head label');
+    if (lab) { const ta = document.getElementById(lab.htmlFor); if (ta && DataGrid.isOn(ta)) { e.preventDefault(); DataGrid.focus(ta); } return; }
     const li = e.target.closest('.pick-list [role=option]');
     if (li) { choosePick(li); return; }
     const b = e.target.closest('[data-act]');
@@ -3167,7 +3113,7 @@ function bind() {
       const prev = getValues();
       clearAll(m);
       markStale();
-      if (act === 'own-data') $('textarea', card).focus();      // the button itself has just been hidden
+      if (act === 'own-data') DataGrid.focus($('textarea', card));      // the button itself has just been hidden
       toast('Cleared.', { label: 'Undo', run: () => {
         if (state.current !== m) return;
         setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft(); toast('Restored');
@@ -3351,6 +3297,15 @@ function bind() {
   });
 }
 
+/** Data, Options, Results: jump there and move the keyboard along. */
+function goToStep(k) {
+  const el = k === 'results' ? $('#out') : $(k === 'data' ? '#stepData' : '#stepOptions');
+  if (!el || el.hidden) return;
+  (k === 'data' ? el.parentElement : el).scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
+  if (k === 'results') el.tabIndex = -1;
+  el.focus({ preventScroll: true });
+}
+
 async function init() {
   HOME_HTML = $('#home').innerHTML;
   applyTheme(savedTheme());
@@ -3373,6 +3328,8 @@ function route() {
   const shared = hashShare();
   const example = hashParam('example');
   if (id === 'template') showTemplate();
+  else if (id === 'start') showStart();
+  else if (id === 'all') { document.documentElement.classList.remove('deep'); showHome(); $('#allAnalyses').scrollIntoView(); }
   else if (id === 'which-test') showWizard();
   else if (id === 'examples') showExamples();
   else if (id.startsWith('section/')) showSection(id.slice(8));

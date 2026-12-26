@@ -355,7 +355,7 @@ def test_every_page_type_declares_search_friendly_icons():
     assert c.get("/favicon.ico").status_code == 200
     assert c.get("/static/icons/icon-192.png").status_code == 200
     manifest = c.get("/static/site.webmanifest").json()
-    assert manifest["theme_color"] == "#14532d" and manifest["background_color"] == "#fdfbe8"
+    assert manifest["theme_color"] == "#0d3b2a" and manifest["background_color"] == "#eef3f0"
 
 
 def test_home_is_server_rendered(client):
@@ -363,8 +363,8 @@ def test_home_is_server_rendered(client):
     page = client.get("/").text
     assert '<body class="home">' in page and "{{home}}" not in page
     home = re.search(r'<section id="home"[^>]*>(.*?)</main>', page, re.S).group(1)
-    assert "<h1>Statistics for agricultural research</h1>" in home
-    assert f"Browse all {len(IDS)} analyses" in home
+    assert "<h1>Agricultural statistics, from field plot to thesis table</h1>" in home
+    assert f"All {len(IDS) - 1} analyses" in home          # the data converter is a tool, not an analysis
     for slug in ("experimental-designs", "plant-breeding-and-genetics", "non-parametric-tests"):
         assert f'href="#section/{slug}"' in home
     for mid in ("multichar", "rbd", "split"):
@@ -452,10 +452,10 @@ def test_no_orphan_pages(client):
 @pytest.mark.parametrize("path", ["/", "/analyses/rbd", "/faq", "/guides", "/terms"])
 def test_fonts_preloaded_to_avoid_layout_shift(client, path):
     page = client.get(path).text
-    for font in ("InterVariable.woff2", "SpaceGrotesk.woff2"):
+    for font in ("SourceSans3.woff2", "AnekLatin.woff2"):
         assert re.search(rf'<link rel="preload" href="/static/fonts/{font}" as="font" type="font/woff2" crossorigin>', page)
     css = client.get("/static/app.css").text
-    assert '"Inter Fallback"' in css and "size-adjust" in css
+    assert '"Source Fallback"' in css and "size-adjust" in css
 
 
 def test_section_pages_are_not_thin(client):

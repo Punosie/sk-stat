@@ -20,7 +20,7 @@
 <meta property="og:image" content="{{site}}/static/og-image.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="SK Stat home page with a 3D response surface">
+<meta property="og:image:alt" content="SK Stat: a field plan of plots beside its table of treatment means">
 <meta property="og:locale" content="en_IN">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="SK Stat: Free Agricultural Statistics Online | ANOVA, C.D.">
@@ -90,14 +90,14 @@
   "publisher": { "@id": "{{site}}/#organization" }
 }
 </script>
-<meta name="theme-color" content="#14532d">
+<meta name="theme-color" content="#0d3b2a">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" href="/static/icons/icon-192.png" sizes="192x192" type="image/png">
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/static/icons/apple-touch-icon.png">
 <link rel="manifest" href="/static/site.webmanifest?v={{v}}">
-<link rel="preload" href="/static/fonts/InterVariable.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/static/fonts/SpaceGrotesk.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/SourceSans3.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/static/fonts/AnekLatin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/api/modules?v={{v}}" as="fetch" crossorigin>
 <link rel="stylesheet" href="/assets/app.css?v={{v}}">
 <link rel="ai-catalog" href="/.well-known/ai-catalog.json" type="application/ai-catalog+json">
@@ -125,8 +125,11 @@
   </button>
   <a class="brand" href="/" id="brand">
     <img class="logo" src="/static/logo.svg?v={{v}}" width="36" height="36" alt="">
-    <span class="brand-text"><span class="wordmark">SK<span> Stat</span></span><small>Statistics for agricultural research</small></span>
+    <span class="wordmark" translate="no">SK Stat</span>
   </a>
+  <nav class="site-links" aria-label="Site">
+    <a href="#all">Analyses</a><a href="#which-test">Which test?</a><a href="/guides">Guides</a><a href="/validation">Validation</a>
+  </nav>
   <div class="top-actions">
     <button class="fb-btn" id="feedbackBtn" data-feedback="feedback" title="Request a feature or send feedback">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9.5h8M8 12.5h5"/></svg><span>Feedback</span>
@@ -147,12 +150,12 @@
     <a class="nav-home" href="#home" id="navHome"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Home</a>
     <div class="nav-search">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-      <input id="search" type="search" placeholder="Search analyses…  ( / )" aria-label="Search analyses" autocomplete="off">
+      <input id="search" type="search" placeholder="Search analyses" aria-label="Search analyses" autocomplete="off">
     </div>
     <div id="navList" class="nav-list"></div>
     <p class="nav-empty" id="navEmpty" hidden>No analysis matches your search.</p>
     <div class="nav-foot" role="group" aria-labelledby="navFootTitle">
-      <p class="nav-foot-title" id="navFootTitle">Data template</p>
+      <p class="nav-foot-title" id="navFootTitle">Your data sheet</p>
       <a class="nav-item nav-link" href="#template" data-page="template">
         <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M4 14.5h16M10 9v11"/></svg>Data template</a>
       <a class="nav-item nav-link" href="#convert" data-page="convert" data-id="convert">
@@ -160,7 +163,7 @@
     </div>
   </nav>
   <div class="nav-resizer" id="navResizer" role="separator" aria-orientation="vertical" aria-label="Resize menu"
-    aria-valuemin="220" aria-valuemax="480" aria-valuenow="280" tabindex="0" title="Drag to resize · double-click to reset"></div>
+    aria-valuemin="220" aria-valuemax="480" aria-valuenow="280" tabindex="0" title="Drag to resize, double-click to reset"></div>
   <div class="scrim" id="scrim" hidden></div>
 
   <main id="main" tabindex="-1">
@@ -264,9 +267,9 @@
     <div id="fbBody">
       <fieldset class="fb-kinds">
         <legend class="label">What would you like to send?</legend>
-        <label><input type="radio" name="kind" value="feature"><span>💡 Feature request</span></label>
-        <label><input type="radio" name="kind" value="feedback" checked><span>💬 Feedback</span></label>
-        <label><input type="radio" name="kind" value="bug"><span>🐞 Something is wrong</span></label>
+        <label><input type="radio" name="kind" value="feature"><span>Feature request</span></label>
+        <label><input type="radio" name="kind" value="feedback" checked><span>Feedback</span></label>
+        <label><input type="radio" name="kind" value="bug"><span>Something is wrong</span></label>
       </fieldset>
       <label for="fbMessage" id="fbPrompt">Your feedback</label>
       <textarea id="fbMessage" name="message" maxlength="5000" required placeholder="Tell us what you think…"></textarea>
@@ -290,6 +293,7 @@
 </dialog>
 
 <div class="toast" id="toast" role="status" hidden></div>
+<script src="/static/data-grid.js?v={{v}}"></script>
 <script src="/static/app.js?v={{v}}"></script>
 </body>
 </html>

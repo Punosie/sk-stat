@@ -36,6 +36,8 @@ def app_page(page, live_server):
     expected = re.compile(r"status of 400 \(Bad Request\)")
     page.on("console", lambda m: errors.append(m.text) if m.type == "error" and not expected.search(m.text) else None)
     page.on("pageerror", lambda e: errors.append(str(e)))
+    # these tests type into the data box itself; the table of cells over it has its own tests (test_data_grid.py)
+    page.add_init_script("try { localStorage.getItem('opstat-grid') || localStorage.setItem('opstat-grid', '\"text\"') } catch (e) {}")
     page.goto(live_server + "/")
     page.wait_for_selector(".nav-item", state="attached")   # groups start collapsed, so items are hidden
     page.errors = errors

@@ -215,14 +215,7 @@ def _effect_sentences(e: dict, char_phrase: str, means, cd, method) -> list[str]
         out.append(f"Numerically, {top[0]} had the highest mean ({top[2]}) and {low[0]} the lowest ({low[2]}); "
                    "these differences were not significant.")
         return out
-    letters = all(m[3] for m in means)
-    if letters:
-        par = [m for m in means if m is not top and set(m[3]) & set(top[3])]
-    elif cd is not None:
-        par = [m for m in means if m is not top and abs(top[1] - m[1]) < cd[1]]
-    else:
-        par = None
-    par = sorted(par, key=lambda m: -m[1]) if par else par
+    par = _at_par(means, top, cd)
     s = f"{top[0]} recorded the highest mean ({top[2]})"
     if par:
         s += ", statistically at par with " + _join([f"{m[0]} ({m[2]})" for m in par])
@@ -232,6 +225,17 @@ def _effect_sentences(e: dict, char_phrase: str, means, cd, method) -> list[str]
     if cd is not None and method in (None, "lsd"):
         out.append(f"The critical difference at 5% was {cd[0]}.")
     return out
+
+
+def _at_par(means, top, cd) -> list | None:
+    """The means that do not differ from the highest one, highest first; None when nothing in the tables tells."""
+    if all(m[3] for m in means):
+        par = [m for m in means if m is not top and set(m[3]) & set(top[3])]
+    elif cd is not None:
+        par = [m for m in means if m is not top and abs(top[1] - m[1]) < cd[1]]
+    else:
+        return None
+    return sorted(par, key=lambda m: -m[1])
 
 
 def _join(items: list[str]) -> str:
@@ -302,6 +306,58 @@ def _layout(anova_rows, effects, reps, unequal: bool = False) -> str:
     return s
 
 
+def _summary_table(groups) -> dict | None:
+    return next((t for tb in groups.values() for h, t in tb
+                 if h.startswith(("Summary across characters", "Summary of all characters"))
+                 and t["columns"][0] == "Character"), None)
+
+
+def _scope(tables, char, summary):
+    """(ANOVA effects with their means and C.D., C.V.s) of one character."""
+    anova = next(t for h, t in tables if t["columns"][:1] == ["Source of variation"] and h.endswith("ANOVA"))
+    srow = next((r for r in summary["rows"] if _s(r[0]) == char), None) if summary and char else None
+    scols = summary["columns"] if summary else []
+    effects = []
+    for e in _effects(anova):
+        means = _means_for(tables, e["label"])
+        if means is None and " x " in e["label"]:
+            means, cd = _grid_means(tables, e["label"]), None       # a grid has no single C.D. for its cells
+        else:
+            cd = _cd_for(tables, e["label"], srow, scols)
+        effects.append((e, means, cd))
+    return anova, effects, _cvs(tables, srow, scols)
+
+
+def summary(res: Any) -> list[dict] | None:
+    """The card above the tables, one entry per character: is each effect significant, which mean is highest and
+    which are at par with it, C.D. and C.V. Same rules and same displayed numbers as the write-up; None for an
+    analysis that is not a design."""
+    _, sections = _sections(res)
+    groups = _group_tables(sections)
+    scopes = [(c, tb) for c, tb in groups.items()
+              if any(t["columns"][:1] == ["Source of variation"] and h.endswith("ANOVA") for h, t in tb)]
+    method, table = _method(groups), _summary_table(groups)
+    out = []
+    for char, tables in scopes:
+        _, effects, cvs = _scope(tables, char, table)
+        rows = []
+        for e, means, cd in effects:
+            sig = e["p"] < 0.05
+            row = {"effect": e["label"], "level": 1 if e["p"] < 0.01 else 5 if sig else 0, "p": e["ptext"]}
+            if sig and means and len(means) > 1:
+                top = max(means, key=lambda m: m[1])
+                par = _at_par(means, top, cd)
+                row["top"] = [top[0], top[2]]
+                if par is not None:
+                    row["par"] = [[m[0], m[2]] for m in par]
+                if cd is not None and method in (None, "lsd"):
+                    row["cd"] = cd[0]
+            rows.append(row)
+        if rows:
+            out.append({"character": char, "effects": rows, "cv": [list(c) for c in cvs]})
+    return out or None
+
+
 def build(res: Any) -> dict:
     """The write-up: {'title', 'notice', 'blocks': [{'heading', 'paragraphs'}], 'text'}."""
     title, sections = _sections(res)
@@ -312,9 +368,7 @@ def build(res: Any) -> dict:
         raise ValueError("The write-up is available for design analyses (CRD, RBD, Latin square, factorial, split, "
                          "strip, split-split, missing-plot, many-character and thesis set).")
     method = _method(groups)
-    summary = next((t for tb in groups.values() for h, t in tb
-                    if h.startswith(("Summary across characters", "Summary of all characters"))
-                    and t["columns"][0] == "Character"), None)
+    table = _summary_table(groups)
 
     blocks, first_effects, first_rows = [], None, None
     # the C.D. was the method of comparison even when every C.D. in the table reads NS
@@ -326,24 +380,16 @@ def build(res: Any) -> dict:
                   and len({r[t["columns"].index("Replications")] for r in t["rows"]}) > 1
                   for tb in groups.values() for h, t in tb)
     for char, tables in scopes:
-        anova = next(t for h, t in tables if t["columns"][:1] == ["Source of variation"] and h.endswith("ANOVA"))
-        effects = _effects(anova)
+        anova, scoped, cvs = _scope(tables, char, table)
+        effects = [e for e, _, _ in scoped]
         if first_effects is None:
             first_effects, first_rows = effects, anova["rows"]
-        srow = next((r for r in summary["rows"] if _s(r[0]) == char), None) if summary and char else None
-        scols = summary["columns"] if summary else []
         phrase = char if char else "the character studied"
         paras = []
         sentences: list[str] = []
-        for e in effects:
-            means = _means_for(tables, e["label"])
-            if means is None and " x " in e["label"]:
-                means, cd = _grid_means(tables, e["label"]), None       # a grid has no single C.D. for its cells
-            else:
-                cd = _cd_for(tables, e["label"], srow, scols)
+        for e, means, cd in scoped:
             any_cd = any_cd or cd is not None
             sentences += _effect_sentences(e, phrase, means, cd, method)
-        cvs = _cvs(tables, srow, scols)
         if cvs:
             if len(cvs) == 1:
                 sentences.append(f"The coefficient of variation was {cvs[0][1]}%.")

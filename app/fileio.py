@@ -220,6 +220,15 @@ def _number_format(v, column: str) -> str:
     return "0.0000"
 
 
+def _text_format(text: str) -> str:
+    """Number format that keeps the decimals of a cell already rounded for display ('25.30' -> '0.00')."""
+    t = text.strip().lower()
+    if "e" in t:
+        return "0.0000E+00"
+    d = len(t.partition(".")[2])
+    return "0." + "0" * d if d else "0"
+
+
 RESULT_NOTICE = ("Computed by SK Stat {v}. Results are provided as is, without any claim of accuracy \u2014 "
                  "verify before use in research or publication. See the Disclaimer (https://sk-stat.vercel.app/disclaimer). "
                  "Analysed with SK Stat v{v} (https://sk-stat.vercel.app). How to cite: https://sk-stat.vercel.app/cite")
@@ -239,7 +248,7 @@ def _neutralise_formulas(wb) -> None:
 
 
 def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[list[str]] | None = None,
-                module: str | None = None) -> bytes:
+                module: str | None = None, decimals: int = 4) -> bytes:
     """Thesis-ready workbook: a formatted Results sheet (tables, notes and the graphs as images, in the order
     shown on screen) and an Input data sheet with the settings and data that produced it."""
     from openpyxl import Workbook
@@ -331,7 +340,8 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
                         cell.font = Font(bold=sv not in ("NS", "ns", ""),
                                          color=MUTED if sv in ("NS", "ns") else ("865509" if colname.lower() == "group" else GREEN))
                     elif isinstance(val, (int, float)) and not isinstance(val, bool):
-                        cell.number_format = _number_format(val, colname)
+                        cell.number_format = _text_format(v) if decimals in (2, 3) and isinstance(v, str) \
+                            else _number_format(val, colname)
                         cell.alignment = Alignment(horizontal="right")
                     else:
                         cell.alignment = Alignment(horizontal="center" if j > 1 else "left")

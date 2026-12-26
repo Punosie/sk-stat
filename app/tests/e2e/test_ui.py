@@ -282,7 +282,7 @@ def test_excel_and_csv_export(app_page, tmp_path):
     path = tmp_path / dl.value.suggested_filename
     dl.value.save_as(path)
     ws = load_workbook(path).active
-    assert ws["A2"].value == "Randomized Block Design (RBD)"           # A1 is the brand line
+    assert ws["A2"].value == "Randomized Block Design (RBD) (example data)"           # A1 is the brand line
     assert any(c.value == "ANOVA" for c in ws["A"])
     with app_page.expect_download() as dl:
         app_page.locator("[data-act=csv]").click()

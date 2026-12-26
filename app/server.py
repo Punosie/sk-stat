@@ -243,11 +243,11 @@ def _not_found_page() -> str:
 <link rel="stylesheet" href="/assets/legal.css?v={__version__}">
 <script src="/static/theme-init.js?v={__version__}"></script>
 </head><body class="legal-body">
-<header class="legal-top"><a class="legal-brand" href="/"><img src="/static/logo.svg?v={__version__}" width="26" height="26" alt="">SK Stat</a>
-<a class="legal-back" href="/">Open the app →</a></header>
+<header class="legal-top"><a class="legal-brand" href="/"><img src="/static/logo.svg?v={__version__}" width="34" height="34" alt="">SK Stat</a>
+<a class="legal-back" href="/">Open the app</a></header>
 <main class="legal-wrap not-found"><div class="nf-card">
 {_MASCOT_WORRIED}
-<p class="legal-kicker">Error 404</p><h1>This page did not sprout</h1>
+<h1>This page did not sprout</h1>
 <p>We could not find what you were looking for. The link may be old or mistyped. Nothing you entered was lost.</p>
 <div class="actions nf-actions"><a class="btn" href="/">Back to SK Stat</a>
 <a class="btn ghost" href="/#which-test">Which test should I use?</a><a class="btn ghost" href="/analyses">Browse all analyses</a></div>
@@ -575,10 +575,10 @@ def feedback_inbox(request: Request):
         for i in reversed(items))
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Feedback — SK Stat</title><link rel="icon" href="/static/logo.svg"><style>
-body{{font:14px/1.5 system-ui,Segoe UI,sans-serif;margin:24px;color:#1b2a20;background:#f5f4ee}} h1{{color:#2e6b3f;margin:0 0 4px}}
-p{{color:#56665a}} table{{border-collapse:collapse;width:100%;background:#fff}} th{{background:#2e6b3f;color:#fff;text-align:left}}
-th,td{{border:1px solid #dddcd0;padding:8px;vertical-align:top}} tr:nth-child(even) td{{background:#f3f6ef}}</style></head>
-<body><h1>Feedback inbox</h1><p>{len(items)} message(s), newest first · stored in app/data/feedback.jsonl</p>
+body{{font:14px/1.5 system-ui,Segoe UI,sans-serif;margin:24px;color:#13251d;background:#eef3f0}} h1{{color:#0d3b2a;margin:0 0 4px}}
+p{{color:#51625a}} table{{border-collapse:collapse;width:100%;background:#fff}} th{{background:#0d3b2a;color:#fff;text-align:left}}
+th,td{{border:1px solid #d5dfd9;padding:8px;vertical-align:top}} tr:nth-child(even) td{{background:#f4f7f5}}</style></head>
+<body><h1>Feedback inbox</h1><p>{len(items)} message(s), newest first, stored in app/data/feedback.jsonl</p>
 <table><thead><tr><th>Received (UTC)</th><th>Type</th><th>Message</th><th>From</th><th>Analysis</th></tr></thead>
 <tbody>{rows or '<tr><td colspan="5">No feedback yet.</td></tr>'}</tbody></table></body></html>"""
 

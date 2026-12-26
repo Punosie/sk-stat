@@ -115,7 +115,7 @@ class Pages:
         return [org, site]
 
     def _cta(self, mid: str | None = None) -> str:
-        """Closing sticker card with the mascot: opens the analysis when there is one, otherwise the app."""
+        """Closing card with the mascot: opens the analysis when there is one, otherwise the app."""
         if mid and mid in self.by_id:
             href, label = f"/#{escape(mid)}", f"Run {escape(self.by_id[mid]['name'])} now"
         else:
@@ -184,7 +184,7 @@ class Pages:
             return None
         mods = [m for m in self.mods if m["group"] == g]
         body = (f'<h1>{escape(g)}</h1><p class="seo-lead">{escape(GROUP_DESC.get(g, ""))}</p>'
-                f'<p><a class="btn" href="/#section/{slug}">Open {escape(g)} in SK Stat →</a></p>'
+                f'<p><a class="btn" href="/#section/{slug}">Open {escape(g)} in SK Stat</a></p>'
                 f'<div class="seo-grid">{"".join(map(self._card, mods))}</div>' + SECTION_BODY.get(g, ""))
         title, desc = SECTION_META.get(g, (f"{g}: free online analysis", GROUP_DESC.get(g, g)))
         return self._page(f"/analyses/section/{slug}", title, desc, body,
@@ -193,7 +193,7 @@ class Pages:
     def faq(self) -> str:
         qa = "".join(f'<section class="seo-qa"><h2>{escape(q)}</h2><p>{escape(a)}</p></section>' for q, a in FAQ)
         body = ('<h1>Frequently asked questions</h1><p class="seo-lead">About SK Stat, the free statistics app for '
-                f'agricultural research.</p>{qa}<p><a class="btn" href="/">Open SK Stat →</a> '
+                f'agricultural research.</p>{qa}<p><a class="btn" href="/">Open SK Stat</a> '
                 '<a href="/analyses">Browse all analyses</a></p>')
         return self._page("/faq", FAQ_META[0], FAQ_META[1], body, [("Home", "/"), ("FAQ", None)], "",
                           extra_ld=[faq_ld(FAQ)])
@@ -283,15 +283,15 @@ class Pages:
         guide = GUIDE.get(mid)
         lead = escape(guide["intro"]) if guide else escape(m["desc"])
         body = ['<p class="seo-which"><a href="/#which-test">Not sure which test?</a></p>',
-                f'<p class="seo-kicker">{escape(g)}</p><h1>{escape(m["name"])}</h1>',
+                f'<h1>{escape(m["name"])}</h1>',
                 f'<p class="seo-lead seo-answer">{lead}</p>',
                 (f'<p class="seo-aka"><b>Also called / searched as:</b> {escape(", ".join(ALSO_CALLED[mid]))}</p>'
                  if mid in ALSO_CALLED else ""),
-                f'<p><a class="btn" href="/#{escape(mid)}">Open {escape(m["name"])} in SK Stat →</a> '
-                f'<span class="seo-free">Free · no login · nothing stored on our servers</span></p>']
+                f'<p><a class="btn" href="/#{escape(mid)}">Open {escape(m["name"])} in SK Stat</a> '
+                f'<span class="seo-free">Free, no login, nothing stored on our servers</span></p>']
         if any(f.get("default") for f in m["fields"]) and m["group"] != "Data Sheet & Template":
             body.append(f'<p><a class="btn ghost seo-example" href="/#{escape(mid)}?example=1">'
-                        'Open this example in SK Stat →</a> <span class="seo-free">Runs the built-in example '
+                        'Open this example in SK Stat</a> <span class="seo-free">Runs the built-in example '
                         'so you can see the result</span></p>')
         if guide:
             body.append(self._guide_html(mid, m, guide, rows))

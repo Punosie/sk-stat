@@ -201,7 +201,7 @@ def test_the_page_offers_the_button_for_these_analyses():
         assert client.post(f"/api/writeup/{mid}", json={"fields": fields(mid)}).status_code == 200, mid
 
 
-# ---------------------------------------------------------------- code review of v0.9.0
+# ---------------------------------------------------------------- code review of the write-ups
 def test_a_variable_or_contrast_called_P_is_not_a_p_value():
     data = tsv([["N", "P", "K"], [4.1, 9.0, 5], [5.2, 8.1, 7], [6.0, 7.2, 4], [7.1, 6.3, 6], [8.3, 4.9, 5]])
     res = run("corr", data=data, names="N, P, K")

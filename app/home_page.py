@@ -6,40 +6,23 @@ from __future__ import annotations
 import re
 from html import escape
 
-from modules import catalog
+from content_pages import VALIDATION
+from modules import BY_ID, catalog
+from opstat_engine import writeup
 
 TEMPLATE_GROUP = "Data Sheet & Template"
-POPULAR = ["multichar", "rbd", "factorial", "split", "oneway", "rsm"]
 
-GROUP_ICON = {
-    "Data Sheet & Template": '<rect x="4" y="4" width="16" height="16" rx="1.5"/><path d="M4 9h16M4 14.5h16M10 9v11"/>',
-    "Basic Statistics": '<path d="M5 19V9M10 19V5M15 19v-7M20 19v-4"/>',
-    "Experimental Designs": '<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" '
-                            'rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" '
-                            'height="7" rx="1"/>',
-    "Plant Breeding & Genetics": '<path d="M12 21V9M12 13c-3 0-5-2-5-5 3 0 5 2 5 5zM12 11c0-3 2-5 5-5 0 3-2 5-5 5z"/>',
-    "Non-parametric Tests": '<path d="M4 18h16M6 15l3-5 3 3 4-7 2 3"/>',
-    "Multivariate & Other": '<circle cx="8" cy="9" r="2.5"/><circle cx="16" cy="8" r="2"/><circle cx="12" cy="16" '
-                            'r="3"/>',
-    "Advanced Analysis & Graphs": '<path d="M4 20V4M4 20h16M8 16v-5M12 16V8M16 16v-3"/>',
-    "Planning, Simulation & 3D": '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9zM12 12l8-4.5M12 12v9M12 12L4 7.5"/>',
-}
-GROUP_DESC = {
-    "Data Sheet & Template": "Bring data in any layout (Prism grouped table, characters side by side) into the standard "
-                             "one-row-per-plot sheet that every design reads.",
-    "Basic Statistics": "Describe your data and run the everyday tests: t-tests, chi-square, correlation, regression "
-                        "and transformations.",
-    "Experimental Designs": "ANOVA for field and lab trials — CRD, RBD, Latin square, factorial, split and strip plots, "
-                            "pooled and augmented designs.",
-    "Plant Breeding & Genetics": "Genetic parameters, correlations and path analysis, line × tester, diallel, stability, "
-                                "D² clustering and generation means.",
-    "Non-parametric Tests": "Tests that need no normal distribution: Mann-Whitney, Wilcoxon, Kruskal-Wallis and Friedman.",
-    "Multivariate & Other": "Partial correlation, principal component analysis and probit analysis for LD50 / LC50.",
-    "Advanced Analysis & Graphs": "Prism-style one- and two-way ANOVA with post-hoc tests, column statistics, outliers, "
-                                  "dose-response and survival curves.",
-    "Planning, Simulation & 3D": "Plan a trial before sowing: response surfaces in 3D, randomized field layouts and the "
-                                 "replications you need.",
-}
+# "What do you have?": the four ways in, each with the analyses people reach for first
+WAYS = [
+    ("A field or lab trial", ["rbd", "crd", "factorial", "split", "multichar"]),
+    ("Groups to compare", ["t2", "tpaired", "oneway", "kruskal", "chisq"]),
+    ("Breeding material", ["genparam", "gcorr", "path", "lxt", "stability"]),
+    ("A trial still to plan", ["layout", "power", "rsm", "trend"]),
+]
+# rows of the /validation table shown as proof on the home page (matched by the start of the "Analysis" text)
+PROOF = ["Split plot ANOVA", "One-way ANOVA with Tukey", "Kruskal-Wallis", "Line x tester with parents", "Four-parameter logistic"]
+# where each treatment sits in the drawn field: an illustration, the example itself has no field map
+FIELD = [[2, 0, 3, 1, 4], [4, 3, 0, 2, 1], [1, 2, 4, 3, 0]]
 
 TEMPLATE_ICON = ('<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="1.5"/>'
                  '<path d="M4 9h16M10 9v11"/></svg>')
@@ -69,77 +52,190 @@ def group_slug(g: str) -> str:
     return re.sub(r"^-|-$", "", re.sub(r"[^a-z0-9]+", "-", g.lower().replace("&", "and")))
 
 
-def _icon(group: str) -> str:
-    return f'<svg viewBox="0 0 24 24" aria-hidden="true">{GROUP_ICON.get(group, GROUP_ICON["Basic Statistics"])}</svg>'
+def _shade(v: float, lo: float, hi: float) -> tuple[str, str]:
+    """Plot colour for a value (pale straw to deep green, as in a yield map) and the text colour that reads on it."""
+    stops = [(246, 236, 190), (166, 205, 130), (62, 150, 92), (14, 84, 52)]
+    t = (v - lo) / (hi - lo or 1) * (len(stops) - 1)
+    k = min(int(t), len(stops) - 2)
+    rgb = [x + (y - x) * (t - k) for x, y in zip(stops[k], stops[k + 1])]
+    if _lum(rgb) >= .25:                        # dark text reads on the pale half
+        return _hex(rgb), "#13251d"
+    while 1.05 / (_lum(rgb) + .05) < 4.6:        # the middle greens go a shade darker, so white text reads on them
+        rgb = [c * .97 for c in rgb]
+    return _hex(rgb), "#ffffff"
 
 
-def module_card(m: dict) -> str:
-    desc = m["desc"] if len(m["desc"]) <= 120 else m["desc"][:117] + "…"
-    return (f'<a class="mod-card" href="#{esc(m["id"])}"><span class="mod-ic">{_icon(m["group"])}</span>'
-            f'<span class="mod-txt"><b>{esc(m["name"])}</b><small>{esc(desc)}</small></span></a>')
+def _hex(rgb: list[float]) -> str:
+    return "#" + "".join(f"{round(c):02x}" for c in rgb)
 
 
-def _count(n: int) -> str:
-    return f"{n} analysis" if n == 1 else f"{n} analyses"
+def _lum(rgb: list[float]) -> float:
+    """Relative luminance (WCAG)."""
+    return sum(w * (c / 255 / 12.92 if c / 255 <= .03928 else ((c / 255 + .055) / 1.055) ** 2.4)
+               for w, c in zip((.2126, .7152, .0722), rgb))
+
+
+def example() -> dict:
+    """The built-in RBD example, run through the engine: every number on the home page comes from here."""
+    fields = {f["name"]: f.get("default") or "" for f in BY_ID["rbd"]["fields"]}
+    out = BY_ID["rbd"]["run"](fields).to_dict()
+    tables = {s["heading"]: s for s in out["sections"] if s["type"] == "table"}
+    groups = next(s for h, s in tables.items() if h.startswith("Mean comparison"))
+    se = dict(zip(tables["SE and C.D."]["columns"], tables["SE and C.D."]["rows"][0]))
+    general = dict(zip(tables["General"]["columns"], tables["General"]["rows"][0]))
+    plots = [[float(x) for x in line.split()] for line in str(fields["data"]).strip().splitlines()]
+    return {"anova": tables["ANOVA"], "means": groups["rows"], "plots": plots, "sem": se["SE(m) \u00b1"], "sed": se["SE(d)"],
+            "cd": se["C.D. (5%)"], "cv": general["C.V. (%)"], "writeup": writeup.build(out)["blocks"][0]["paragraphs"]}
+
+
+def _plan(ex: dict) -> str:
+    plots, means = ex["plots"], ex["means"]
+    flat = [v for row in plots for v in row]
+    lo, hi = min(flat), max(flat)
+    blocks = ""
+    for b, order in enumerate(FIELD):
+        cells = ""
+        for j, t in enumerate(order):
+            bg, fg = _shade(plots[t][b], lo, hi)
+            cells += (f'<span class="plot" data-t="T{t + 1}" style="--k:{b * 5 + j};background:{bg};color:{fg}"><b>T{t + 1}</b>'
+                      f'<small>{plots[t][b]:.1f}</small></span>')
+        blocks += f'<div class="plan-block"><span><i>Block </i>{b + 1}</span>{cells}</div>'
+    rows = ""
+    for name, mean, letter in means:
+        vals = plots[int(name[1:]) - 1]
+        say = (f"{name}: plots {', '.join(f'{v:.1f}' for v in vals)}. Mean {mean:.2f}, group {letter}.")
+        rows += (f'<li><button type="button" data-t="{name}" data-say="{esc(say)}" aria-pressed="false"><b>{name}</b>'
+                 f'<span class="bar" style="width:{mean / means[0][1] * 100:.1f}%;background:{_shade(mean, lo, hi)[0]}"></span>'
+                 f'<span class="num">{mean:.2f}</span><span class="let">{letter}</span></button></li>')
+    top = means[0]
+    alone = sum(top[2] == m[2] for m in means) == 1
+    say = (f"{top[0]} has the highest mean{', above all the others' if alone else ''}. C.D. (5%) is {ex['cd']:.2f}: "
+           "means that share a letter do not differ.")
+    return f"""<div class="plan" id="plan">
+        <div class="plan-field" aria-hidden="true">{blocks}</div>
+        <ul class="plan-means" aria-label="Treatment means with letter groups">{rows}</ul>
+        <p class="plan-say" id="planSay" data-say="{esc(say)}" aria-live="polite">{esc(say)}</p>
+        <p class="plan-note">Example data; plot positions are drawn for illustration. <a href="#rbd?example=1">Open this example</a></p>
+      </div>"""
+
+
+def _bars(ex: dict) -> str:
+    means, sem = ex["means"], ex["sem"]
+    w, h, left, base, top = 520, 250, 34, 214, 22
+    hi = 35
+    y = lambda v: base - (base - top) * v / hi                       # noqa: E731
+    out = "".join(f'<line x1="{left}" x2="{w}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="var(--line)"/>'
+                  f'<text x="{left - 8}" y="{y(v) + 5:.1f}" text-anchor="end" font-size="14">{v}</text>' for v in (0, 10, 20, 30))
+    slot = (w - left) / len(means)
+    for i, (name, mean, letter) in enumerate(means):
+        cx = left + slot * (i + .5)
+        out += (f'<rect x="{cx - 26:.1f}" y="{y(mean):.1f}" width="52" height="{base - y(mean):.1f}" fill="var(--chart-bar)"/>'
+                f'<path d="M{cx:.1f} {y(mean + sem):.1f}V{y(mean - sem):.1f}M{cx - 6:.1f} {y(mean + sem):.1f}h12M{cx - 6:.1f} {y(mean - sem):.1f}h12" '
+                'stroke="var(--ink)" stroke-width="1.6" fill="none"/>'
+                f'<text x="{cx:.1f}" y="{y(mean + sem) - 8:.1f}" text-anchor="middle" font-size="16" font-weight="700">{letter}</text>'
+                f'<text x="{cx:.1f}" y="{base + 20}" text-anchor="middle" font-size="15">{name}</text>')
+    return (f'<svg viewBox="0 0 {w} {h}" role="img" aria-label="Column chart of the five treatment means with standard errors and letter groups">'
+            f'{out}<line x1="{left}" x2="{w}" y1="{base}" y2="{base}" stroke="var(--ink)" stroke-width="1.4"/></svg>')
+
+
+def _thesis(ex: dict) -> str:
+    a = ex["anova"]
+    head = "".join(f'<th scope="col">{esc(c)}</th>' for c in a["columns"])
+    rows = "".join("<tr>" + "".join(f"<td>{esc(v)}</td>" for v in r) + "</tr>" for r in a["rows"])
+    means = "".join(f"<tr><td>{n}</td><td>{m:.2f}</td><td>{g}</td></tr>" for n, m, g in ex["means"])
+    text = "".join(f"<p>{esc(p)}</p>" for p in ex["writeup"])
+    return f"""<div class="thesis">
+        <div><h3>Analysis of variance</h3>
+          <div class="t-scroll scrollx"><table class="ruled"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table></div>
+          <h3>Treatment means</h3>
+          <div class="t-scroll scrollx"><table class="ruled"><thead><tr><th scope="col">Treatment</th><th scope="col">Mean</th><th scope="col">Group</th></tr></thead>
+            <tbody>{means}</tbody><tfoot><tr><td>SE(m) ±</td><td>{ex['sem']:.2f}</td><td></td></tr><tr><td>C.D. (5%)</td><td>{ex['cd']:.2f}</td><td></td></tr>
+            <tr><td>C.V. (%)</td><td>{ex['cv']:.2f}</td><td></td></tr></tfoot></table></div></div>
+        <div><h3>Graph with standard errors</h3>{_bars(ex)}
+          <h3 style="margin-top:26px">Draft results paragraph</h3>{text}
+          <a class="btn ghost" href="#rbd?example=1">Open this example</a></div>
+      </div>"""
+
+
+def _proof() -> str:
+    rows = []
+    for start in PROOF:
+        v = next(v for v in VALIDATION if v[1].startswith(start))
+        rows.append(f"<tr><td>{esc(v[1].split(' (R:')[0].split(' with parents')[0])}</td><td>{esc(v[2])}</td><td>{esc(v[3])}</td></tr>")
+    return "".join(rows)
 
 
 def home_html() -> str:
     mods = catalog()
     by_id = {m["id"]: m for m in mods}
-    groups = list(dict.fromkeys(m["group"] for m in mods))
-    popular = "".join(module_card(by_id[i]) for i in POPULAR if i in by_id)
-    cats = "".join(
-        f'<a class="cat-card" href="#section/{group_slug(g)}"><span class="cat-ic">{_icon(g)}</span>'
-        f'<span class="cat-txt"><b>{esc(g)}</b><small>{esc(GROUP_DESC.get(g, ""))}</small>'
-        f'<span class="cat-more">{_count(sum(m["group"] == g for m in mods))} →</span></span></a>'
-        for g in groups)                     # every section, so the cards add up to the "Browse all" count
+    analyses = [m for m in mods if m["group"] != TEMPLATE_GROUP]      # the data converter is a tool, not an analysis
+    n = len(analyses)
+    ex = example()
+    ways = "".join(
+        f'<div class="way"><h3>{esc(title)}</h3><ul>' + "".join(
+            f'<li><a href="#{i}"><b>{esc(by_id[i]["name"])}</b><span>{esc(by_id[i]["purpose"])}</span></a></li>' for i in ids)
+        + "</ul></div>" for title, ids in WAYS)
+    groups = list(dict.fromkeys(m["group"] for m in analyses))
+    index = "".join(
+        f'<section><h3><a href="#section/{group_slug(g)}">{esc(g)}</a></h3><ul>'
+        + "".join(f'<li><a href="#{esc(m["id"])}">{esc(m["name"])}</a></li>' for m in analyses if m["group"] == g)
+        + "</ul></section>" for g in groups)
     return f"""
     <div class="hero">
       <div class="hero-text">
-        <p class="eyebrow">Free · No login · Nothing stored on our servers</p>
-        <h1>Statistics for agricultural research</h1>
-        <p class="lead">ANOVA, C.D. and thesis-ready tables for every common field design — in seconds.</p>
+        <h1>Agricultural statistics, from field plot to thesis table</h1>
+        <p class="lead">Paste your data and get the ANOVA, C.D., C.V., letter groups and graphs, ready for Word or Excel.</p>
         <div class="hero-search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg>
-          <input id="homeSearch" type="search" placeholder="What do you want to analyse?  e.g. split plot, heritability, t-test"
+          <input id="homeSearch" type="search" placeholder="Search {n} analyses, e.g. split plot, heritability"
             aria-label="Search analyses" autocomplete="off">
         </div>
         <div id="homeResults" class="home-results" hidden></div>
         <div class="hero-actions">
-          <a class="btn" href="#multichar">Start analysing</a>
-          <a class="btn ghost" href="#which-test">Not sure which test?</a>
-          <a class="btn ghost" href="#examples">Example gallery</a>
-          <button type="button" class="btn ghost" data-home="browse">Browse all {len(mods)} analyses</button>
+          <a class="btn lg" href="#start">Analyse my data</a>
+          <a class="btn lg ghost" href="#which-test">Help me choose a test</a>
         </div>
+        <p class="hero-free">Free, no login, nothing stored on our servers.</p>
       </div>
-      <div class="hero-art" aria-hidden="true"><div class="hero-3d"><canvas id="heroCanvas"></canvas>
-        <span class="hero-chip c1"><b>p</b> &lt; 0.0001</span>
-        <span class="hero-chip c2"><b>R²</b> 0.97</span>
-        <span class="hero-chip c3"><b>C.D.</b> (5%) 1.48</span></div></div>
+      {_plan(ex)}
     </div>
-    <section class="home-sec tpl-card">
-      <div class="tpl-txt"><h2>One data sheet for the whole thesis</h2>
-        <p>Enter data once, one row per plot: factor columns, <b>Replication</b>, then one column per character — the
-          indexed layout GraphPad Prism imports. The designs (CRD, RBD, factorial, split, strip, split-split), the quick paste,
-          genetic parameters, correlations, path analysis, D², stability and the pooled analysis read it directly, and
-          <a href="#thesis">Thesis set</a> runs ANOVA, genetic parameters, correlations and path in one go. Have it as a Prism grouped table instead? Convert it in one step.</p></div>
-      <div class="tpl-actions"><a class="btn" href="/api/template" download>{TEMPLATE_ICON}Download Excel template</a>
-        <a class="btn ghost" href="#template">See the template</a>
-        <a class="btn ghost" href="#convert">Convert my data</a></div>
-    </section>
-    <section class="home-sec tone-recent"><h2>Continue where you left off <span class="sec-tag">Your drafts</span></h2>
+    <section class="home-sec tone-recent"><h2>Continue where you left off</h2>
       <div id="homeRecent"><div class="empty-state">{MASCOT_HAPPY}<div><b>Nothing here yet</b>
-        <p>Pick an analysis below. Your unfinished drafts wait here, saved only in this browser.</p></div></div></div>
+        <p>Your unfinished work waits here, saved only in this browser.</p></div></div></div>
       <p class="drafts-note">Drafts are kept in this browser only. On a shared or lab computer, use
         <button type="button" class="link-btn" data-forget>Forget my data</button> when you finish.</p></section>
-    <section class="home-sec tone-popular"><h2>Popular analyses <span class="sec-tag">Most used</span></h2>
-      <div class="mod-grid">{popular}</div></section>
-    <section class="home-sec tone-all" id="allAnalyses"><h2>All analyses <span class="sec-tag">By section</span></h2>
-      <div class="cat-grid">{cats}</div></section>
-    <section class="home-sec"><h2>How it works</h2>
-      <ol class="how">
-        <li><b>Enter your data</b><span>Paste cells from Excel, upload a CSV / Excel file, or drop it on the data box.</span></li>
-        <li><b>Analyse</b><span>Pick the design and options; the layout and mistakes are flagged before you run it.</span></li>
-        <li><b>Export</b><span>Thesis-ready tables and graphs to Excel, PDF, CSV, SVG or PNG — or copy into Word.</span></li>
-      </ol></section>
+    <section class="home-sec"><h2>What do you have?</h2>
+      <p class="hs-lead">Start from your material. If two analyses look alike, the <a href="#which-test">test chooser</a> asks a few
+        questions and picks one.</p>
+      <div class="ways">{ways}</div></section>
+    <section class="home-sec"><h2>What you get back</h2>
+      <p class="hs-lead">This is the RBD example, exactly as SK Stat computes it. Copy any table into Word, or download the whole
+        result as Word, Excel, CSV or PDF.</p>
+      {_thesis(ex)}</section>
+    <section class="home-sec proof">
+      <div><h2>Checked against R and published examples</h2>
+        <p>Results are tested against R, SciPy, statsmodels and published worked examples, and the tests run again on every
+          change. The full list, with the data behind each check, is public.</p>
+        <p>Testing lowers the chance of an error; it is not a guarantee. Check important results before you publish them.</p>
+        <p><a href="/validation">See how results are checked</a></p><p><a href="/cite">How to cite SK Stat</a></p></div>
+      <div class="t-scroll scrollx"><table class="ruled"><thead><tr><th scope="col">Analysis</th><th scope="col">Checked against</th><th scope="col">Data</th></tr></thead>
+        <tbody>{_proof()}</tbody></table></div></section>
+    <section class="home-sec"><h2 class="sr-only">Who it is for</h2><div class="who">
+      <div><h3>For students</h3><p>Every analysis opens with a worked example, says in plain words what was significant, and design
+        analyses can draft the results paragraph for you to check and edit.</p><p><a href="/use-cases/students-thesis">Using SK Stat for a thesis</a></p></div>
+      <div><h3>For researchers</h3><p>Pooled trials, split plots with their own error terms, line × tester, AMMI and GGE. Graphs download as
+        SVG or PNG for a paper.</p><p><a href="/use-cases/agronomy-field-trials">Field trials</a>, <a href="/use-cases/plant-breeding">plant breeding</a></p></div>
+      <div><h3>For teachers and institutes</h3><p>Nothing to install and no accounts to create, so a class can start at once. A share link
+        reopens the same data and analysis on another computer.</p><p><a href="#examples">Worked examples</a>, <a href="/guides">guides</a>, <a href="/glossary">glossary</a></p></div>
+    </div></section>
+    <section class="home-sec" id="allAnalyses"><h2>All {n} analyses</h2>
+      <p class="hs-lead">Grouped as they are in the menu.</p>
+      <div class="index">{index}</div></section>
+    <section class="home-sec sheet">
+      <div><h2>One data sheet for the whole thesis</h2>
+        <p>Enter one row per plot, with a column for each character, and use the same sheet for every design.
+          <a href="#thesis">Thesis set</a> runs the ANOVA, genetic parameters, correlations and path from it.</p></div>
+      <div class="tpl-actions"><a class="btn ghost" href="/api/template" download>{TEMPLATE_ICON}Download Excel template</a>
+        <a class="btn ghost" href="#convert">Convert my data</a></div>
+    </section>
 """

@@ -128,14 +128,15 @@ def test_ragged_rows_without_a_majority_list_the_counts():
 
 
 def test_home_section_cards_add_up_to_the_total():
-    """L6: the cards showed 47 analyses under 'Browse all 48 analyses'."""
+    """L6: the cards showed 47 analyses under 'Browse all 48 analyses'. The list and its heading must agree."""
     import re
 
     from home_page import home_html
     html = home_html()
-    total = int(re.search(r"Browse all (\d+) analyses", html).group(1))
-    cards = sum(int(n) for n in re.findall(r'class="cat-more">(\d+) analys[ie]s', html))
-    assert cards == total == len(BY_ID)
+    total = int(re.search(r"All (\d+) analyses", html).group(1))
+    listed = re.findall(r'<li><a href="#(\w+)">', html[html.index('id="allAnalyses"'):])
+    assert len(set(listed)) == len(listed) == total
+    assert set(BY_ID) - set(listed) == {"convert"}                       # the data converter is a tool, not an analysis
 
 
 # ---------------------------------------------------------------- maths presentation

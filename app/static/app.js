@@ -149,6 +149,7 @@ function forgetMyData(btn) {
   btn.dataset.armed = '';
   btn.textContent = 'Forget my data';
   store.wipe('opstat-draft:');
+  store.wipe('opstat-draft-backup:');                         // inputs set aside when an example or a link was opened
   document.documentElement.classList.remove('has-drafts');
   store.del(RECENT_KEY);
   store.del(CELEBRATED_KEY);
@@ -157,6 +158,7 @@ function forgetMyData(btn) {
   clearTimeout(draftTimer);                                   // no pending save may re-create a draft
   if (state.current) {
     resetForm(state.current);
+    $$('textarea', $('#formCard')).forEach(DataGrid.forget);
     $('#draftSlot').innerHTML = '';
     $('#err').innerHTML = '';
     const out = $('#out');
@@ -213,7 +215,8 @@ function buildNav(filter = '') {
 function toggleGroup(g) {
   const expanded = new Set(store.get('opstat-expanded', []));
   const isOpen = $$('.nav-group').some(x => x.dataset.group === g && !x.classList.contains('collapsed'));
-  if (isOpen) { expanded.delete(g); state.shut = g; } else { expanded.add(g); state.shut = null; }
+  if (isOpen) expanded.delete(g); else expanded.add(g);
+  if ($$('.nav-group.current').some(x => x.dataset.group === g)) state.shut = isOpen ? g : null;
   store.set('opstat-expanded', [...expanded]);
   buildNav($('#search').value);
 }
@@ -453,7 +456,7 @@ function showStart() {
   home.hidden = false;
   const way = (href, title, text) => `<a class="wiz-opt" href="${href}"><b>${title}</b><small>${text}</small></a>`;
   home.innerHTML = `<section class="card sec-page"><h2 class="sec-page-title">How would you like to start?</h2>
-    <p class="desc">You can change your mind at any point. Nothing is sent until you press Analyse.</p>
+    <p class="desc">You can change your mind at any point.</p>
     <div class="wiz-opts start-opts">
       ${way('#section/experimental-designs', 'I know my design', 'Pick it from the list: CRD, RBD, factorial, split plot and more.')}
       ${way('#which-test', 'Help me choose', 'Answer up to three questions and get a recommended analysis.')}
@@ -2194,6 +2197,7 @@ function drawCharts(force = false) {
   if (!state.lastResult) return;
   $$('#out .chart').forEach(fig => {
     if (fig.hidden) return;
+    if (force) fig.classList.remove('anim');           // a redraw for print or a new theme shows the final graph at once
     const sec = state.lastResult.sections[+fig.dataset.i];
     const W = chartWidth(sec, fig);
     if (!force && fig.dataset.w === String(W)) return;
@@ -3056,6 +3060,8 @@ function bind() {
     if (e.target.id === 'homeSearch' && e.key === 'Enter') { const first = $('#homeResults a'); if (first) location.hash = first.getAttribute('href'); }
   });
   bindPlan($('#home'));
+  // the same address again fires no hashchange, so the link scrolls by itself
+  document.addEventListener('click', e => { if (e.target.closest('a[href="#all"]') && hashId() === 'all') { e.preventDefault(); route(); } });
 
   document.addEventListener('click', e => { const b = e.target.closest('[data-forget]'); if (b) forgetMyData(b); });
   $('#shareOk').addEventListener('click', () => {
@@ -3323,7 +3329,7 @@ function route() {
   const example = hashParam('example');
   if (id === 'template') showTemplate();
   else if (id === 'start') showStart();
-  else if (id === 'all') { showHome(); $('#allAnalyses').scrollIntoView(); }
+  else if (id === 'all') { document.documentElement.classList.remove('deep'); showHome(); $('#allAnalyses').scrollIntoView(); }
   else if (id === 'which-test') showWizard();
   else if (id === 'examples') showExamples();
   else if (id.startsWith('section/')) showSection(id.slice(8));

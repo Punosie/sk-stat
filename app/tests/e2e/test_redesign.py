@@ -79,3 +79,30 @@ def test_print_shows_the_disclaimer_and_no_controls(app_page, live_server):
     expect(app_page.locator(".ph-notice")).to_be_visible()
     for sel in (".topbar", "#formCard", ".res-actions", ".site-foot"):
         expect(app_page.locator(sel).first).to_be_hidden()
+
+
+def test_printing_at_once_never_catches_a_half_grown_graph(app_page, live_server):
+    open_module(app_page, live_server, "rbd")
+    run(app_page)
+    app_page.evaluate("beforePrint()")
+    app_page.emulate_media(media="print")
+    # drawn height equals the height in the graph's own coordinates: no animation is scaling the bars
+    ratio = app_page.evaluate("""() => { const b = $('#out .chart .gbar'), s = b.ownerSVGElement;
+        return b.getBoundingClientRect().height / (b.getBBox().height * s.getBoundingClientRect().height / s.viewBox.baseVal.height); }""")
+    assert abs(ratio - 1) < 0.02
+
+
+def test_the_analyses_address_works_on_load_and_twice(app_page, live_server):
+    app_page.goto(live_server + "/#all")
+    app_page.reload()
+    expect(app_page.locator("#allAnalyses h2")).to_be_in_viewport()
+    app_page.evaluate("window.scrollTo(0, 0)")
+    app_page.locator(".site-links a", has_text="Analyses").click()
+    expect(app_page.locator("#allAnalyses h2")).to_be_in_viewport()
+
+
+def test_a_closed_section_stays_closed_when_another_opens(app_page, live_server):
+    open_module(app_page, live_server, "rbd")
+    app_page.locator(".nav-group.current > button").click()
+    app_page.locator(".nav-group[data-group='Basic Statistics'] > button").click()
+    expect(app_page.locator(".nav-group.current .nav-item").first).to_be_hidden()

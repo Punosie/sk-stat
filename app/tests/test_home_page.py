@@ -1,9 +1,8 @@
 """The home page shows a worked example: its numbers must be the engine's own, never typed by hand."""
 import re
 
-from fastapi.testclient import TestClient
-
 import home_page
+from fastapi.testclient import TestClient
 from home_page import PROOF, WAYS, example
 from modules import BY_ID, catalog
 from purposes import PURPOSE

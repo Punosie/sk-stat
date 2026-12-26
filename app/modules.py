@@ -26,8 +26,8 @@ from opstat_engine import (
     rsm,
     thesis,
 )
-from purposes import PURPOSE
 from opstat_engine.common import parse_blocks, parse_matrix, reject_non_finite, strip_headings, to_number
+from purposes import PURPOSE
 
 METHOD_FIELD = {"name": "method", "label": "Mean comparison", "type": "select",
                 "options": [["lsd", "LSD / C.D."], ["dmrt", "DMRT (Duncan)"], ["tukey", "Tukey HSD"], ["none", "None"]],

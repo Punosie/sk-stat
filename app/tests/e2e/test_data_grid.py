@@ -196,3 +196,83 @@ def test_phones_start_with_text(browser, live_server):
     expect(page.locator("#f_data")).to_be_visible()
     expect(page.locator(".dg")).to_be_hidden()
     ctx.close()
+
+
+# ---------------------------------------------------------------- found by the code review
+def test_a_slip_beside_the_data_leaves_nothing_behind(grid):
+    page = grid()
+    before = box(page)
+    cell(page, "D2").fill("5")
+    cell(page, "D2").fill("")
+    assert box(page).split() == before.split() and not any(line.endswith("\t") for line in box(page).splitlines())
+    cell(page, "E2").focus()
+    page.locator('[data-dg="col-add"]').click()
+    assert not any(line.endswith("\t") for line in box(page).splitlines())
+    cell(page, "C2").fill("")                              # a missing plot inside the table does stay an empty cell
+    assert box(page).splitlines()[1].endswith("\t")
+
+
+def test_forget_my_data_clears_undo_and_the_backup(grid):
+    page = grid()
+    cell(page, "A1").fill("77.7")
+    page.wait_for_timeout(500)
+    page.goto(page.url.split("#")[0] + "#rbd?example=1")
+    page.wait_for_selector("#out .bento")
+    assert "77.7" in page.evaluate("localStorage.getItem('opstat-draft-backup:rbd')")
+    cell(page, "A1").fill("88.8")
+    forget = page.locator("#formCard [data-forget]")
+    forget.click()
+    forget.click()
+    page.wait_for_timeout(500)
+    expect(page.locator('[data-dg="undo"]')).to_be_disabled()
+    expect(page.locator('[data-dg="redo"]')).to_be_disabled()
+    assert "77.7" not in page.evaluate("JSON.stringify({ ...localStorage, ...sessionStorage })")
+    assert "88.8" not in page.evaluate("JSON.stringify({ ...localStorage, ...sessionStorage })")
+
+
+def test_each_table_of_line_x_tester_replaces_its_own_example(grid):
+    page = grid("lxt")
+    page.locator(".dg").nth(0).locator('input[aria-label="A1"]').focus()
+    for k, name in enumerate(("data", "parents")):
+        page.locator(".dg").nth(k).locator('input[aria-label="A1"]').focus()
+        page.evaluate("""() => { const d = new DataTransfer(); d.setData('text/plain', '1\\t2\\n3\\t4');
+            document.activeElement.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }""")
+        assert page.locator(f"#f_{name}").input_value() == "1\t2\n3\t4"
+
+
+def test_undo_steps_back_over_text_edits_and_redo_returns(grid):
+    page = grid()
+    cell(page, "A1").fill("1")
+    one = box(page)
+    page.locator('[data-mode="text"]').click()
+    page.locator("#f_data").fill("5\t6\n7\t8")
+    page.locator('[data-mode="table"]').click()
+    page.locator('[data-dg="undo"]').click()
+    assert box(page) == one
+    page.locator('[data-dg="redo"]').click()
+    assert box(page) == "5\t6\n7\t8"
+
+
+def test_a_huge_paste_goes_to_text_without_drawing_cells(grid):
+    page = grid()
+    page.evaluate("window.most = 0; new MutationObserver(() => { most = Math.max(most, document.querySelectorAll('.dg input').length); }).observe($('.dg-scroll'), { childList: true })")
+    text = "\n".join("\t".join(["1.5"] * 20) for _ in range(3000))
+    paste(page, "A1", text)
+    expect(page.locator("#f_data")).to_be_visible()
+    assert box(page) == text and page.evaluate("most") < 200
+
+
+def test_space_separated_headings_stay_as_text(grid):
+    page = grid()
+    page.locator('[data-mode="text"]').click()
+    page.locator("#f_data").fill("Yield Height Tillers\n10 20 3\n11 21 4")
+    page.locator('[data-mode="table"]').click()
+    expect(page.locator(".dg")).to_be_hidden()
+
+
+def test_the_active_cell_is_never_under_the_headings(grid):
+    page = grid("rsm")
+    cell(page, "C40").focus()
+    for _ in range(30):
+        page.keyboard.press("ArrowUp")
+    assert page.evaluate("document.activeElement.getBoundingClientRect().top >= $('.dg thead th').getBoundingClientRect().bottom - 1")

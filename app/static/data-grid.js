@@ -37,7 +37,7 @@ const DataGrid = (() => {
   }
   const rebuild = r => { r.raw = r.cells.some(c => c !== '') ? r.cells.join('\t') : ''; if (!r.raw) r.cells = []; };
 
-  function setCell(g, i, j, v) {
+  function setCell(g, i, j, v, tidy = false) {
     toTabs(g);
     while (g.rows.length <= i) g.rows.push({ raw: '', cells: [] });
     const r = g.rows[i];
@@ -45,13 +45,25 @@ const DataGrid = (() => {
     if (v === '' && j >= r.cells.length) return;
     while (r.cells.length <= j) r.cells.push('');
     r.cells[j] = v;
+    if (v === '' && tidy) {                                 // a slip typed beside the data and deleted leaves no empty cell behind
+      const filled = c => { let n = c.length; while (n && c[n - 1] === '') n--; return n; };
+      const others = Math.max(0, ...g.rows.map(x => (x === r ? 0 : filled(x.cells))));
+      while (r.cells.length > others && r.cells[r.cells.length - 1] === '') r.cells.pop();
+    }
     rebuild(r);
   }
 
   const width = g => Math.max(0, ...g.rows.map(r => r.cells.length));
   const lastRow = g => { let n = g.rows.length; while (n && !g.rows[n - 1].raw.trim()) n--; return n; };
   /** Text whose separators only the server can sort out (';', quotes, decimal commas) is never shown as cells. */
-  const plain = t => !/[;"]/.test(t) && (t.includes('\t') || !/\d,\d+[ ]+[-+]?\d+,\d/.test(t));
+  const plain = t => !/[;"]/.test(t) && (t.includes('\t') || !(/\d,\d+[ ]+[-+]?\d+,\d/.test(t) || unclear(t)));
+  /** Words set apart by spaces only: "Yield Height" over two columns may be two headings or one name. Leave it as text. */
+  function unclear(t) {
+    if (t.includes(',')) return false;
+    const rows = t.split('\n').map(l => l.trim().split(/\s+/)).filter(r => r.length > 1);
+    const data = new Set(rows.filter(r => isValue(r[r.length - 1])).map(r => r.length));
+    return rows.some(r => !isValue(r[r.length - 1]) && data.has(r.length));
+  }
   const fits = text => {
     if (!plain(text)) return false;
     const { rows } = parse(text), w = Math.max(0, ...rows.map(r => r.cells.length));
@@ -75,7 +87,7 @@ const DataGrid = (() => {
     g.box.innerHTML = `<table aria-label="${esc(g.label)}"><thead><tr><th></th>${cols.map(j => `<th scope="col">${letter(j + 1)}</th>`).join('')}</tr></thead>
       <tbody>${Array.from({ length: g.nr }, (_, i) => `<tr class="${i < n && !(g.rows[i] && g.rows[i].cells.length) ? 'gap' : ''}"><th scope="row">${i + 1}</th>${cols.map(j => cell(i, j)).join('')}</tr>`).join('')}</tbody></table>`;
     [g.box.scrollLeft, g.box.scrollTop] = keep;
-    g.undoBtn.disabled = !g.undo.length;
+    buttons(g);
     if (focus) go(g, g.at[0], g.at[1]);
   }
   const input = (g, i, j) => g.box.querySelector(`input[data-r="${i}"][data-c="${j}"]`);
@@ -93,32 +105,43 @@ const DataGrid = (() => {
     g.ta.dispatchEvent(new Event('input', { bubbles: true }));
   }
   function remember(g) {
-    if (g.undo[g.undo.length - 1] !== g.ta.value) g.undo.push(g.ta.value);
-    if (g.undo.length > 100) g.undo.shift();
-    g.undoBtn.disabled = false;
+    keep(g, g.ta.value);
   }
+  function keep(g, text) {
+    if (g.undo[g.undo.length - 1] !== text) g.undo.push(text);
+    if (g.undo.length > 100) g.undo.shift();
+    g.redo = [];
+    buttons(g);
+  }
+  function buttons(g) { g.undoBtn.disabled = !g.undo.length; g.redoBtn.disabled = !g.redo.length; }
+  /** The box was changed without the table (typed as text, uploaded, restored): Undo can still go back past that. */
+  function outside(g) { if (g.text !== null && g.text !== g.ta.value) keep(g, g.text); }
   function load(g, text) { Object.assign(g, parse(text)); g.text = text; }
   function change(g, fn, focus) {
     remember(g);
     fn();
     write(g);
-    draw(g, focus);
+    if (fits(g.ta.value)) draw(g, focus); else setMode(g, 'text', false);     // checked before drawing thousands of cells
   }
-  function undo(g) {
-    if (!g.undo.length) return;
-    g.ta.value = g.undo.pop();
+  function step(g, from, to) {
+    if (!from.length) return;
+    to.push(g.ta.value);
+    g.ta.value = from.pop();
     load(g, g.ta.value);
     g.ta.dispatchEvent(new Event('input', { bubbles: true }));
-    draw(g, g.at);
+    if (!fits(g.ta.value)) setMode(g, 'text', false); else if (g.on) draw(g, g.at);
+    buttons(g);
   }
+  const undo = g => step(g, g.undo, g.redo), redo = g => step(g, g.redo, g.undo);
 
   function paste(g, i, j, text) {
     text = text.replace(/\r\n?/g, '\n').replace(/\n+$/, '');
-    const example = state.current && isExample(getValues());
+    // this box alone decides: an analysis with two tables is filled one table at a time
+    const f = state.current.fields.find(x => 'f_' + x.name === g.ta.id), same = t => String(t ?? '').replace(/\r/g, '').trim();
+    const example = !!same(f.default) && same(f.default) === same(g.ta.value);
     if (example || !g.ta.value.trim()) {                    // the first paste replaces the example as a whole, untouched
       change(g, () => load(g, text), [0, 0]);
       if (example) toast('Your data replaced the example.', { label: 'Undo', run: () => undo(g) });
-      if (!fits(text)) setMode(g, 'text', false);
       return;
     }
     // from Excel: tabs. One column of names ("N 120") stays one column; only rows of plain numbers are split at spaces
@@ -127,13 +150,12 @@ const DataGrid = (() => {
       return { cells: t.every(isNumber) ? t : [l.trim()] };
     });
     change(g, () => src.forEach((r, a) => (r.cells.length ? r.cells : ['']).forEach((v, b) => setCell(g, i + a, j + b, v))), [i, j]);
-    if (!fits(g.ta.value)) setMode(g, 'text', false);
   }
 
   const EDIT = {
     'row-add': (g, i) => g.rows.splice(i, 0, { raw: '', cells: [] }),
     'row-del': (g, i) => g.rows.splice(i, 1),
-    'col-add': (g, i, j) => { toTabs(g); g.rows.forEach(r => { if (r.cells.length > 1 || (r.cells.length && j === 0)) { r.cells.splice(j, 0, ''); rebuild(r); } }); },
+    'col-add': (g, i, j) => { toTabs(g); g.rows.forEach(r => { if (r.cells.length > j) { r.cells.splice(j, 0, ''); rebuild(r); } }); },
     'col-del': (g, i, j) => { toTabs(g); g.rows.forEach(r => { if (r.cells.length > j) { r.cells.splice(j, 1); rebuild(r); } }); },
   };
 
@@ -152,7 +174,7 @@ const DataGrid = (() => {
       const el = e.target, i = +el.dataset.r, j = +el.dataset.c;
       e.stopPropagation();                                  // the box announces the change once, below
       if (g.before !== null) { remember(g); g.before = null; }   // one undo step per visit to a cell
-      setCell(g, i, j, el.value);
+      setCell(g, i, j, el.value, true);
       el.classList.toggle('txt', !isValue(el.value.trim()));
       el.parentElement.classList.remove('bad');
       write(g);
@@ -175,7 +197,11 @@ const DataGrid = (() => {
       if (el.dataset.r === undefined) return;
       const all = el.selectionStart === 0 && el.selectionEnd === el.value.length;
       const move = (a, b) => { e.preventDefault(); go(g, a, b); };
-      if ((e.ctrlKey || e.metaKey) && !e.shiftKey && k.toLowerCase() === 'z') { e.preventDefault(); undo(g); return; }
+      if (e.ctrlKey || e.metaKey) {
+        const key = k.toLowerCase();
+        if (key === 'z' && !e.shiftKey) { e.preventDefault(); undo(g); return; }
+        if (key === 'y' || key === 'z') { e.preventDefault(); redo(g); return; }
+      }
       if (e.ctrlKey || e.metaKey || e.altKey) return;
       if (k === 'Escape') { g.leave = true; return; }
       if (k === 'Tab') {
@@ -194,6 +220,7 @@ const DataGrid = (() => {
       const b = e.target.closest('[data-dg]');
       if (!b) return;
       if (b.dataset.dg === 'undo') { undo(g); return; }
+      if (b.dataset.dg === 'redo') { redo(g); return; }
       const [i, j] = g.at;
       change(g, () => EDIT[b.dataset.dg](g, i, j), [i, j]);
     });
@@ -208,7 +235,7 @@ const DataGrid = (() => {
     g.root.hidden = !table;
     g.ta.hidden = table;
     g.seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.mode === 'table') === table)));
-    if (table) { load(g, g.ta.value); draw(g); }
+    if (table) { outside(g); load(g, g.ta.value); draw(g); }
     updateStatus(g.ta);
   }
 
@@ -219,7 +246,7 @@ const DataGrid = (() => {
     root.innerHTML = `<div class="dg-scroll" role="group" aria-label="${esc(label)}: data table"></div>
       <div class="dg-bar"><button type="button" data-dg="row-add">Insert row</button><button type="button" data-dg="row-del">Delete row</button>
         <button type="button" data-dg="col-add">Insert column</button><button type="button" data-dg="col-del">Delete column</button>
-        <button type="button" data-dg="undo" disabled>Undo</button><span class="kbd-hint">Paste from Excel into any cell. Esc, then Tab, leaves the table.</span></div>`;
+        <button type="button" data-dg="undo" disabled>Undo</button><button type="button" data-dg="redo" disabled>Redo</button><span class="kbd-hint">Paste from Excel into any cell. Esc, then Tab, leaves the table.</span></div>`;
     ta.before(root);
     const seg = document.createElement('span');
     seg.className = 'seg';
@@ -227,7 +254,7 @@ const DataGrid = (() => {
     seg.setAttribute('aria-label', 'Show the data as');
     seg.innerHTML = '<button type="button" class="tool" data-mode="table">Table</button><button type="button" class="tool" data-mode="text">Text</button>';
     ta.closest('.field').querySelector('.tools').prepend(seg);
-    const g = { ta, root, seg, label, box: root.querySelector('.dg-scroll'), undoBtn: root.querySelector('[data-dg="undo"]'), undo: [], at: [0, 0], before: null, on: false, text: null };
+    const g = { ta, root, seg, label, box: root.querySelector('.dg-scroll'), undoBtn: root.querySelector('[data-dg="undo"]'), redoBtn: root.querySelector('[data-dg="redo"]'), undo: [], redo: [], at: [0, 0], before: null, on: false, text: null };
     grids.set(ta, g);
     bind(g);
     seg.addEventListener('click', e => {
@@ -245,8 +272,14 @@ const DataGrid = (() => {
     const g = grids.get(ta);
     if (!g || !g.on || g.text === ta.value) return;
     if (!fits(ta.value)) { setMode(g, 'text', false); return; }
+    outside(g);
     load(g, ta.value);
     draw(g);
+  }
+  /** "Forget my data": no earlier version of the box may come back through Undo. */
+  function forget(ta) {
+    const g = grids.get(ta);
+    if (g) { g.undo = []; g.redo = []; g.text = ta.value; buttons(g); }
   }
   /** Outline the cell that a message names, as [row, column] from 0; null clears it. */
   function mark(ta, rc) {
@@ -259,5 +292,5 @@ const DataGrid = (() => {
   const isOn = ta => !!(grids.get(ta) || {}).on;
   function focus(ta) { const g = grids.get(ta); if (g && g.on) go(g, 0, 0); else ta.focus(); }
 
-  return { mount, sync, mark, isOn, focus, parse, serialise };
+  return { mount, sync, mark, isOn, focus, forget, parse, serialise };
 })();

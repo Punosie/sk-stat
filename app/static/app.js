@@ -1345,7 +1345,7 @@ const splitCells = l => (l.includes('\t') ? l.split('\t') : l.includes(',') ? l.
 const previewTimers = {};
 function queueDataPreview(ta) {
   clearTimeout(previewTimers[ta.id]);
-  previewTimers[ta.id] = setTimeout(() => { if (ta.isConnected) dataPreview(ta); }, 200);
+  previewTimers[ta.id] = setTimeout(() => { if (ta.isConnected && state.current) dataPreview(ta); }, 200);
 }
 /** The cell a status or error message names ("Cell C4"), as [row, column] from 0, or null. */
 function namedCell(text) {

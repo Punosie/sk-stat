@@ -91,6 +91,13 @@ def test_preview_finds_the_cell_after_several_blank_lines(app_page, live_server)
     expect(app_page.locator("#f_data_pv .pv-bad")).to_have_text("x")
 
 
+def test_leaving_for_a_menu_page_right_after_typing_is_quiet(app_page, live_server):
+    open_module(app_page, live_server, "rbd")
+    app_page.locator("#f_data").fill("1\t2\n3\t4")
+    app_page.evaluate("location.hash = '#template'")
+    app_page.wait_for_timeout(500)                       # the preview timer has fired; app_page fails on any error
+
+
 def test_p_value_matrices_and_transformed_data_are_never_shortened(app_page, live_server):
     for mid, heading in (("corr", "p values of"), ("transform", "Transformed data")):
         open_module(app_page, live_server, mid)

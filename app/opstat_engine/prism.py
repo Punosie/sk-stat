@@ -7,7 +7,7 @@ import itertools
 import math
 
 import numpy as np
-from scipy import optimize, stats
+from scipy import optimize, special, stats
 
 from .common import CELL_OFFSET, Result, Sig, clean_ss, labels
 from .compare import dunnett_crit, dunnett_pvalue, srange_cdf, srange_ppf
@@ -458,6 +458,49 @@ def _4pl(x, bottom, top, logec50, hill):
     return bottom + (top - bottom) / (1 + z)
 
 
+def _4pl_jacobian(x, bottom, top, logec50, hill):
+    """Exact derivatives of _4pl with respect to Bottom, Top, LogEC50 and HillSlope. A zero dose sits on the limit of
+    the curve, so it says nothing about LogEC50 or HillSlope."""
+    fin = np.isfinite(x)
+    d = np.where(fin, logec50 - np.where(fin, x, 0.0), 0.0)
+    f = np.where(fin, special.expit(-math.log(10) * d * hill), 0.0 if hill > 0 else (1.0 if hill < 0 else 0.5))
+    g = np.where(fin, -(top - bottom) * f * (1 - f) * math.log(10), 0.0)
+    return np.column_stack([1 - f, f, g * hill, g * d])
+
+
+def _fit_4pl(X, Y, p0):
+    """Least-squares fit, iterated until the parameters stop changing. Returns (parameters, (J'J)⁻¹, whether the data
+    determine all four parameters). Y should be centred and scaled, so that no tolerance depends on its units."""
+    fit = optimize.least_squares(lambda p: _4pl(X, *p) - Y, p0, jac=lambda p: _4pl_jacobian(X, *p), method="lm",
+                                 x_scale="jac", ftol=1e-15, xtol=1e-15, gtol=1e-15, max_nfev=20000)
+    if fit.status == 0:
+        raise RuntimeError("no convergence")
+
+    def step(p):
+        J = _4pl_jacobian(X, *p)
+        norm = np.linalg.norm(J, axis=0)
+        flat = norm.min() < 1e-6                     # a parameter that no longer moves the curve, e.g. a vertical step
+        norm[norm == 0] = 1.0
+        d, _, rank, _ = np.linalg.lstsq(J / norm, Y - _4pl(X, *p), rcond=1e-10)
+        return d / norm, float(np.linalg.norm(d)), rank == 4 and not flat
+    # Levenberg-Marquardt stops when the residual SS no longer falls, which fixes the parameters to only about half of
+    # the digits; Gauss-Newton steps finish the job, for as long as each step is shorter than the one before.
+    p = fit.x
+    d, size, determined = step(p)
+    for _ in range(200):
+        if not determined or size < 1e-14:
+            break
+        d2, size2, det2 = step(p + d)
+        if not det2 or not size2 < size:
+            break
+        p, d, size = p + d, d2, size2
+    J = _4pl_jacobian(X, *p)
+    norm = np.linalg.norm(J, axis=0)
+    norm[norm == 0] = 1.0
+    cov = np.linalg.pinv(J / norm) / norm[:, None]
+    return p, cov @ cov.T, determined and size < 1e-7
+
+
 def dose_response(x: list[float], ys: list[list[float]], x_is_log: bool = False) -> Result:
     """Four-parameter logistic: Y = Bottom + (Top − Bottom)/(1 + 10^((LogEC50 − X)·HillSlope)), X = log10(conc).
     x: concentrations (zero allowed: the curve's limit is used, as in R's drc) or log10 concentrations;
@@ -476,33 +519,47 @@ def dose_response(x: list[float], ys: list[list[float]], x_is_log: bool = False)
     X, Y = np.asarray(xv), np.asarray(yv)
     if len(np.unique(X)) < 4 or len(Y) < 5:
         raise ValueError("A four-parameter fit needs at least 4 different concentrations and 5 values.")
-    lo, hi = float(Y.min()), float(Y.max())
+    if np.ptp(Y) == 0:
+        raise ValueError("Every response is the same, so there is no dose-response curve to fit.")
+    shift = float(Y.mean())                          # the fit works on centred, scaled responses
+    scale = float((Y - shift).std())
+    Z = (Y - shift) / scale
+    lo, hi = float(Z.min()), float(Z.max())
     fin = np.isfinite(X)
     xs = np.unique(X[fin])
-    mid = xs[np.argmin(np.abs([Y[X == u].mean() - (lo + hi) / 2 for u in xs]))]
-    slope0 = 1.0 if np.corrcoef(np.where(fin, X, xs.min() - 1), Y)[0, 1] >= 0 else -1.0
+    mid = xs[np.argmin(np.abs([Z[X == u].mean() - (lo + hi) / 2 for u in xs]))]
+    slope0 = 1.0 if np.corrcoef(np.where(fin, X, xs.min() - 1), Z)[0, 1] >= 0 else -1.0
     try:
-        popt, pcov = optimize.curve_fit(_4pl, X, Y, p0=[lo, hi, mid, slope0], maxfev=20000, check_finite=False)
+        pz, cov, determined = _fit_4pl(X, Z, [lo, hi, mid, slope0])
     except RuntimeError:
         raise ValueError("The curve fit did not converge; check that the data follow a sigmoidal dose-response.") from None
-    resid = Y - _4pl(X, *popt)
+    resid = Z - _4pl(X, *pz)
     df = len(Y) - 4
     if df < 1:
         raise ValueError("Not enough points for a four-parameter fit.")
-    ssr = float(resid @ resid)
-    sst = float(((Y - Y.mean()) ** 2).sum())
+    unit = np.array([scale, scale, 1.0, 1.0])
+    popt = pz * unit + [shift, shift, 0.0, 0.0]
+    pcov = cov * float(resid @ resid) / df * np.outer(unit, unit)
+    ssr = float(resid @ resid) * scale ** 2
+    sst = float((Z ** 2).sum()) * scale ** 2
     se = np.sqrt(np.diag(pcov))
     tq = stats.t.ppf(0.975, df)
     names = ["Bottom", "Top", "LogEC50", "HillSlope"]
+    with np.errstate(over="ignore"):                 # a limit beyond the largest number is shown blank
+        ec50 = [float(v) for v in 10 ** (popt[2] + tq * se[2] * np.array([0.0, -1.0, 1.0]))]
     res = Result("Nonlinear Regression — Dose-Response (Four-Parameter Logistic)")
     res.table("Best-fit values", ["Parameter", "Best-fit value", "Std. error", "95% CI lower", "95% CI upper"],
               [[n, v, s, v - tq * s, v + tq * s] for n, v, s in zip(names, popt, se)] +
-              [["EC50", 10 ** popt[2], None, 10 ** (popt[2] - tq * se[2]), 10 ** (popt[2] + tq * se[2])],
+              [["EC50", ec50[0], None, ec50[1], ec50[2]],
                ["Span (Top − Bottom)", popt[1] - popt[0], math.sqrt(pcov[0, 0] + pcov[1, 1] - 2 * pcov[0, 1]), None, None]])
     res.table("Goodness of fit", ["Degrees of freedom", "R squared", "Sum of squares", "Sy.x"],
               [[df, 1 - ssr / sst, ssr, math.sqrt(ssr / df)]])
     res.note("Least-squares fit of all replicate values. Confidence intervals are asymptotic (SE × t on N − 4 df); "
              "the EC50 interval is the antilog of the LogEC50 interval, so it is asymmetric.", "Model")
+    if not determined:
+        res.note("These data do not determine all four parameters: quite different values of them fit almost equally "
+                 "well, so the estimates, standard errors and EC50 above should not be reported. Add concentrations "
+                 "that cover both plateaus and the slope between them.", "Curve not determined")
     grid = np.linspace(X[fin].min(), X[fin].max(), 120)
     if not fin.all():
         res.note(f"{int((~fin).sum())} zero-dose value(s) were fitted at the curve's limit "

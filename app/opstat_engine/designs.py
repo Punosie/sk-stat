@@ -18,7 +18,7 @@ import numpy as np
 from scipy import stats
 
 from .assumptions import add_assumption_checks, tukey_nonadditivity
-from .common import Cd, Result, centred, clean_ss, f_test, labels, sig_mark, t_crit
+from .common import Cd, Result, centred, clean_ss, f_test, fmt, labels, sig_mark, t_crit
 from .compare import (
     METHOD_LABEL,
     cd_note,
@@ -488,14 +488,20 @@ def _slice_comparison(res, method, title, outer_label, outer_names, level_label,
     if method == "tukey":
         res.table(f"Tukey pairwise comparisons — {title}",
                   [outer_label, "Comparison", "Mean diff.", "SE(d)", "q", "Adjusted p", "Sig."], prow)
-        res.note(f"{title}: SE(d) = {sed:.4f}, df = {nu:.4f}"
-                 f"{'' if single else ' (Satterthwaite)'}, q(0.05; {k}, df) = {hsd / s:.4f}, HSD = {hsd:.4f}.")
+        res.note(f"{title}: SE(d) = {_num(sed)}, df = {nu:.4f}"
+                 f"{'' if single else ' (Satterthwaite)'}, q(0.05; {k}, df) = {hsd / s:.4f}, HSD = {_num(hsd)}.")
     return True
+
+
+def _num(v: float) -> str:
+    """A number inside running text: four decimals, or at least 4 significant digits below 1, as in the tables."""
+    s = str(fmt(float(v)))
+    return s if abs(v) < 1 else f"{v:.4f}"
 
 
 def _cd_text(cd, p):
     """The C.D. in the heading of a mean comparison; left out when the F test is not significant."""
-    return f", C.D. = {cd:.4f}" if p is None or p < 0.05 else ""
+    return f", C.D. = {_num(cd)}" if p is None or p < 0.05 else ""
 
 
 def _level_labels(level_names, names, dims):
@@ -1101,15 +1107,26 @@ def _pairwise_sed(Pinv: np.ndarray, offset: int, t: int, mse: float):
 
 
 def _sed_rows(S: np.ndarray, names: list[str], has_missing: list[bool], dfe: int, p: float):
+    """One row for each kind of comparison. Pairs share a row only when their SE(d) is the same; otherwise each pair has
+    its own row, so every C.D. shown is the one that fits the pair it names."""
     t = len(names)
     rows = []
-    full = [(i, j) for i in range(t) for j in range(i + 1, t) if not has_missing[i] and not has_missing[j]]
-    if full:
-        rows.append(["Two treatments without missing values", float(np.mean([S[i, j] for i, j in full]))])
-    for i in range(t):
-        if has_missing[i]:
-            rows.append([f"{names[i]} (has missing value) vs another treatment",
-                         float(np.mean([S[i, j] for j in range(t) if j != i]))])
+    complete = [i for i in range(t) if not has_missing[i]]
+    lost = [i for i in range(t) if has_missing[i]]
+
+    def add(label, pairs):
+        s = [S[i, j] for i, j in pairs]
+        if s and max(s) - min(s) <= 1e-9 * max(s):
+            rows.append([label, float(np.mean(s))])
+        else:
+            rows.extend([f"{names[i]} vs {names[j]}", float(S[i, j])] for i, j in pairs)
+    add("Two treatments without missing values", list(itertools.combinations(complete, 2)))
+    for i in lost:
+        add(f"{names[i]} (has missing value) vs "
+            + ("another treatment" if len(lost) == 1 else "a treatment without missing values"),
+            [(i, j) for j in complete])
+    for i, j in itertools.combinations(lost, 2):
+        rows.append([f"{names[i]} vs {names[j]} (both have missing values)", float(S[i, j])])
     return [[lab, s] + _cd_cells(s, dfe, p) + [dfe] for lab, s in rows]
 
 
@@ -1175,7 +1192,10 @@ def missing_rbd(matrix: np.ndarray, names: list[str] | None = None) -> Result:
              f"by {k}. The treatment SS from the completed table is biased upwards; the corrected treatment SS is "
              "the exact least-squares (adjusted) SS — for a single missing value it equals Yates' bias correction. "
              "SE(d) is the exact standard error of the difference between least-squares treatment means "
-             + ("(for one missing value: √(Me[2/r + t/(r(r − 1)(t − 1))]))." if k == 1 else "(averaged over pairs)."))
+             + ("(for one missing value: √(Me[2/r + t/(r(r − 1)(t − 1))]))." if k == 1 else "of each pair: use the row "
+                "that names the two treatments being compared."))
+    res.note("The Replications SS comes from the table completed with the estimated values, the usual textbook "
+             "procedure, so its F test is approximate. Only the treatment SS is corrected for bias.")
     res.data("estimates", [float(Yc[i, j]) for i, j in miss])
     res.data("ss", {"rss": c["rss"], "trss": trss, "ess": c["ess"], "bias": bias})
     res.data("sed", S.tolist())
@@ -1249,7 +1269,10 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
              f"treatment and grand totals of the available values; several missing plots are estimated in turn "
              f"until convergence ({iters} iteration{'s' if iters > 1 else ''}). Error and total df are reduced by "
              f"{k}. The corrected treatment SS is the exact least-squares SS adjusted for rows and columns (equal "
-             "to the classical bias correction for one missing value). SE(d) is exact for least-squares means.")
+             "to the classical bias correction for one missing value). SE(d) is exact for least-squares means"
+             + ("." if k == 1 else ": use the row that names the two treatments being compared."))
+    res.note("The Rows and Columns SS come from the table completed with the estimated values, the usual textbook "
+             "procedure, so their F tests are approximate. Only the treatment SS is corrected for bias.")
     res.data("estimates", [float(Yc[i, j]) for i, j in miss])
     res.data("ss", {"rows": rowss, "cols": colss, "trss": trss, "ess": ess, "bias": trss_c - trss})
     res.data("sed", S.tolist())

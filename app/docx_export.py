@@ -84,18 +84,26 @@ def _table(cols: list, rows: list[list]) -> str:
         if len(parts) == 1:
             break
     # a column of numbers is set to the right, so the decimal points line up
-    right = [j > 0 and all(_NUMBER.match(r[j]) for r in rows if r[j] not in ("", "NS", "—", "-")) for j in range(n)]
-    return "".join(_one_table(cols, rows, part, needs, right, size) for part in parts)
+    # (also when a few words stand among them); short words such as group letters are centred
+    def side(j):
+        vals = [r[j] for r in rows if r[j] not in ("", "NS", "—", "-")]
+        if j == 0:
+            return "left"
+        if 2 * sum(bool(_NUMBER.match(v)) for v in vals) >= len(vals):
+            return "right"
+        return "center" if max(map(len, vals)) <= 14 else "left"
+    sides = [side(j) for j in range(n)]
+    return "".join(_one_table(cols, rows, part, needs, sides, size) for part in parts)
 
 
-def _one_table(cols, rows, part, needs, right, size) -> str:
+def _one_table(cols, rows, part, needs, sides, size) -> str:
     least, full = [needs[j][0] for j in part], [needs[j][1] for j in part]
     spare = TEXT_WIDTH - sum(least)
     widths = [max(300, w + spare * f // sum(full)) for w, f in zip(least, full)]
 
     def cell(v, k, borders="", bold=False):
         return (f'<w:tc><w:tcPr><w:tcW w:w="{widths[k]}" w:type="dxa"/>{borders}<w:vAlign w:val="center"/></w:tcPr>'
-                + _p(_run(v, bold=bold, size=size), "TableText", "right" if right[part[k]] else "left") + "</w:tc>")
+                + _p(_run(v, bold=bold, size=size), "TableText", sides[part[k]]) + "</w:tc>")
     out = ['<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:tblLayout w:type="fixed"/>'
            '<w:tblCellMar><w:left w:w="100" w:type="dxa"/><w:right w:w="100" w:type="dxa"/></w:tblCellMar></w:tblPr>'
            "<w:tblGrid>" + "".join(f'<w:gridCol w:w="{w}"/>' for w in widths) + "</w:tblGrid>",
@@ -170,16 +178,17 @@ def export_docx(result: dict, charts: list[dict] | None = None, inputs: list[lis
         title = str(ch.get("title") or "")
         pics.setdefault(i, []).append((_p(_run(title), "Heading2") if title else "")
                                       + _p(_picture(len(images), w * scale, h * scale, title or "Graph of the table below"),
-                                           align="center"))
+                                           align="center", keep=True))
     body = [_p(_run(result.get("title", "Results")), "Heading1"),
             _p(_run((f"{module} · " if module else "") + f"{datetime.now():%d %B %Y}", italic=True), "Note"),
             _p(_run(RESULT_NOTICE.format(v=__version__), italic=True), "Note")]
     for i, s in enumerate(result.get("sections", [])):
         kind = s.get("type")
-        if kind in ("table", "chart"):
+        if kind == "chart":
             body += pics.get(i, [])
         if kind == "table":
             body.append(_p(_run(s.get("heading", "")), "Heading2"))
+            body += pics.get(i, [])                # the graph: under the heading, above its table
             body.append(_table(s.get("columns", []), s.get("rows", [])))
         elif kind == "note" and s.get("text"):
             head = s.get("heading")

@@ -738,14 +738,14 @@ dialog[open], .toast:not([hidden]), .chart-tip:not([hidden]) { animation: fadeIn
   .card { box-shadow: none; border: 0; padding: 0; margin: 0; background: #fff; }
   .res-notice { display: none; }
   .ph-notice { font-size: 8.5pt; font-style: italic; margin: 3mm 0 0; }
-  .print-head { display: block; margin-bottom: 8mm; border-bottom: 2px solid #14693f; padding-bottom: 4mm; }
+  .print-head { display: block; margin-bottom: 8mm; border-bottom: 1.2pt solid #13251d; padding-bottom: 4mm; }
   .ph-brand { font-size: 9pt; color: #56665a; display: flex; align-items: center; gap: 6px; }
   .ph-brand span { color: #8a958c; }
-  .ph-logo { width: 12px; height: 12px; border-radius: 3px; background: #14693f; display: inline-block; }
-  .print-head h1 { font-size: 17pt; margin: 3mm 0 1mm; color: #14693f; line-height: 1.2; }
+  .ph-logo { width: 18px; height: 18px; }
+  .print-head h1 { font-size: 17pt; margin: 3mm 0 1mm; color: #13251d; line-height: 1.2; }
   .ph-meta { margin: 0 0 3mm; color: #56665a; font-size: 9pt; }
   .ph-inputs { width: auto; min-width: 0; border-collapse: collapse; font-size: 8.5pt; }
-  .ph-inputs th, .ph-inputs td { border: 0 !important; padding: 1px 12px 1px 0; text-align: left; white-space: normal;
+  .ph-inputs tr > th, .ph-inputs tr > td, .ph-inputs tr:last-child > * { border: 0 !important; padding: 1px 12px 1px 0; text-align: left; white-space: normal;
     background: none !important; color: #13251d !important; font-weight: 400; }
   .ph-inputs th { color: #56665a !important; font-weight: 600; }
   .res-head h2 { display: none; }
@@ -758,17 +758,20 @@ dialog[open], .toast:not([hidden]), .chart-tip:not([hidden]) { animation: fadeIn
   table { width: 100%; min-width: 0; font-size: 8.8pt; border-collapse: collapse; }
   thead { display: table-header-group; }
   tr { break-inside: avoid; }
-  th, td { border: 0.6pt solid #b9c3b4 !important; padding: 3px 6px; white-space: normal; position: static !important; }
-  th { background: #14693f !important; color: #fff !important; font-weight: 700; }
-  tbody tr:nth-child(even) td { background: #f3f6ef !important; }
+  /* ruled like the table of a thesis: heavy, thin, heavy */
+  th, td { border: 0 !important; border-bottom: 0.4pt solid #d5dfd9 !important; padding: 3px 6px; white-space: normal; position: static !important; background: none !important; }
+  thead th { border-top: 1.2pt solid #13251d !important; border-bottom: 0.7pt solid #13251d !important; color: #13251d !important; font-weight: 700; }
+  tbody tr:last-child > * { border-bottom: 1.2pt solid #13251d !important; }
   tbody tr:hover td { background: inherit; }
   td.sig2, td.sig1 { color: #0d3b2a !important; }
-  td.grp { color: #14693f !important; }
+  td.grp { color: #14693f !important; text-align: right !important; }
+  td.grp * { margin: 0 !important; padding: 0 !important; }
   .chart { margin: 0 auto 3mm; }
   .chart svg { max-width: 100% !important; height: auto; }
   .chart.scrollx { overflow: visible; }
-  .note { background: #f3f6f4 !important; border-left: 2pt solid #14693f; font-size: 9pt; break-inside: avoid; }
-  .note.warn { background: #fff3d1 !important; border-left-color: #14693f; }
+  .note, .note p, .sec > p { font-size: 9pt; break-inside: avoid; }
+  .note.warn { background: #fff3d1 !important; padding: 2mm 3mm; }
+  .key-figs { margin-top: 3mm; gap: 8mm; }
   .chart-tip { display: none !important; }
   td.has-tip { text-decoration: none; }
   .sig-key { font-size: 8.5pt; color: #56665a; }
@@ -779,6 +782,5 @@ dialog[open], .toast:not([hidden]), .chart-tip:not([hidden]) { animation: fadeIn
   .summary-card { display: block; background: #f3f6f4 !important; padding: 3mm 4mm; font-size: 10pt; }
   .sec.with-chart { display: block !important; }
   .tbl { border: 0 !important; }
-  .tbl td:first-child, .tbl th:first-child { background: inherit; }
   #out .bento > [hidden] { display: block !important; }
 }

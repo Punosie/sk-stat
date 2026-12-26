@@ -99,6 +99,11 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.11.1", "26 December 2026", [
+        "PDF, Word and Excel files match the new look: ruled tables, and each graph under its heading.",
+        "Excel: long names are no longer cut off, and the printed page is no longer shrunk by the notice line.",
+        "The data template lists the layout for the eight newer analyses and prints on the width of a page.",
+    ]),
     ("0.11.0", "26 December 2026", [
         "The write-up (draft results, methods and references) is now available for Dunnett's test, contrasts, dose trend, "
         "ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",

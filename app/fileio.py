@@ -184,7 +184,9 @@ def parse_upload(filename: str, content_b64: str, sheet: str | None = None) -> d
 
 
 # ---------------------------------------------------------------- Excel export
-GREEN, INK, MUTED, BAND, LINE = "2E6B3F", "1B2A20", "56665A", "F3F6EF", "C9D3C4"
+# the colours of the site (static/app.css)
+GREEN, INK, MUTED, BAND, LINE = "14693F", "13251D", "51625A", "F4F7F5", "D5DFD9"
+LABEL_FILL, VALUE_FILL, WARN_FILL, WARN_TEXT = "FFF3D1", "DFEEE5", "FFF3D1", "7A4B00"
 P_COLUMNS = ("p-value", "p value", "adjusted p value", "p (approx.)", "p (normal approx.)", "p (exact)", "p")
 SIG_COLUMNS = ("sig.", "summary", "sig. of r_p", "sig. (bi ≠ 1)")
 
@@ -255,6 +257,7 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     from openpyxl.drawing.image import Image as XLImage
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
     from openpyxl.utils import get_column_letter
+    from openpyxl.worksheet.pagebreak import Break
 
     title = result.get("title", "Results")
     wb = Workbook()
@@ -265,10 +268,12 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     ws.sheet_view.showGridLines = False
     thin = Side(style="thin", color=LINE)
     box = Border(left=thin, right=thin, top=thin, bottom=thin)
-    head_fill = PatternFill("solid", fgColor=GREEN)
-    band_fill = PatternFill("solid", fgColor=BAND)
-    note_fill = PatternFill("solid", fgColor="F7F6EE")
-    warn_fill = PatternFill("solid", fgColor="FBF0D9")
+    # ruled like a thesis table: a heavy line above the headings and below the last row, a thin one under the headings
+    rule, hair = Side(style="medium", color=INK), Side(style="thin", color=INK)
+    note_fill = PatternFill("solid", fgColor=BAND)
+    warn_fill = PatternFill("solid", fgColor=WARN_FILL)
+    starts: list[int] = []                         # first row of each table with its heading and graph
+    labels: list[tuple[int, str]] = []             # first-column cells, wrapped once the widths are known
     widths: dict[int, float] = {}
     max_cols = max([len(s.get("columns", [])) for s in result.get("sections", []) if s.get("type") == "table"] or [6])
     span = max(6, max_cols)
@@ -279,7 +284,7 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
 
     ws.cell(row=1, column=1, value="SK Stat — statistics for agricultural research").font = Font(size=9, color=MUTED)
     c = ws.cell(row=2, column=1, value=title)
-    c.font = Font(size=16, bold=True, color=GREEN)
+    c.font = Font(size=16, bold=True, color=INK)
     meta = f"Generated {datetime.now():%d %b %Y, %H:%M}" + (f"  ·  Analysis: {module}" if module else "")
     ws.cell(row=3, column=1, value=meta).font = Font(size=9, italic=True, color=MUTED)
     ws.cell(row=4, column=1, value=RESULT_NOTICE.format(v=__version__)).font = Font(size=9, italic=True, color=MUTED)
@@ -309,42 +314,45 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     for idx, s in enumerate(result.get("sections", [])):
         kind = s.get("type")
         if kind == "table":
-            put_images(idx)                        # a mean-comparison chart sits above its table
             cols = s.get("columns", [])
+            numeric = {j for j in range(2, len(cols) + 1)
+                       if any(isinstance(_as_number(r[j - 1]), (int, float)) for r in s.get("rows", []) if len(r) >= j)}
+            starts.append(row)
             h = ws.cell(row=row, column=1, value=s.get("heading", ""))
             h.font = Font(size=12, bold=True, color=INK)
             row += 1
+            put_images(idx)                        # the graph of a mean comparison: under the heading, above the table
             for j, col in enumerate(cols, 1):
                 cell = ws.cell(row=row, column=j, value=col)
-                cell.font = Font(bold=True, color="FFFFFF")
-                cell.fill = head_fill
-                cell.border = box
-                cell.alignment = Alignment(horizontal="center", vertical="center", wrap_text=True)
+                cell.font = Font(bold=True, color=INK)
+                cell.border = Border(top=rule, bottom=hair)
+                cell.alignment = Alignment(horizontal="left" if j == 1 else "right" if j in numeric else "center",
+                                           vertical="center", wrap_text=True)
                 width(j, col, cap=24)
             ws.row_dimensions[row].height = 30 if any(len(str(c)) > 14 for c in cols) else 18
             row += 1
             for n, r in enumerate(s.get("rows", [])):
+                last = n == len(s["rows"]) - 1
                 for j, v in enumerate(r, 1):
                     colname = str(cols[j - 1]) if j - 1 < len(cols) else ""
                     val = _as_number(v) if j > 1 else v
                     cell = ws.cell(row=row, column=j, value=val)
-                    cell.border = box
-                    if n % 2:
-                        cell.fill = band_fill
+                    cell.border = Border(bottom=rule if last else thin)
                     if j == 1:
-                        cell.font = Font(bold=True, color=INK)
-                        cell.alignment = Alignment(horizontal="left", vertical="center")
+                        cell.font = Font(color=INK)
+                        cell.alignment = Alignment(horizontal="left", vertical="center", wrap_text=True)
+                        labels.append((row, str(v)))
                     elif colname.strip().lower() in SIG_COLUMNS or colname.strip().lower() == "group":
                         sv = str(v)
                         cell.alignment = Alignment(horizontal="center")
                         cell.font = Font(bold=sv not in ("NS", "ns", ""),
-                                         color=MUTED if sv in ("NS", "ns") else ("865509" if colname.lower() == "group" else GREEN))
+                                         color=MUTED if sv in ("NS", "ns") else GREEN)
                     elif isinstance(val, (int, float)) and not isinstance(val, bool):
                         cell.number_format = _text_format(v) if decimals in (2, 3) and isinstance(v, str) \
                             else _number_format(val, colname)
                         cell.alignment = Alignment(horizontal="right")
                     else:
-                        cell.alignment = Alignment(horizontal="center" if j > 1 else "left")
+                        cell.alignment = Alignment(horizontal="right" if j in numeric else "center")
                         if v == "NS":                              # C.D. of a non-significant effect
                             cell.font = Font(color=MUTED)
                     width(j, v if not isinstance(val, float) else f"{val:,.4f}")
@@ -357,7 +365,7 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
             text = (f"{s['heading']}: " if s.get("heading") else "") + s.get("text", "")
             cell = ws.cell(row=row, column=1, value=text)
             cell.alignment = Alignment(wrap_text=True, vertical="top")
-            cell.font = Font(size=10, italic=not warn, bold=warn, color="7A4A00" if warn else MUTED)
+            cell.font = Font(size=10, italic=not warn, bold=warn, color=WARN_TEXT if warn else MUTED)
             for col in range(1, span + 1):
                 ws.cell(row=row, column=col).fill = warn_fill if warn else note_fill
             ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=span)
@@ -369,11 +377,35 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     widths[1] = max(widths.get(1, 12), 14)
     for col, w in widths.items():
         ws.column_dimensions[get_column_letter(col)].width = w
+    for r, text in labels:                         # a long label takes a second line instead of being cut off
+        lines = math.ceil(len(text) * 1.05 / widths[1])
+        if lines > 1:
+            ws.row_dimensions[r].height = 15 * lines
+    # the notice wraps over the table's width: on one line it made the printed page tiny
+    ws.merge_cells(start_row=4, start_column=1, end_row=4, end_column=span)
+    ws["A4"].alignment = Alignment(wrap_text=True, vertical="top")
+    ws.row_dimensions[4].height = 13 * math.ceil(len(ws["A4"].value) / (sum(widths.get(c, 9) for c in range(1, span + 1)) * 1.1))
     ws.page_setup.orientation = "landscape" if max_cols > 8 else "portrait"
     ws.page_setup.paperSize = ws.PAPERSIZE_A4
     ws.page_setup.fitToWidth, ws.page_setup.fitToHeight = 1, 0
     ws.sheet_properties.pageSetUpPr.fitToPage = True
     ws.page_margins.left = ws.page_margins.right = 0.5
+    # a heading, its graph and its table stay on one printed page when they fit on one (sizes in points)
+    across, down = (842, 595) if max_cols > 8 else (595, 842)
+    sheet_width = sum((7 * widths.get(c, 9) + 5) * 0.75 for c in range(1, max(widths) + 1))
+    page = (down - 2 * 72 * ws.page_margins.top) / min(1.0, (across - 72) / sheet_width) * 0.97
+    def tall(a, b):
+        return sum((ws.row_dimensions[r].height or 15) for r in range(a, b))
+    top = 1
+    for a, b in zip(starts, starts[1:] + [row]):
+        if a > top and tall(top, b) > page and tall(a, b) <= page:
+            ws.row_breaks.append(Break(id=a - 1))
+            top = a
+        while tall(top, b) > page:                 # longer than a page: Excel breaks it by itself
+            used = 0
+            while used <= page:
+                used += ws.row_dimensions[top].height or 15
+                top += 1
     ws.print_options.horizontalCentered = True
     ws.oddFooter.left.text = "SK Stat"
     ws.oddFooter.center.text = title[:80]
@@ -382,7 +414,7 @@ def export_xlsx(result: dict, charts: list[dict] | None = None, inputs: list[lis
     if inputs:
         wi = wb.create_sheet("Input data")
         wi.sheet_view.showGridLines = False
-        wi.cell(row=1, column=1, value=f"Input for: {title}").font = Font(size=13, bold=True, color=GREEN)
+        wi.cell(row=1, column=1, value=f"Input for: {title}").font = Font(size=13, bold=True, color=INK)
         r = 3
         for label, value in inputs:
             lab = wi.cell(row=r, column=1, value=str(label))
@@ -459,9 +491,15 @@ TEMPLATE_DESIGNS = [
     ["Split-split plot", "Main, Sub, Sub-sub plot factors", "Block number", "Split-Split Plot Design"],
     ["Genetics (thesis set)", "Genotype", "Block number", "Genetic Parameters, Correlations, Path, D², Thesis set"],
     ["Stability / pooled over environments", "Genotype, Environment (Location / Year)", "Block number",
-     "Stability (Eberhart & Russell), Pooled RBD"],
+     "Stability (Eberhart & Russell), AMMI, GGE Biplot, Pooled RBD"],
     ["Augmented block design", "Block, Entry (checks repeat in every block)", "— (no Replication column)",
      "Augmented Block Design"],
+    ["Control, contrasts or doses", "Treatment (the doses as numbers for a dose trend)", "Repeat / block number",
+     "Dunnett's Test, Treatment Contrasts, Dose Trend"],
+    ["Trial with a covariate", "Treatment", "Repeat / block number (then the covariate, then the character)", "ANCOVA"],
+    ["Same plots measured several times", "Treatment", "Plot or block number (then one column per time, such as 30 DAS)",
+     "Repeated Measures ANOVA"],
+    ["Alpha lattice", "Replication, Block, Genotype (in this order)", "Replication is the first column", "Alpha Lattice Design"],
 ]
 
 
@@ -490,6 +528,7 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
     a worked example to overwrite, or only the headings when blank."""
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Border, Font, PatternFill, Side
+    from openpyxl.worksheet.pagebreak import Break
 
     columns_given = bool(columns)
     columns, rows = (columns, rows) if columns else (TEMPLATE_BLANK, []) if blank else TEMPLATE_EXAMPLE
@@ -502,10 +541,10 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
     ws.title = "Data"
     thin = Side(style="thin", color=LINE)
     box = Border(left=thin, right=thin, top=thin, bottom=thin)
-    label_fill, value_fill = PatternFill("solid", fgColor=GREEN), PatternFill("solid", fgColor="4F7F5A")
+    label_fill, value_fill = PatternFill("solid", fgColor=LABEL_FILL), PatternFill("solid", fgColor=VALUE_FILL)
     for j, col in enumerate(columns, 1):
         c = ws.cell(row=1, column=j, value=col)
-        c.font = Font(bold=True, color="FFFFFF")
+        c.font = Font(bold=True, color=INK)
         c.fill = label_fill if j - 1 <= rep else value_fill
         c.border = box
         c.alignment = Alignment(horizontal="center", vertical="center")
@@ -515,7 +554,7 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
             c = ws.cell(row=i, column=j, value=_as_number(v) if v not in ("", None) else None)
             c.border = box
             if j - 1 <= rep:
-                c.fill = PatternFill("solid", fgColor=BAND)
+                c.fill = PatternFill("solid", fgColor="FFFBEF")
     ws.freeze_panes = "A2"
 
     if not columns_given and not blank:
@@ -525,7 +564,7 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
             for j, v in enumerate(r, 1):
                 c = tl.cell(row=i, column=j, value=_as_number(v) if not isinstance(v, str) or len(r) > 1 else v)
                 if len(r) == 1:
-                    c.font = Font(bold=True, color=GREEN)
+                    c.font = Font(bold=True, color=INK)
 
     how = wb.create_sheet("How to fill")
     how.sheet_view.showGridLines = False
@@ -533,24 +572,27 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
     for col, w in zip("BCDE", (26, 34, 26, 44)):
         how.column_dimensions[col].width = w
     how["B1"] = "SK Stat standard data sheet"
-    how["B1"].font = Font(size=16, bold=True, color=GREEN)
+    how["B1"].font = Font(size=16, bold=True, color=INK)
     how["B2"] = "Fill the 'Data' sheet, then upload it (or copy and paste it) into any analysis in SK Stat."
     how["B2"].font = Font(italic=True, color=MUTED)
     row = 4
     for n, rule in enumerate(TEMPLATE_RULES, 1):
-        how.cell(row=row, column=1, value=n).font = Font(bold=True, color=GREEN)
+        no = how.cell(row=row, column=1, value=n)
+        no.font = Font(bold=True, color=GREEN)
+        no.alignment = Alignment(vertical="top")
         how.merge_cells(start_row=row, start_column=2, end_row=row, end_column=5)
         c = how.cell(row=row, column=2, value=rule)
         c.alignment = Alignment(wrap_text=True, vertical="top")
         how.row_dimensions[row].height = 15 * (1 + len(rule) // 120)
         row += 1
     row += 1
+    how.row_breaks.append(Break(id=row - 1))
     how.cell(row=row, column=2, value="Which columns for which design").font = Font(size=12, bold=True, color=INK)
     row += 1
     for j, h in enumerate(["Design", "Factor columns (in this order)", "Replication column holds", "SK Stat analysis"], 2):
         c = how.cell(row=row, column=j, value=h)
-        c.font = Font(bold=True, color="FFFFFF")
-        c.fill = label_fill
+        c.font = Font(bold=True, color=INK)
+        c.fill = value_fill
         c.border = box
     for d in TEMPLATE_DESIGNS:
         row += 1
@@ -558,6 +600,12 @@ def data_sheet_xlsx(columns: list[str] | None = None, rows: list[list] | None = 
             c = how.cell(row=row, column=j, value=v)
             c.border = box
             c.alignment = Alignment(wrap_text=True, vertical="top")
+    for sheet in wb.worksheets:                    # prints on the width of an A4 page, with the headings on every page
+        sheet.page_setup.paperSize = sheet.PAPERSIZE_A4
+        sheet.page_setup.fitToWidth, sheet.page_setup.fitToHeight = 1, 0
+        sheet.sheet_properties.pageSetUpPr.fitToPage = True
+    ws.print_title_rows = "1:1"
+    how.page_setup.orientation = "landscape"
     _neutralise_formulas(wb)
     out = io.BytesIO()
     wb.save(out)

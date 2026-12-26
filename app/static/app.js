@@ -2851,7 +2851,7 @@ function printHeader(res) {
     return [label, text || '—'];
   });
   return `<div class="print-head">
-    <div class="ph-brand"><span class="ph-logo"></span>SK Stat <span>statistics for agricultural research</span></div>
+    <div class="ph-brand"><img class="ph-logo" src="/static/logo.svg" alt="">SK Stat <span>statistics for agricultural research</span></div>
     <h1>${esc(res.title)}${isExample(state.lastFields || getValues()) ? ' (example data)' : ''}</h1>
     <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
     <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>

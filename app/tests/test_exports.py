@@ -46,7 +46,7 @@ def test_workbook_layout_formats_images_and_inputs():
     assert "without any claim of accuracy" in ws["A4"].value and "verify before use" in ws["A4"].value
     cells = {c.value: c for row in ws.iter_rows() for c in row if c.value is not None}
     head = cells["Source of variation"]
-    assert head.fill.fgColor.rgb.endswith("2E6B3F") and head.font.color.rgb.endswith("FFFFFF") and head.font.bold
+    assert head.border.top.style == "medium" and head.border.bottom.style == "thin" and head.font.bold      # ruled
     # p values read '< 0.0001' or carry four decimals; no significance marks
     assert any(c.value == "< 0.0001" for row in ws.iter_rows() for c in row)
     p_head = next(c for row in ws.iter_rows() for c in row if c.value == "p-value")
@@ -89,3 +89,30 @@ def test_xlsx_carries_cite_line():
     ws = load_workbook(io.BytesIO(data))["Results"]
     assert "How to cite: https://sk-stat.vercel.app/cite" in ws["A4"].value
     assert "verify before use" in ws["A4"].value
+
+
+def test_graph_sits_under_its_heading_and_long_labels_wrap():
+    res = _run("rbd")
+    i = next(i for i, s in enumerate(res["sections"]) if (s.get("heading") or "").startswith("Mean comparison"))
+    ws = load_workbook(io.BytesIO(export_xlsx(res, [{"i": i, "png": PNG, "w": 600, "h": 200}])))["Results"]
+    rows = {str(ws.cell(row=r, column=1).value): r for r in range(1, ws.max_row + 1)}
+    head = next(r for v, r in rows.items() if v.startswith("Mean comparison"))
+    assert ws._images[0].anchor._from.row + 1 == head + 1
+    levene = next(r for v, r in rows.items() if v.startswith("Levene F"))
+    assert ws.cell(row=levene, column=1).alignment.wrap_text and ws.row_dimensions[levene].height >= 30
+    assert "A4:F4" in [str(m) for m in ws.merged_cells.ranges] and ws["A4"].alignment.wrap_text
+
+
+def test_every_sheet_named_in_the_template_reads_the_standard_layout():
+    """The newer analyses listed on 'How to fill' give the same ANOVA from the standard sheet as from their own example."""
+    from fileio import TEMPLATE_DESIGNS
+    listed = " ".join(d[3] for d in TEMPLATE_DESIGNS)
+    for name in ("Dunnett", "Contrasts", "Dose Trend", "ANCOVA", "Repeated Measures", "Alpha Lattice", "AMMI", "GGE"):
+        assert name in listed
+    for mid in ("dunnett", "contrasts", "trend"):
+        fields = {f["name"]: f.get("default", "") for f in BY_ID[mid]["fields"]}
+        head, *body = [line.split("\t") for line in fields["data"].split("\n")]
+        long = "\n".join(["Treatment\tReplication\tYield"] + ["\t".join((r[0], c, v)) for r in body for c, v in zip(head[1:], r[1:])])
+        a, b = (BY_ID[mid]["run"](x).to_dict()["sections"] for x in (fields, {**fields, "data": long}))
+        a, b = ([s["rows"] for s in x if s["type"] == "table"] for x in (a, b))
+        assert a == b, mid

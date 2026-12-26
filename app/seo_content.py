@@ -22,6 +22,15 @@ ALSO_CALLED = {
     "augmented": ["augmented block design", "Federer augmented design", "checks and test entries", "adjusted means"],
     "missrbd": ["missing plot technique", "Yates missing value formula", "RBD with missing data"],
     "misslsd": ["missing plot in Latin square", "Latin square missing value"],
+    "dunnett": ["Dunnett test", "comparison with control", "many-to-one comparison", "treatments vs check",
+                "Dunnett test for RBD"],
+    "contrasts": ["orthogonal contrasts", "single degree of freedom contrasts", "planned comparisons",
+                  "group comparison of treatments", "linear contrasts in ANOVA"],
+    "trend": ["orthogonal polynomials", "trend analysis", "linear and quadratic response", "lack of fit",
+              "unequally spaced doses", "response to fertiliser levels"],
+    "ancova": ["ANCOVA", "analysis of covariance", "adjusted treatment means", "covariate", "homogeneity of slopes"],
+    "repeated": ["repeated measures ANOVA", "Mauchly's test of sphericity", "Greenhouse-Geisser correction",
+                 "Huynh-Feldt correction", "observations at different days after sowing"],
     "genparam": ["GCV and PCV", "heritability in broad sense", "h2 (bs)", "genetic advance", "genetic advance as % of mean",
                  "variability parameters"],
     "gcorr": ["genotypic correlation", "phenotypic correlation", "environmental correlation", "rg and rp"],
@@ -92,7 +101,8 @@ FAQ = [
      "analysis from one sheet."),
     ("Which mean comparison tests are available?",
      "LSD (critical difference), Duncan's multiple range test (DMRT) and Tukey's HSD with letter groupings for the "
-     "designs, and Tukey, Dunnett, Šidák, Bonferroni, Holm-Šidák and Fisher's LSD for one- and two-way ANOVA."),
+     "designs, and Tukey, Dunnett, Šidák, Bonferroni, Holm-Šidák and Fisher's LSD for one- and two-way ANOVA. "
+     "Dunnett's test against a control and planned contrasts are also available for CRD, RBD and Latin square trials."),
     ("Can I get Tukey HSD for simple effects in a split-split plot?",
      "Yes. Choose Tukey's HSD in the Split-Split Plot Design analysis. Besides the main effects and the sub-sub plot "
      "factor within each main × sub plot combination, SK Stat compares the sub plot factor within each main × sub-sub "
@@ -191,6 +201,21 @@ META = {
     "factorial": ("Factorial ANOVA Online (2- and 3-Factor) with C.D.",
                   "Free 2- or 3-factor factorial ANOVA in RBD or CRD: main effects and interactions, SE(m), SE(d), C.D., "
                   "C.V. and letter groups. Paste from Excel, no login."),
+    "dunnett": ("Dunnett's Test Calculator for CRD & RBD (Free)",
+                "Free Dunnett test against a control for CRD, RBD, Latin square and factorial trials: adjusted p values, SE(d) and "
+                "critical difference. No login."),
+    "contrasts": ("Orthogonal Contrasts Calculator for ANOVA (Free)",
+                  "Free treatment contrasts online: estimate, SE, t, F, p and sum of squares of each planned comparison, with "
+                  "a check that the set is orthogonal."),
+    "trend": ("Orthogonal Polynomial Trend Analysis Online (Free)",
+              "Free linear, quadratic and cubic trend analysis of doses, equally or unequally spaced, with lack of fit and "
+              "fitted equations. Paste from Excel."),
+    "ancova": ("ANCOVA Calculator: Adjusted Means & C.D. (Free)",
+               "Free analysis of covariance for CRD and RBD: adjusted means with SE and C.D., regression coefficient and "
+               "equal-slopes test. Paste from Excel."),
+    "repeated": ("Repeated Measures ANOVA Calculator Online (Free)",
+                 "Free repeated measures ANOVA for treatments measured over time: Mauchly's test, Greenhouse-Geisser and "
+                 "Huynh-Feldt corrected p values, C.D."),
     "genparam": ("GCV, PCV, Heritability & Genetic Advance Calculator",
                  "Free GCV, PCV, broad-sense heritability and genetic advance (% of mean) from replicated RBD data, many "
                  "characters at once, with the ANOVA. No login."),

@@ -10,7 +10,7 @@ import numpy as np
 from scipy import stats
 
 from . import longform
-from .common import Cd, Result, _same_order, clean_ss, holm, labels, sig_mark, t_crit
+from .common import Cd, Result, _same_order, centred, clean_ss, holm, labels, sig_mark, t_crit
 from .compare import METHOD_LABEL, cd_note, compare_means, protect, protect_note
 
 MISSING = {"", "*", "na", "nan", "-", ".", "?"}
@@ -266,12 +266,13 @@ def multi_character(text: str, t: int, r: int, k: int, design: str = "crd", layo
         vals = [M[i][obs[i]] for i in range(t)]
         N = int(n_i.sum())
         G = float(np.nansum(M))
-        CF = G ** 2 / N
+        Z = centred(M)
+        CF = float(np.nansum(Z)) ** 2 / N
         raw = float(np.nansum(M ** 2))
-        tss = raw - CF
-        trss = clean_ss(float(sum(v.sum() ** 2 / len(v) for v in vals)) - CF, tss, raw)
+        tss = float(np.nansum(Z ** 2)) - CF
+        trss = clean_ss(float(sum(Z[i][obs[i]].sum() ** 2 / n_i[i] for i in range(t))) - CF, tss, raw)
         if design == "rbd":
-            rss = clean_ss(float((M.sum(axis=0) ** 2).sum() / t - CF), tss, raw)
+            rss = clean_ss(float((Z.sum(axis=0) ** 2).sum() / t - CF), tss, raw)
             ess = clean_ss(tss - trss - rss, tss, raw)
             dfe = (t - 1) * (r - 1)
         else:

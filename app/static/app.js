@@ -1325,10 +1325,21 @@ function alignColumns(ta, rows) {
   ta.style.tabSize = String(Math.min(30, Math.max(8, longest + 2)));
 }
 
+/** Up to the first full stop that ends a sentence: outside brackets, before a capital, so "(e.g. Before …)",
+ *  "T1, T2 ..." and "one row per plot: block, entry" are never cut in the middle. */
+function firstSentence(text) {
+  let depth = 0;
+  for (let i = 0; i < text.length; i++) {
+    if (text[i] === '(') depth++;
+    else if (text[i] === ')') depth = Math.max(0, depth - 1);
+    else if (text[i] === '.' && !depth && text[i - 1] !== '.' && /^\s+[A-Z]/.test(text.slice(i + 1))) return text.slice(0, i + 1);
+  }
+  return text;
+}
+
 /** "How to arrange your data": the first sentence always shows, the rest opens on request. */
 function helpBox(help) {
-  const cut = help.search(/[.:](\s|$)/);
-  const first = cut > 0 && cut < help.length - 2 ? help.slice(0, cut + 1) : help;
+  const first = firstSentence(help);
   const rest = first === help ? '' : help.slice(first.length).trim();
   return `<div class="help">${ICON.info}<div><b>How to arrange your data:</b> ${esc(first)}${rest
     ? ` <details class="help-more"><summary>More layouts</summary>${esc(rest)}</details>` : ''}</div></div>`;
@@ -1452,13 +1463,14 @@ function errorAction() {
 
 /** One-click fixes under a failed assumption check: a transformation, or the non-parametric test for the layout. */
 const FIX_NONPAR = { crd: 'kruskal', rbd: 'friedman' };   // same boxes and layout, so the data carries over
+const NO_NONPAR = ['split', 'strip', 'splitsplit', 'pooled'];   // several error terms: no rank test here fits the layout
 function fixButtons(sec) {
   if (!String(sec.heading).endsWith('Assumption checks')) return '';
   const vi = sec.columns.indexOf('Verdict');
   if (vi < 0 || !sec.rows.some(r => r[vi] === 'Check')) return '';
   return `<div class="alert-actions assume-fix"><span class="muted small">A check failed. You could:</span>
     <button type="button" class="mini" data-act="fix-transform">Try a transformation</button>
-    <button type="button" class="mini" data-act="fix-nonpar">Use a non-parametric test</button></div>`;
+    ${NO_NONPAR.includes((state.current || {}).id) ? '' : `<button type="button" class="mini" data-act="fix-nonpar">Use a non-parametric test</button>`}</div>`;
 }
 function carryTo(target, from, vals) {
   select(target);

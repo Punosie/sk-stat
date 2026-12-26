@@ -33,6 +33,8 @@ def _safe(fn, *args, **kw):
             warnings.simplefilter("ignore")
             r = fn(*args, **kw)
         s, p = float(r[0]), float(r[1])
+        if np.isfinite(s) and s <= 0 and np.isnan(p):
+            p = 1.0                                    # equal variances: SciPy gives no p for a statistic of -1e-17
         return (s, p) if np.isfinite(s) and np.isfinite(p) else (float("nan"), float("nan"))
     except (ValueError, ZeroDivisionError, FloatingPointError):
         return float("nan"), float("nan")
@@ -66,6 +68,11 @@ def compute_checks(resid, groups, nonadditivity: tuple[float, float] | None = No
     """Rows [test, statistic, p, verdict] for residuals (any shape) and observations grouped by treatment."""
     resid = np.asarray(resid, float).ravel()
     groups = [np.asarray(g, float).ravel() for g in groups]
+    # none of the tests depends on origin or unit; in standard units large or tiny values cost them no digits
+    pool = np.concatenate(groups)
+    scale = float(np.std(pool))
+    if np.isfinite(scale) and scale > 0:
+        groups = [(g - pool.mean()) / scale for g in groups]
     rows = []
     w, p = _safe(stats.shapiro, resid) if resid.size >= 3 else (float("nan"), float("nan"))
     rows.append(["Shapiro-Wilk W (normality of residuals)", w, p, _verdict(p)])
@@ -83,13 +90,13 @@ def compute_checks(resid, groups, nonadditivity: tuple[float, float] | None = No
 
 
 def add_assumption_checks(res: Result, resid, groups, nonadditivity=None, note: str | None = None) -> None:
-    """Insert the 'Assumption checks' table (and its note) right after the ANOVA table of `res`."""
+    """Insert the 'Assumption checks' table (and its note) right after the (pooled) ANOVA table of `res`."""
     rows = compute_checks(resid, groups, nonadditivity)
     before = len(res.sections)
     res.table(ASSUMPTION_HEADING, ASSUMPTION_COLS, rows)
     res.note((note + " " if note else "") + ASSUMPTION_NOTE)
     new = res.sections[before:]
     del res.sections[before:]
-    at = next((i for i, s in enumerate(res.sections) if s["type"] == "table" and s["heading"] == "ANOVA"), None)
+    at = next((i for i, s in enumerate(res.sections) if s["type"] == "table" and s["heading"] in ("ANOVA", "Pooled ANOVA")), None)
     at = len(res.sections) if at is None else at + 1
     res.sections[at:at] = new

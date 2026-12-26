@@ -18,7 +18,7 @@ import numpy as np
 from scipy import stats
 
 from .assumptions import add_assumption_checks, tukey_nonadditivity
-from .common import Cd, Result, clean_ss, f_test, labels, sig_mark, t_crit
+from .common import Cd, Result, centred, clean_ss, f_test, labels, sig_mark, t_crit
 from .compare import (
     METHOD_LABEL,
     cd_note,
@@ -145,11 +145,13 @@ def crd(groups: list[list[float]], names: list[str] | None = None, method: str =
     n_i = np.array([len(g) for g in data])
     N = n_i.sum()
     GT = sum(g.sum() for g in data)
-    CF = GT ** 2 / N
+    shift = GT / N
+    zd = [g - shift for g in data]                 # centred values: see common.centred
+    CF = sum(z.sum() for z in zd) ** 2 / N
     raw = sum((g ** 2).sum() for g in data)
-    tss = raw - CF
+    tss = sum((z ** 2).sum() for z in zd) - CF
     clean = _cleaner(tss, raw)
-    trss = clean(sum(g.sum() ** 2 / len(g) for g in data) - CF)
+    trss = clean(sum(z.sum() ** 2 / len(z) for z in zd) - CF)
     ess = clean(tss - trss)
     dft, dfe = t - 1, N - t
     _require_error(ess, dfe)
@@ -195,15 +197,16 @@ def rbd_core(Y: np.ndarray):
         raise ValueError("There is only one treatment; at least 2 are needed for a comparison.")
     _require_error(1.0, r - 1)
     GT = Y.sum()
-    CF = GT ** 2 / (t * r)
+    Z = centred(Y)
+    CF = Z.sum() ** 2 / (t * r)
     raw = (Y ** 2).sum()
-    tss = raw - CF
+    tss = (Z ** 2).sum() - CF
     clean = _cleaner(tss, raw)
-    rss = clean((Y.sum(axis=0) ** 2).sum() / t - CF)
-    trss = clean((Y.sum(axis=1) ** 2).sum() / r - CF)
+    rss = clean((Z.sum(axis=0) ** 2).sum() / t - CF)
+    trss = clean((Z.sum(axis=1) ** 2).sum() / r - CF)
     ess = clean(tss - rss - trss)
     dfe = (t - 1) * (r - 1)
-    return dict(t=t, r=r, GT=GT, CF=CF, tss=tss, rss=rss, trss=trss, ess=ess, dfe=dfe, mse=ess / dfe,
+    return dict(t=t, r=r, GT=GT, CF=GT ** 2 / (t * r), tss=tss, rss=rss, trss=trss, ess=ess, dfe=dfe, mse=ess / dfe,
                 mst=trss / (t - 1), msr=rss / (r - 1))
 
 
@@ -269,14 +272,15 @@ def latin_square(values: list[list[float]], treatments: list[list[str]], method:
     m = Y.shape[0]
     labs, T = _latin_layout(Y, treatments)
     GT = Y.sum()
-    CF = GT ** 2 / m ** 2
+    Z = centred(Y)
+    CF = Z.sum() ** 2 / m ** 2
     raw = (Y ** 2).sum()
-    tss = raw - CF
+    tss = (Z ** 2).sum() - CF
     clean = _cleaner(tss, raw)
-    rowss = clean((Y.sum(axis=1) ** 2).sum() / m - CF)
-    colss = clean((Y.sum(axis=0) ** 2).sum() / m - CF)
+    rowss = clean((Z.sum(axis=1) ** 2).sum() / m - CF)
+    colss = clean((Z.sum(axis=0) ** 2).sum() / m - CF)
     ttot = np.array([Y[T == lv].sum() for lv in range(m)])
-    trss = clean((ttot ** 2).sum() / m - CF)
+    trss = clean(sum(Z[T == lv].sum() ** 2 for lv in range(m)) / m - CF)
     ess = clean(tss - rowss - colss - trss)
     dfe = (m - 1) * (m - 2)
     _require_error(ess, dfe)
@@ -304,9 +308,10 @@ def latin_square(values: list[list[float]], treatments: list[list[str]], method:
 def _factorial_ss(arr: np.ndarray, nfac: int):
     """arr shape: levels... x reps. Returns dict effect(tuple of factor idx) -> SS (balanced)."""
     N = arr.size
+    raw_sq = (arr ** 2).sum()
+    arr = centred(arr)
     CF = arr.sum() ** 2 / N
-    sq = (arr ** 2).sum()
-    clean = _cleaner(sq - CF, sq)
+    clean = _cleaner((arr ** 2).sum() - CF, raw_sq)
     raw = {}
     ss = {}
     for k in range(1, nfac + 1):
@@ -342,14 +347,15 @@ def factorial(matrix: list[list[float]], levels: list[int], factor_names: list[s
     arr = Y.reshape(*levels, r)
     ss, CF = _factorial_ss(arr, nfac)
     raw = (Y ** 2).sum()
-    tss = raw - CF
+    Z = centred(Y)
+    tss = (Z ** 2).sum() - CF
     clean = _cleaner(tss, raw)
     N = Y.size
     design = design.lower()
     entries = []
     rep_ss = 0.0
     if design == "rbd":
-        rep_ss = clean((Y.sum(axis=0) ** 2).sum() / Y.shape[0] - CF)
+        rep_ss = clean((Z.sum(axis=0) ** 2).sum() / Y.shape[0] - CF)
     treat_ss = sum(ss.values())
     ess = clean(tss - treat_ss - rep_ss)
     t = Y.shape[0]
@@ -511,17 +517,18 @@ def split_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     _require_layout((a, b), r)
     arr = Y.reshape(a, b, r)
     N = Y.size
-    CF = Y.sum() ** 2 / N
+    z = centred(arr)
+    CF = z.sum() ** 2 / N
     raw = (Y ** 2).sum()
-    tss = raw - CF
+    tss = (z ** 2).sum() - CF
     clean = _cleaner(tss, raw)
-    rep_ss = clean((arr.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF)
-    A_ss = clean((arr.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF)
-    AR = arr.sum(axis=1)  # a x r
+    rep_ss = clean((z.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF)
+    A_ss = clean((z.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF)
+    AR = z.sum(axis=1)  # a x r
     main_ss = (AR ** 2).sum() / b - CF
     ea_ss = clean(main_ss - rep_ss - A_ss)
-    B_ss = clean((arr.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF)
-    AB_ss = clean((arr.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss)
+    B_ss = clean((z.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF)
+    AB_ss = clean((z.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss)
     eb_ss = clean(tss - main_ss - B_ss - AB_ss)
     df_ea, df_eb = (r - 1) * (a - 1), a * (b - 1) * (r - 1)
     Ea, Eb = ea_ss / df_ea, eb_ss / df_eb
@@ -599,16 +606,17 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     _require_layout((a, b), r)
     arr = Y.reshape(a, b, r)
     N = Y.size
-    CF = Y.sum() ** 2 / N
+    z = centred(arr)
+    CF = z.sum() ** 2 / N
     raw = (Y ** 2).sum()
-    tss = raw - CF
+    tss = (z ** 2).sum() - CF
     clean = _cleaner(tss, raw)
-    R_ss = clean((arr.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF)
-    A_ss = clean((arr.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF)
-    B_ss = clean((arr.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF)
-    ea_ss = clean((arr.sum(axis=1) ** 2).sum() / b - CF - R_ss - A_ss)
-    eb_ss = clean((arr.sum(axis=0) ** 2).sum() / a - CF - R_ss - B_ss)
-    AB_ss = clean((arr.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss)
+    R_ss = clean((z.sum(axis=(0, 1)) ** 2).sum() / (a * b) - CF)
+    A_ss = clean((z.sum(axis=(1, 2)) ** 2).sum() / (b * r) - CF)
+    B_ss = clean((z.sum(axis=(0, 2)) ** 2).sum() / (a * r) - CF)
+    ea_ss = clean((z.sum(axis=1) ** 2).sum() / b - CF - R_ss - A_ss)
+    eb_ss = clean((z.sum(axis=0) ** 2).sum() / a - CF - R_ss - B_ss)
+    AB_ss = clean((z.sum(axis=2) ** 2).sum() / r - CF - A_ss - B_ss)
     ec_ss = clean(tss - R_ss - A_ss - B_ss - ea_ss - eb_ss - AB_ss)
     dfa, dfb, dfc = (r - 1) * (a - 1), (r - 1) * (b - 1), (r - 1) * (a - 1) * (b - 1)
     Ea, Eb, Ec = ea_ss / dfa, eb_ss / dfb, ec_ss / dfc
@@ -643,6 +651,12 @@ def strip_plot(matrix: list[list[float]], a: int, b: int, names=("A", "B"), meth
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %", "C.V.(c) %"],
               [[gm] + [math.sqrt(e) / gm * 100 for e in (Ea, Eb, Ec)]])
     mAB = arr.mean(axis=2)
+    # residuals of the last stratum (Error c): what is left after A x B, A x replication and B x replication
+    resid = (arr - mAB[:, :, None] - arr.mean(axis=1)[:, None, :] - arr.mean(axis=0)[None, :, :]
+             + arr.mean(axis=(1, 2))[:, None, None] + arr.mean(axis=(0, 2))[None, :, None]
+             + arr.mean(axis=(0, 1))[None, None, :] - gm)
+    add_assumption_checks(res, resid, list(Y), note="Residuals are those of Error (c), the interaction stratum; groups "
+                                                    "for the variance tests are the A x B combinations.")
     res.table(f"Means {A} x {B}", [f"{A} \\ {B}"] + list(lb) + [f"Mean {A}"],
               [[la[i]] + list(mAB[i]) + [mAB[i].mean()] for i in range(a)] +
               [[f"Mean {B}"] + list(mAB.mean(axis=0)) + [gm]])
@@ -688,13 +702,14 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
     r = Y.shape[1]
     arr = Y.reshape(a, b, c, r)
     N = Y.size
-    CF = Y.sum() ** 2 / N
+    z = centred(arr)
+    CF = z.sum() ** 2 / N
     raw = (Y ** 2).sum()
-    tss = raw - CF
+    tss = (z ** 2).sum() - CF
     clean = _cleaner(tss, raw)
 
     def ss(axes_kept):
-        tot = arr.sum(axis=tuple(x for x in range(4) if x not in axes_kept))
+        tot = z.sum(axis=tuple(x for x in range(4) if x not in axes_kept))
         return clean((tot ** 2).sum() / (N / tot.size) - CF)
     R_ss, A_ss, B_ss, C_ss = ss((3,)), ss((0,)), ss((1,)), ss((2,))
     main_ss = ss((0, 3))
@@ -754,6 +769,10 @@ def split_split_plot(matrix: list[list[float]], a: int, b: int, c: int, names=("
     res.table("General", ["Grand mean", "C.V.(a) %", "C.V.(b) %", "C.V.(c) %"],
               [[gm] + [math.sqrt(e) / gm * 100 for e in (Ea, Eb, Ec)]])
     m = arr.mean(axis=3)  # a x b x c
+    # residuals of the sub-sub-plot stratum (Error c): y - mean(A,B,C) - mean(A,B,rep) + mean(A,B)
+    resid = arr - m[..., None] - arr.mean(axis=2)[:, :, None, :] + arr.mean(axis=(2, 3))[:, :, None, None]
+    add_assumption_checks(res, resid, list(Y), note="Residuals are those of Error (c), the sub-sub-plot stratum; groups "
+                                                    "for the variance tests are the A x B x C combinations.")
     res.table(f"Means {A} x {B} x {C}", [f"{A} {B} \\ {C}"] + list(lc) + [f"Mean {A}x{B}"],
               [[f"{la[i]} {lb[j]}"] + list(m[i, j]) + [m[i, j].mean()] for i in range(a) for j in range(b)])
     for (x, y, ax, lx, ly) in ((A, B, 2, la, lb), (A, C, 1, la, lc), (B, C, 0, lb, lc)):
@@ -865,14 +884,15 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
                  "(consider transformation or weighted analysis).")
     allY = np.stack(mats)  # e x t x r
     N = allY.size
-    CF = allY.sum() ** 2 / N
+    allZ = centred(allY)
+    CF = allZ.sum() ** 2 / N
     raw = (allY ** 2).sum()
-    tss = raw - CF
+    tss = (allZ ** 2).sum() - CF
     clean = _cleaner(tss, raw)
-    E_ss = clean((allY.sum(axis=(1, 2)) ** 2).sum() / (t * r) - CF)
+    E_ss = clean((allZ.sum(axis=(1, 2)) ** 2).sum() / (t * r) - CF)
     RinE_ss = sum(c["rss"] for c in cores)
-    T_ss = clean((allY.sum(axis=(0, 2)) ** 2).sum() / (e * r) - CF)
-    TE_ss = clean((allY.sum(axis=2) ** 2).sum() / r - CF - E_ss - T_ss)
+    T_ss = clean((allZ.sum(axis=(0, 2)) ** 2).sum() / (e * r) - CF)
+    TE_ss = clean((allZ.sum(axis=2) ** 2).sum() / r - CF - E_ss - T_ss)
     pe_ss = sum(c["ess"] for c in cores)
     df_pe = e * dfe1
     mpe = pe_ss / df_pe
@@ -891,6 +911,11 @@ def pooled_rbd(envs: list[list[list[float]]], names: list[str] | None = None, me
         ("Total", N - 1, tss, None),
     ]))
     res.note("Treatments are tested against T x E (environments random); Environments against Reps within Env.")
+    resid = (allY - allY.mean(axis=2, keepdims=True) - allY.mean(axis=1, keepdims=True)
+             + allY.mean(axis=(1, 2), keepdims=True))
+    add_assumption_checks(res, resid, list(allY.reshape(e * t, r)),
+                          note="Residuals are those of the RBD within each environment; groups for the variance tests "
+                               "are the treatment x environment combinations.")
     means = allY.mean(axis=(0, 2))
     res.table("Treatment means", ["Treatment"] + enames + ["Pooled mean"],
               [[names[k]] + list(allY[:, k, :].mean(axis=1)) + [means[k]] for k in range(t)])
@@ -936,11 +961,13 @@ def augmented_rbd(records: list[tuple[str, str, float]]) -> Result:
         raise ValueError("No test entries were found: test entries are the ones that appear in only one block.")
     y = np.array([cells[k] for k in cells])
     N = len(y)
-    CF = y.sum() ** 2 / N
+    shift = y.mean()
+    z = y - shift
+    CF = z.sum() ** 2 / N
     raw = (y ** 2).sum()
-    tss = raw - CF
+    tss = (z ** 2).sum() - CF
     clean = _cleaner(tss, raw)
-    btot = {blk: sum(v for (bb, _), v in cells.items() if bb == blk) for blk in blocks}
+    btot = {blk: sum(v - shift for (bb, _), v in cells.items() if bb == blk) for blk in blocks}
     bsize = {blk: sum(1 for (bb, _) in cells if bb == blk) for blk in blocks}
     blk_ss = clean(sum(btot[k] ** 2 / bsize[k] for k in blocks) - CF)
     C = np.array([[cells[(blk, e)] for blk in blocks] for e in checks])      # checks x blocks
@@ -950,8 +977,9 @@ def augmented_rbd(records: list[tuple[str, str, float]]) -> Result:
     _require_error(mse, dfe, "the error variation of the checks")
     ytest = np.array([cells[(where[e][0], e)] for e in tests])
     chk_ss = core["trss"]
-    test_ss = (ytest ** 2).sum() - ytest.sum() ** 2 / n
-    tvc_ss = C.sum() ** 2 / C.size + ytest.sum() ** 2 / n - CF
+    ztest, zchk = ytest - shift, C - shift
+    test_ss = (ztest ** 2).sum() - ztest.sum() ** 2 / n
+    tvc_ss = zchk.sum() ** 2 / C.size + ztest.sum() ** 2 / n - CF
     ent_unadj = chk_ss + test_ss + tvc_ss
     ent_adj = clean(tss - blk_ss - ess)
     blk_adj = clean(tss - ent_unadj - ess)
@@ -1101,11 +1129,14 @@ def missing_rbd(matrix: np.ndarray, names: list[str] | None = None) -> Result:
 
     def yates(Y, i, j):
         return (t * Y[i].sum() + r * Y[:, j].sum() - Y.sum()) / ((t - 1) * (r - 1))
-    Yc, iters = _iterate_missing(Y0, miss, yates)
-    c = rbd_core(Yc)
+    shift = float(np.nanmean(Y0))                    # estimates and SS on centred data; means on the original scale
+    Z0 = Y0 - shift
+    Zc, iters = _iterate_missing(Z0, miss, yates)
+    Yc = Zc + shift
+    c = rbd_core(Zc)
     obs = ~np.isnan(Y0)
     ti, bj = np.nonzero(obs)
-    yv = Y0[ti, bj]
+    yv = Z0[ti, bj]
     sse_full, _, Pinv = _ls_fit(yv, [bj, ti], [r, t])
     sse_blocks, _, _ = _ls_fit(yv, [bj], [r])
     trss = sse_blocks - sse_full                     # exact treatment SS (adjusted for blocks)
@@ -1124,8 +1155,8 @@ def missing_rbd(matrix: np.ndarray, names: list[str] | None = None) -> Result:
     bias_rows = [["Treatment SS from completed data", c["trss"]], ["Bias", bias], ["Corrected treatment SS", trss]]
     if k == 1:
         i, j = miss[0]
-        B = np.nansum(Y0[:, j])
-        x = Yc[i, j]
+        B = np.nansum(Z0[:, j])
+        x = Zc[i, j]
         bias_rows.insert(2, ["Bias by Yates' formula [B − (t − 1)x]² / (t(t − 1))", (B - (t - 1) * x) ** 2 / (t * (t - 1))])
     res.table("Bias correction of treatment SS", ["Item", "Value"], bias_rows)
     means = Yc.mean(axis=1)
@@ -1169,18 +1200,21 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
     def yates(Y, i, j):
         tt = Y[T == T[i, j]].sum()
         return (m * (Y[i].sum() + Y[:, j].sum() + tt) - 2 * Y.sum()) / ((m - 1) * (m - 2))
-    Yc, iters = _iterate_missing(Y0, miss, yates)
-    CF = Yc.sum() ** 2 / m ** 2
-    rowss = (Yc.sum(axis=1) ** 2).sum() / m - CF
-    colss = (Yc.sum(axis=0) ** 2).sum() / m - CF
+    shift = float(np.nanmean(Y0))
+    Z0 = Y0 - shift
+    Zc, iters = _iterate_missing(Z0, miss, yates)
+    Yc = Zc + shift
+    CF = Zc.sum() ** 2 / m ** 2
+    rowss = (Zc.sum(axis=1) ** 2).sum() / m - CF
+    colss = (Zc.sum(axis=0) ** 2).sum() / m - CF
     ttot = np.array([Yc[T == lv].sum() for lv in range(m)])
-    trss_c = (ttot ** 2).sum() / m - CF
+    trss_c = sum(Zc[T == lv].sum() ** 2 for lv in range(m)) / m - CF
     raw = (Yc ** 2).sum()
-    tss = raw - CF
+    tss = (Zc ** 2).sum() - CF
     ess = clean_ss(tss - rowss - colss - trss_c, tss, raw)
     obs = ~np.isnan(Y0)
     ri, cj = np.nonzero(obs)
-    yv, tv = Y0[ri, cj], T[ri, cj]
+    yv, tv = Z0[ri, cj], T[ri, cj]
     sse_full, _, Pinv = _ls_fit(yv, [ri, cj, tv], [m, m, m])
     sse_rc, _, _ = _ls_fit(yv, [ri, cj], [m, m])
     trss = sse_rc - sse_full
@@ -1197,8 +1231,8 @@ def missing_latin(values: np.ndarray, treatments: list[list[str]]) -> Result:
     bias_rows = [["Treatment SS from completed data", trss_c], ["Bias", trss_c - trss], ["Corrected treatment SS", trss]]
     if k == 1:
         i, j = miss[0]
-        G, R, Cc = np.nansum(Y0), np.nansum(Y0[i]), np.nansum(Y0[:, j])
-        Tt = np.nansum(Y0[T == T[i, j]])
+        G, R, Cc = np.nansum(Z0), np.nansum(Z0[i]), np.nansum(Z0[:, j])
+        Tt = np.nansum(Z0[T == T[i, j]])
         bias_rows.insert(2, ["Bias by formula [G − R − C − (m − 1)T]² / ((m − 1)(m − 2))²",
                              (G - R - Cc - (m - 1) * Tt) ** 2 / ((m - 1) * (m - 2)) ** 2])
     res.table("Bias correction of treatment SS", ["Item", "Value"], bias_rows)

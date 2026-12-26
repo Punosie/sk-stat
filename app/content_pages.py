@@ -93,6 +93,14 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.6.1", "26 December 2026", [
+        "Sums of squares keep their accuracy when the values are large and close together (for example, plant "
+        "populations of 1,000,000 that differ by a few units). Before this, SS and F could be wrong in the fourth "
+        "digit, and some valid data was refused as having no error variation. Data of ordinary size is not affected.",
+        "Strip plot, split-split plot and pooled RBD now show the assumption checks too.",
+        "After Analyse, the title and buttons of the results are no longer hidden behind the top bar; the first line "
+        "of “How to arrange your data” is always a full sentence.",
+    ]),
     ("0.6.0", "24 December 2026", [
         "The C.D. is shown as NS when the F test of that effect is not significant, in every design analysis and in "
         "stability analysis; SE(m), SE(d) and the error df are still shown. Factorial, split, strip and split-split plot "

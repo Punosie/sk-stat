@@ -22,6 +22,7 @@ from pathlib import Path
 import agent_discovery
 import numpy as np
 from content_pages import Content
+from docx_export import export_docx
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import http_exception_handler
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -439,6 +440,7 @@ class ExportRequest(BaseModel):
     charts: list[dict] = []          # [{i: section index, png: base64, w, h, title}]
     inputs: list[list[str]] = []     # [[label, value]] of the form that produced the result
     module: str | None = None
+    decimals: int = 4                # 2 or 3: the cells arrive as text rounded to that many decimals
 
 
 @app.get("/api/modules")
@@ -585,10 +587,20 @@ th,td{{border:1px solid #dddcd0;padding:8px;vertical-align:top}} tr:nth-child(ev
 def export(req: ExportRequest):
     if len(req.charts) > 60 or sum(len(c.get("png", "")) for c in req.charts) > 40_000_000:
         raise HTTPException(400, "Too many or too large chart images for one workbook.")
-    data = export_xlsx(req.result, req.charts, req.inputs, req.module)
+    data = export_xlsx(req.result, req.charts, req.inputs, req.module, req.decimals)
     name = "".join(ch if ch.isalnum() else "_" for ch in req.result.get("title", "results"))[:60].strip("_") or "results"
     return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                     headers={"Content-Disposition": f'attachment; filename="{name}.xlsx"'})
+
+
+@app.post("/api/export/docx")
+def export_word(req: ExportRequest):
+    if len(req.charts) > 60 or sum(len(c.get("png", "")) for c in req.charts) > 40_000_000:
+        raise HTTPException(400, "Too many or too large chart images for one document.")
+    data = export_docx(req.result, req.charts, req.inputs, req.module)
+    name = "".join(ch if ch.isalnum() else "_" for ch in req.result.get("title", "results"))[:60].strip("_") or "results"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    headers={"Content-Disposition": f'attachment; filename="{name}.docx"'})
 
 
 class SheetRequest(BaseModel):
@@ -637,7 +649,11 @@ def analyze(module_id: str, req: AnalyzeRequest):
         except ValueError as e:
             raise HTTPException(400, f"Input problem: {e}")
     try:
-        return mod["run"](req.fields).to_dict()
+        res = mod["run"](req.fields)
+        out = res.to_dict()
+        if card := writeup.summary(res):
+            out["summary"] = card
+        return out
     except (ValueError, IndexError, KeyError, ZeroDivisionError, np.linalg.LinAlgError) as e:
         # the "Input problem:" tag marks a data problem for API callers; the page shows only the explanation
         msg, action = explain_error_action(mod, req.fields, e)

@@ -24,12 +24,13 @@ class Result:
 
     def table(self, heading: str, columns: list[str], rows: Iterable[Iterable[Any]]):
         rows = [list(r) for r in rows]
-        cols, shown = _show_p_values(list(columns), rows)
+        cols, shown, down = _show_p_values(list(columns), rows)
         self.sections.append({
             "type": "table",
             "heading": heading,
             "columns": cols,
             "rows": shown,
+            **({"down": down} if down else {}),
             "_columns": list(columns),  # unrounded view for tests (with "_raw"); not sent to the browser
             "_raw": rows,           # unrounded values for tests; not sent to the browser
         })
@@ -237,6 +238,7 @@ def _show_p_values(columns: list[str], rows: list[list[Any]]):
             rename[j] = name
     cols = [rename.get(j, c) for j, c in enumerate(columns) if j not in drop]
     shown = []
+    down: dict[str, list[list[int]]] = {}
     for r in rows:
         out = []
         for j, v in enumerate(r):
@@ -248,8 +250,24 @@ def _show_p_values(columns: list[str], rows: list[list[Any]]):
                 out.append(fmt_p(v))
             else:
                 out.append(fmt(v))
+                for d in _rounds_down(v, out[-1]):
+                    down.setdefault(str(d), []).append([len(shown), len(out) - 1])
         shown.append(out)
-    return cols, shown
+    return cols, shown, down
+
+
+def _rounds_down(v: Any, shown: Any) -> list[int]:
+    """The page can show 2 or 3 decimals, made from the 4 it is sent. A value sent as 1.2350 may be 1.23496, which is
+    1.23 and not 1.24: these are the decimals (2, 3) at which a final 5 in the sent value must be rounded down."""
+    if not isinstance(shown, float) or not isinstance(v, (float, np.floating)):
+        return []
+    text = repr(shown)
+    if "e" in text or not text.endswith("5"):
+        return []
+    d = len(text.partition(".")[2]) - 1
+    a = abs(float(v))
+    below = abs(shown) - a > 1e-9 * max(a, 1e-4)        # a true tie keeps rounding up
+    return [d] if d in (2, 3) and below else []
 
 
 def f_test(ms_effect: float, ms_error: float, df_effect: int, df_error: int):

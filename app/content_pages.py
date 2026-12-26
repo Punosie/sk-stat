@@ -93,6 +93,16 @@ CITE_REFS = [
 
 # (version, date, items); the first entry is the newest
 CHANGELOG = [
+    ("0.7.0", "26 December 2026", [
+        "Design analyses open with a short summary: which effects are significant, the highest mean and those at par "
+        "with it, the C.D. and the C.V.",
+        "Results can be downloaded as a Word file with editable tables.",
+        "Choose 2, 3 or 4 decimals for the tables, copies and exports. The calculation is not rounded.",
+        "The example data is labelled, on the form and in exports, and one button clears it so you can start with your own.",
+        "A preview shows how your rows were read and outlines the cell that needs a correction.",
+        "On phones the Analyse button stays in reach, the export buttons share one menu, and longer tables open on request.",
+        "Augmented design: a blank value in the last column of the first plot no longer stops the analysis.",
+    ]),
     ("0.6.1", "26 December 2026", [
         "Sums of squares keep their accuracy when the values are large and close together (for example, plant "
         "populations of 1,000,000 that differ by a few units). Before this, SS and F could be wrong in the fourth "

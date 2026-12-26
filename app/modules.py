@@ -319,7 +319,11 @@ def _records_multi(text):
     missing value leaves that plot out of that character only."""
     out, head, ncol = [], None, None
     for i, line in enumerate([l for l in text.strip().splitlines() if l.strip()], 1):
-        cells = [c.strip() for c in _split(line.strip())]
+        # a trailing tab is a blank last value, not white space: the first plot may be the one with a value missing
+        cells = [c.strip() for c in _split(line.lstrip().rstrip(" \r\n"))]
+        if ncol:
+            while len(cells) - 2 > ncol and not cells[-1]:
+                cells.pop()                     # empty columns beyond the last character
         if len(cells) < 3 or not cells[0] or not cells[1]:
             raise ValueError(f"Row {i}: each row needs block, entry name and at least one observation "
                              "(one column per character).")
@@ -328,6 +332,9 @@ def _records_multi(text):
                 [float(c) for c in cells[2:] if c]
             except ValueError:
                 head = cells[2:]            # heading row such as "Block, Entry, Yield, Height"
+                while len(head) > 1 and not head[-1]:
+                    head.pop()
+                ncol = len(head)
                 continue
         ncol = ncol or len(cells) - 2
         if len(cells) - 2 > ncol:
@@ -345,6 +352,8 @@ def _records_multi(text):
         out.append((cells[0], cells[1], vals + [None] * (ncol - len(vals))))
     if not out:
         raise ValueError("No numbers found in the data box. Paste the table from Excel, or use Upload file.")
+    while ncol > 1 and len(head or []) < ncol and all(v[ncol - 1] is None for _, _, v in out):
+        ncol -= 1                               # an empty column selected with the data in Excel is not a character
     names = [h or f"Character {k}" for k, h in enumerate((head or [])[:ncol] + [""] * (ncol - len(head or [])), 1)]
     sets = [[(b, e, v[k]) for b, e, v in out if v[k] is not None] for k in range(ncol)]
     return names, sets
@@ -1544,24 +1553,24 @@ KEYWORDS = {
     "t1": "ttest t test student one sample", "t2": "ttest t test student independent unpaired welch",
     "tpaired": "ttest t test student paired before after", "chisq": "chi square chi2 contingency independence",
     "chigof": "chi square goodness of fit mendelian ratio segregation 9:3:3:1 3:1",
-    "corr": "correlation pearson r coefficient", "regression": "regression linear slope intercept r2 prediction",
+    "corr": "correlation pearson r coefficient", "regression": "regression linear trend slope intercept r2 prediction",
     "transform": "transformation arcsine angular square root log percentage",
     "multichar": _DESIGN_WORDS + " many characters crd rbd quick paste",
-    "crd": _DESIGN_WORDS + " completely randomized", "rbd": _DESIGN_WORDS + " randomized block",
+    "crd": _DESIGN_WORDS + " completely randomized randomised one factor", "rbd": _DESIGN_WORDS + " randomized block randomised complete rcbd rcb",
     "lsd": _DESIGN_WORDS + " latin square", "factorial": _DESIGN_WORDS + " factorial two factor three factor interaction",
     "split": _DESIGN_WORDS + " split plot main plot sub plot", "strip": _DESIGN_WORDS + " strip plot",
-    "splitsplit": _DESIGN_WORDS + " split split plot", "pooled": _DESIGN_WORDS + " pooled years locations seasons",
+    "splitsplit": _DESIGN_WORDS + " split split plot", "pooled": _DESIGN_WORDS + " pooled years locations seasons combined multi location multilocation",
     "augmented": _DESIGN_WORDS + " augmented checks", "missrbd": _DESIGN_WORDS + " missing plot",
     "misslsd": _DESIGN_WORDS + " missing plot latin",
     "genparam": "heritability h2 gcv pcv genetic advance variability genetic parameters",
     "gcorr": "genotypic correlation phenotypic correlation",
     "path": "path coefficient direct indirect effects", "lxt": "line x tester lxt gca sca combining ability",
-    "diallel": "diallel griffing gca sca combining ability", "stability": "stability eberhart russell gxe",
+    "diallel": "diallel griffing gca sca combining ability", "stability": "stability eberhart russell gxe g x e gei genotype environment interaction multi environment",
     "d2": "d2 mahalanobis tocher divergence cluster", "gma": "generation mean scaling test gene action",
     "mannwhitney": "mann whitney u test wilcoxon rank sum nonparametric",
     "wilcoxon": "wilcoxon signed rank nonparametric paired", "kruskal": "kruskal wallis h test nonparametric",
     "friedman": "friedman nonparametric blocks ranks", "pcorr": "partial correlation",
-    "pca": "pca principal component analysis", "probit": "probit ld50 lc50 bioassay toxicity",
+    "pca": "pca principal component analysis", "probit": "probit ld50 lc50 bioassay toxicity insecticide mortality",
     "oneway": "anova one way tukey bonferroni post hoc", "twoway": "anova two way interaction post hoc",
     "colstats": "column statistics normality descriptive", "grubbs": "outlier grubbs",
     "fisher": "fisher exact 2x2", "doseresp": "dose response ec50 ic50 logistic 4pl",

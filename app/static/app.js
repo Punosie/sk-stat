@@ -214,6 +214,7 @@ function buildNav(filter = '') {
       </div>
     </div>`).join('');
   $('#navEmpty').hidden = groups.size > 0;
+  if (!groups.size) $('#navEmpty').innerHTML = `No analysis matches your search. ${requestLink(filter)}`;
   const page = state.page || (state.current && state.current.id);
   $$('.nav-foot [data-page]').forEach(a => {
     const on = a.dataset.page === page;
@@ -941,6 +942,9 @@ function editWithin(a, b, k) {
   }
   return prev[b.length] <= k;
 }
+const METHOD_WORDS = new Set(['ancova', 'manova', 'ammi', 'gge', 'blup', 'blue', 'reml', 'glmm', 'audpc']);
+/** Nothing matches: say so, and offer to ask for the missing analysis with the words already filled in. */
+const requestLink = q => `<button type="button" class="link-btn" data-request="${esc(q.trim().slice(0, 80))}">Ask us to add it</button>`;
 function searchScore(m, q) {
   const fq = foldText(q);
   if (!fq) return 1;
@@ -951,6 +955,8 @@ function searchScore(m, q) {
   if (hay.includes(fq) || compactHay.includes(fq.replace(/ /g, ''))) return 3;
   const toks = fq.split(' ').filter(t => t.length > 1 || fq.length === 1);
   if (toks.length && toks.every(t => hay.includes(t))) return 2;
+  // a real method name one letter away from another ("ancova", "anova") is not a spelling mistake
+  if (toks.some(t => METHOD_WORDS.has(t))) return 0;
   if (toks.length && toks.every(t => hay.includes(t) || (t.length >= 5 && words.some(w => editWithin(t, w, t.length >= 8 ? 2 : 1))))) return 1;
   return 0;
 }
@@ -967,7 +973,7 @@ function homeSearch(q) {
   const hits = searchModules(q).slice(0, 8);
   box.innerHTML = hits.length
     ? hits.map(m => `<a href="#${esc(m.id)}"><b>${esc(m.name)}</b><small>${esc(m.group)}</small></a>`).join('')
-    : `<div class="empty-state sm">${mascot('worried')}<p>No analysis matches. Try another word, or <a href="#which-test">ask which test to use</a>.</p></div>`;
+    : `<div class="empty-state sm">${mascot('worried')}<p>No analysis matches “${esc(q.slice(0, 60))}”. Try another word, <a href="#which-test">find which test to use</a>, or ${requestLink(q)}.</p></div>`;
   box.hidden = false;
 }
 
@@ -991,6 +997,8 @@ function select(id, { push = true, restore = true } = {}) {
     <p class="desc">${esc(m.desc)}</p>
     ${m.help ? helpBox(m.help) : ''}
     <div id="draftSlot"></div>
+    <div class="example-note" id="exampleNote" hidden>${ICON.example}<span><b>Example data.</b> Paste yours to replace it, or press ${esc(verb(m)[0])} to see how the results look.</span>
+      <button type="button" class="mini" data-act="own-data">Start with my data</button></div>
     <form id="modForm" novalidate>
       ${big.map(fieldHTML).join('')}
       ${small.length ? `<div class="row">${small.map(fieldHTML).join('')}</div>` : ''}
@@ -1241,6 +1249,17 @@ function choosePick(li) {
 }
 function getValues() { return Object.fromEntries(state.current.fields.map(f => [f.name, $('#f_' + f.name).value])); }
 
+/** Are the data boxes still exactly the example the form opens with? Options and names may have been changed. */
+function isExample(vals, m = state.current) {
+  const d = defaults(m), boxes = m.fields.filter(f => f.type === 'textarea' && String(d[f.name]).trim());
+  const same = f => String(vals[f.name] ?? '').replace(/\r/g, '').trim() === String(d[f.name]).replace(/\r/g, '').trim();
+  return boxes.length > 0 && boxes.every(same);
+}
+function showExampleNote() {
+  const box = $('#exampleNote');
+  if (box) box.hidden = !isExample(getValues());
+}
+
 function showDraftPill() {
   $('#draftSlot').innerHTML = `<div class="draft-pill">Your last inputs were restored.
     <button type="button" data-act="example-all">Reset to example</button></div>`;
@@ -1249,17 +1268,20 @@ function showDraftPill() {
 let draftTimer;
 function saveDraft() {
   clearTimeout(draftTimer);
+  if (!state.current) return;                           // hiding the form fires a last change event
+  const m = state.current, vals = getValues();          // read now: the form may belong to another page in 300 ms
   draftTimer = setTimeout(() => {
-    const vals = getValues();
-    const d = defaults(state.current);
-    if (Object.keys(vals).every(k => vals[k] === d[k])) store.del(draftKey(state.current.id));
-    else store.set(draftKey(state.current.id), vals);
+    const d = defaults(m);
+    if (Object.keys(vals).every(k => vals[k] === d[k])) store.del(draftKey(m.id));
+    else store.set(draftKey(m.id), vals);
   }, 300);
 }
 
 /** Live description of what was pasted, so layout mistakes show up before Analyse. */
 function updateStatus(ta) {
   if (ta.id === 'f_data') queueRowPreview();
+  showExampleNote();
+  queueDataPreview(ta);
   const st = $('#' + ta.id + '_st');
   if (!st) return;
   const f = state.current.fields.find(x => 'f_' + x.name === ta.id);
@@ -1267,9 +1289,11 @@ function updateStatus(ta) {
   st.classList.remove('bad');
   if (!text.trim()) { st.textContent = 'Empty — paste from Excel, upload a file, or drop one here. Typing? Separate values with Tab, a space or a comma (Esc, then Tab, leaves the box).'; return; }
   const lines = text.replace(/^\n+|\n+$/g, '').split('\n');
-  const blocks = [];
+  const blocks = [], starts = [];                    // starts: the line each block begins on, however many blank lines part them
   let cur = [];
-  lines.forEach(l => { if (l.trim()) cur.push(l); else if (cur.length) { blocks.push(cur); cur = []; } });
+  lines.forEach((l, i) => {
+    if (l.trim()) { if (!cur.length) starts.push(i); cur.push(l); } else if (cur.length) { blocks.push(cur); cur = []; }
+  });
   if (cur.length) blocks.push(cur);
   const split = l => (l.includes('\t') ? l.split('\t') : l.includes(',') ? l.split(',') : l.trim().split(/\s+/));
   const rows = blocks.flat().map(split);
@@ -1287,9 +1311,9 @@ function updateStatus(ta) {
     return;
   }
   // a heading row and a label column are allowed in every analysis (read as names); text elsewhere is a mistake
-  let named = false, lineNo = 0;
+  let named = false;
   const shapes = [];
-  for (const b of blocks) {
+  for (const [bi, b] of blocks.entries()) {
     const br = b.map(split).map(r => r.map(c => c.trim()));
     const body = br.length > 1 ? br.slice(1) : br;
     const lab = Math.max(...br.map(r => r.length)) > 1 && body.some(r => r[0]) && body.every(r => !r[0] || !isNum(r[0]));
@@ -1301,7 +1325,7 @@ function updateStatus(ta) {
         const j = br[i].findIndex((c, k) => k >= first && !isNum(c));
         if (j >= 0) {
           st.classList.add('bad');
-          st.textContent = `Cell ${colLetter(j + 1)}${lineNo + i + 1} contains “${br[i][j].slice(0, 24)}”, which is not a number. ` +
+          st.textContent = `Cell ${colLetter(j + 1)}${starts[bi] + i + 1} contains “${br[i][j].slice(0, 24)}”, which is not a number. ` +
             'Only the first row and first column may hold headings and names.';
           return;
         }
@@ -1309,12 +1333,63 @@ function updateStatus(ta) {
     }
     const data = br.slice(head ? 1 : 0).map(r => r.slice(first).filter(c => c !== '').length);
     shapes.push(...data);
-    lineNo += b.length + 1;
   }
   const lo = Math.min(...shapes), hi = Math.max(...shapes), n = shapes.length;
   const shape = lo === hi ? `${n} rows × ${hi} columns of values` : `${n} rows, ${lo}–${hi} values per row`;
   st.textContent = (blocks.length > 1 ? `${blocks.length} blocks · ${shape} in total` : shape) +
     (named && !isLabelField(f) && !state.current.raw ? ' · headings / labels used as names (not counted)' : '');
+}
+
+/* ---------- preview: the first rows as SK Stat reads them, with the cells that need a look outlined ---------- */
+const PREVIEW_ROWS = 5, PREVIEW_COLS = 8;
+const splitCells = l => (l.includes('\t') ? l.split('\t') : l.includes(',') ? l.split(',') : l.trim().split(/\s+/)).map(c => c.trim());
+const previewTimers = {};
+function queueDataPreview(ta) {
+  clearTimeout(previewTimers[ta.id]);
+  previewTimers[ta.id] = setTimeout(() => { if (ta.isConnected && state.current) dataPreview(ta); }, 200);
+}
+/** The cell a status or error message names ("Cell C4"), as [row, column] from 0, or null. */
+function namedCell(text) {
+  const m = /\bcell ([A-Z]{1,3})(\d+)\b/i.exec(text || '');
+  return m ? [+m[2] - 1, [...m[1].toUpperCase()].reduce((n, c) => n * 26 + c.charCodeAt(0) - 64, 0) - 1] : null;
+}
+function dataPreview(ta, message = '') {
+  const st = $('#' + ta.id + '_st');
+  if (!st) return;
+  let box = $('#' + ta.id + '_pv');
+  const text = ta.value.replace(/\r/g, '').replace(/^\n+|\s+$/g, '');
+  const bad = namedCell(message) || (st.classList.contains('bad') ? namedCell(st.textContent) : null);
+  if (!text || (isExample(getValues()) && !bad)) { if (box) box.remove(); return; }
+  const lines = text.split('\n').map(l => (l.trim() ? splitCells(l) : null));
+  const width = Math.max(...lines.map(r => (r ? r.length : 0)));
+  const rows = lines.map((r, i) => i).filter(i => lines[i]).slice(0, PREVIEW_ROWS);
+  if (bad && lines[bad[0]] && !rows.includes(bad[0])) rows.push(bad[0]);
+  let cols = Array.from({ length: Math.min(width, PREVIEW_COLS) }, (_, j) => j);
+  if (bad && bad[1] >= PREVIEW_COLS && bad[1] < width) cols = [...cols.slice(0, -1), bad[1]];
+  if (!box) {
+    box = document.createElement('details');
+    box.id = ta.id + '_pv';
+    box.className = 'data-preview';
+    st.insertAdjacentElement('afterend', box);
+  }
+  const isOpen = box.open || !!bad;
+  const blank = rows.some(i => cols.some(j => (lines[i][j] ?? '') === ''));
+  const cell = (i, j) => {
+    const v = lines[i][j] ?? '', wrong = bad && bad[0] === i && bad[1] === j;
+    return `<td class="${wrong ? 'pv-bad' : v === '' ? 'pv-blank' : NUM.test(v) ? 'num' : ''}">${v === '' ? '<i>blank</i>' : esc(v.slice(0, 24))}</td>`;
+  };
+  const total = lines.filter(Boolean).length;
+  box.innerHTML = `<summary>${bad ? `Check cell ${colLetter(bad[1] + 1)}${bad[0] + 1}` : 'See how the rows were read'}</summary>
+    <div class="pv-scroll" tabindex="0" role="region" aria-label="Preview of the data"><table><thead><tr><th></th>${cols.map(j => `<th scope="col">${colLetter(j + 1)}</th>`).join('')}</tr></thead>
+    <tbody>${rows.map(i => `<tr><th scope="row">${i + 1}</th>${cols.map(j => cell(i, j)).join('')}</tr>`).join('')}</tbody></table></div>
+    <p class="small muted">${total} row${total === 1 ? '' : 's'} × ${width} column${width === 1 ? '' : 's'} pasted${total > rows.length || width > cols.length ? ', only some shown' : ''}.${blank ? ' Blank cells are outlined.' : ''}</p>`;
+  box.open = isOpen;
+}
+/** An error from the server that names a cell: show that cell in the preview. */
+function previewError(msg) {
+  const areas = $$('#formCard textarea');
+  // the server counts filled rows only, so with blank lines in the box its row numbers are not line numbers
+  if (namedCell(msg) && areas.length === 1 && !/\n[ \t]*\n/.test(areas[0].value.replace(/\r/g, '').trim())) dataPreview(areas[0], msg);
 }
 
 const colLetter = n => { let s = ''; while (n > 0) { const r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; };
@@ -1396,12 +1471,13 @@ async function run() {
       const msg = httpErrorMessage(r.status, j).replace(/^Input problem:\s*/, '');
       state.lastError = { msg, status: r.status, requestId: j.request_id || '', action: j.action || null, moduleId: state.current.id };
       err.innerHTML = errorBox(msg, state.lastError);
+      previewError(msg);
       $('.alert', err).focus();
       announce(`Analysis failed: ${msg.replace(/\.+$/, '')}.`);
       return;
     }
-    state.lastResult = j;
     state.lastFields = values;
+    state.lastResult = j;
     render(j);
     maybeSparkle();
     saveLast(state.current, j);
@@ -2254,6 +2330,8 @@ async function toggleWriteup(btn) {
     let j;
     try { j = await r.json(); } catch (e) { j = {}; }
     if (!r.ok) { toast(httpErrorMessage(r.status, j).replace(/^Input problem:\s*/, '')); return; }
+    const map = cellMap(state.lastResult);
+    j.blocks.forEach(p => { if (/^Results/.test(p.heading)) p.paragraphs = p.paragraphs.map(t => { const n = roundWords(t, map); j.text = j.text.replace(t, () => n); return n; }); });
     state.writeup = j.text;
     box.innerHTML = `<div class="sec-head"><h3>Write-up (draft)</h3>
         <div class="sec-tools"><button type="button" class="mini" data-act="writeup-copy">Copy text</button></div></div>
@@ -2263,6 +2341,17 @@ async function toggleWriteup(btn) {
     box.hidden = false;
     btn.setAttribute('aria-expanded', 'true');
   } catch (e) { toast(NET_ERROR); } finally { btn.disabled = false; }
+}
+/** Redraw the results with another number of decimals, keeping the open character tab and the "inputs changed" note. */
+function setDecimals(d) {
+  store.set(DECIMALS_KEY, d);
+  const stale = $('#out').classList.contains('stale'), tab = $('#out .char-tab[aria-selected="true"]');
+  const k = tab ? tab.dataset.ctab : '0', y = window.scrollY;
+  render(state.lastResult, { scroll: false });
+  if (+k) $(`#ctab${k}`).click();
+  if (stale) markStale();
+  window.scrollTo(0, y);
+  $(`#out [data-act=decimals][data-d="${d}"]`).focus({ preventScroll: true });
 }
 function copyWriteup() {
   const el = $('#writeupText');
@@ -2282,18 +2371,29 @@ function inputSummary() {
 
 function render(res, { scroll = true } = {}) {
   const out = $('#out');
+  const full = res;
+  res = shownResult(res);                      // the same result with the chosen number of decimals
+  const example = isExample(state.lastFields || getValues());
   const tables = res.sections.filter(s => s.type === 'table');
-  let html = printHeader(res) + `<div class="res-head"><div><p class="crumb">Results</p><h2>${esc(res.title)}</h2></div>
+  const fold = tables.length > 4;
+  let html = printHeader(res) + `<div class="res-head"><div><p class="crumb">Results${example ? ' <span class="example-tag">Example data</span>' : ''}</p><h2>${esc(res.title)}</h2></div>
     <div class="res-actions">
       <button class="mini" data-act="copy-all" title="Copy every table in one go — paste into Excel or Word">Copy all</button>
       ${WRITEUP_MODS.has(state.current.id) ? '<button class="mini" data-act="writeup" aria-expanded="false" aria-controls="writeup" title="Draft results, methods and references for your thesis, written from these numbers">Write-up</button>' : ''}
-      <button class="mini" data-act="share" title="Copy a link that re-runs this analysis; your data travels inside the link">Share</button>
-      <button class="mini" data-act="whatsapp" title="Send the result link on WhatsApp; your data travels inside the link">WhatsApp</button>
+      <button class="mini more-btn" data-act="more" aria-expanded="false" aria-controls="moreActions">Export</button>
+      <span class="more-actions" id="moreActions">
+      <button class="mini" data-act="docx" title="Every table as an editable Word table">Word</button>
       <button class="mini" data-act="xlsx">Excel</button>
       <button class="mini" data-act="csv">CSV</button>
       <button class="mini" data-act="print">Print / PDF</button>
+      <button class="mini" data-act="share" title="Copy a link that re-runs this analysis; your data travels inside the link">Share</button>
+      <button class="mini" data-act="whatsapp" title="Send the result link on WhatsApp; your data travels inside the link">WhatsApp</button>
+      </span>
     </div></div>
     <p class="res-notice small muted">${resultNotice()}</p>
+    <div class="decimals" role="group" aria-label="Decimals shown"><span class="small muted">Decimals</span>${[2, 3, 4].map(d =>
+      `<button type="button" class="mini" data-act="decimals" data-d="${d}" aria-pressed="${d === decimals()}">${d}</button>`).join('')}</div>
+    ${summaryCard(full)}
     <section class="writeup" id="writeup" hidden aria-label="Write-up (draft)"></section>`;
   if (res.use) {
     const byId = Object.fromEntries(state.modules.map(m => [m.id, m]));
@@ -2322,15 +2422,18 @@ function render(res, { scroll = true } = {}) {
   html += `<div class="bento"${tabs ? ' id="ctabpanel" role="tabpanel" aria-labelledby="ctab0"' : ''}>`;
   res.sections.forEach((s, i) => {
     if (s.type === 'table') {
-      const chart = chartItems(s) !== null;
+      const chart = chartItems(full.sections[i]) !== null;
       const tall = s.rows.length > TALL_ROWS;
       const dec = columnDecimals(s);
-      html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}" data-w="${tableWidth(s)}" id="sec${i}"${tabOf(s)}>
+      const later = fold && sectionTab(tabs, s) > 0;            // under All, characters after the first
+      const folds = fold && FOLDS.test(s.heading) && !KEEPS.test(s.heading);
+      html += `<section class="sec${chart ? ' b-full' : ''}${tall ? ' b-tall' : ''}${folds ? ' folds' : ''}${later ? ' folds-char' : ''}" data-w="${tableWidth(s)}" id="sec${i}"${tabOf(s)}>
         <div class="sec-head"><h3>${esc(s.heading)}</h3>
           <div class="sec-tools">${chart ? `<button class="mini" data-act="toggle-chart" data-i="${i}">Hide chart</button>
             <button class="mini" data-act="svg" data-i="${i}">SVG</button><button class="mini" data-act="png" data-i="${i}">PNG</button>` : ''}
           ${tall ? `<button class="mini" data-act="expand" data-i="${i}" aria-expanded="false">Show all ${s.rows.length} rows</button>` : ''}
-          <button class="mini" data-act="copy" data-i="${i}">Copy</button></div></div>
+          <button class="mini" data-act="copy" data-i="${i}">Copy</button>${folds || later
+            ? `<button class="mini fold-btn" data-act="unfold" aria-expanded="false" aria-label="Show ${esc(s.heading)}">Show</button>` : ''}</div></div>
         ${chart ? `<figure class="chart" data-i="${i}" role="img" aria-label="Bar chart of ${esc(s.heading)}"></figure>` : ''}
         <div class="tbl" tabindex="0" role="region" aria-label="${esc(s.heading)}"><table>
           <thead><tr>${s.columns.map(c => `<th scope="col">${esc(c)}</th>`).join('')}</tr></thead>
@@ -2374,6 +2477,103 @@ function render(res, { scroll = true } = {}) {
   if (scroll) out.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
+/** On a phone a long result opens with these tables folded to their heading; ANOVA, means and C.D. stay open. Print and
+ *  every export always hold all of them. */
+const FOLDS = / x |within|at (the )?same|pairwise|combination|assumption checks|two-way/i;
+const KEEPS = /ANOVA$|\bSE and|^General|^Summary/i;
+function unfold(sec) {
+  const btn = sec && $('.fold-btn', sec);
+  if (!btn) return;
+  const open = sec.classList.toggle('unfolded');
+  btn.textContent = open ? 'Hide' : 'Show';
+  btn.setAttribute('aria-expanded', String(open));
+  drawCharts();
+  fitTables();
+  markScrollTables(sec);
+}
+
+/* ---------- decimals: 2, 3 or 4 on screen, in copies and in exports; the calculation is not touched ---------- */
+const DECIMALS_KEY = 'opstat-decimals';
+const decimals = () => { const d = +store.get(DECIMALS_KEY, 4); return [2, 3].includes(d) ? d : 4; };
+/** Round the digits of a displayed number (at most 4 decimals), half away from zero. down: the unrounded value is just
+ *  below the half, as the server says. Works on the text, so 1.005 is not at the mercy of binary fractions. */
+function roundText(text, d, down) {
+  const m = /^([-+−]?)(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!m) return text;
+  const frac = (m[3] || '').padEnd(d + 1, '0');
+  if (d < 4 && +text !== 0 && Math.abs(+text) < 0.5 * 10 ** -d) return text;      // would read 0: keep its digits
+  let n = BigInt(m[2] + frac.slice(0, d));
+  if (frac[d] >= '5' && !(down && /^50*$/.test(frac.slice(d)))) n += 1n;
+  const s = String(n).padStart(d + 1, '0');
+  return `${n === 0n ? '' : m[1]}${s.slice(0, -d)}.${s.slice(-d)}`;
+}
+/** Tables that are never shortened: matrices of p values (their columns are named after the variables), and transformed
+ *  data, which people paste into the next analysis. */
+const FULL_DECIMALS = /\bp[- ]values? of\b|transformed (data|values)/i;
+/** The result with every table at the chosen decimals. p values keep their 4; counts and df stay whole. */
+function shownResult(res) {
+  const d = decimals();
+  if (d === 4) return res;
+  const cut = s => {
+    const down = new Set(((s.down || {})[d] || []).map(([i, j]) => `${i},${j}`));
+    const isFrac = v => typeof v === 'number' && !Number.isInteger(v);
+    const pad = s.columns.map((c, j) => !/^(value|statistic|result|df|n)$/i.test(c)
+      && s.rows.filter(r => isFrac(r[j])).length * 2 > s.rows.filter(r => typeof r[j] === 'number').length);
+    return { ...s, rows: s.rows.map((r, i) => r.map((v, j) => (typeof v !== 'number' || isPColumn(s.columns[j]) || j === 0
+      || !(isFrac(v) || pad[j]) ? v : roundText(String(v), d, down.has(`${i},${j}`))))) };
+  };
+  return { ...res, sections: res.sections.map(s => (s.type === 'table' && !FULL_DECIMALS.test(s.heading) ? cut(s) : s)) };
+}
+/** Displayed 4-decimal number -> the same cell at the chosen decimals, so sentences agree with the tables. */
+function cellMap(res) {
+  const map = new Map(), cut = shownResult(res), names = new Set();
+  if (cut === res) return map;
+  res.sections.forEach((s, k) => s.type === 'table' && s.rows.forEach((r, i) => r.forEach((v, j) => {
+    if (j === 0) (String(v).match(/\d+\.\d+/g) || []).forEach(t => names.add(t));
+    else if (typeof v === 'number' && !Number.isInteger(v) && !isPColumn(s.columns[j])) map.set(String(v), cut.sections[k].rows[i][j]);
+  })));
+  names.forEach(t => map.delete(t));                   // "N 37.5 kg" is a treatment's name, not a result
+  return map;
+}
+/** No lookbehind here: Safari before 16.4 refuses to load a file that contains one. */
+const roundWords = (text, map) => (map.size ? text.replace(/(p [=<] )?(\d[\d.]*\d)/g, (all, p, t) => {
+  if (p || !/^\d+\.\d+$/.test(t)) return all;
+  return map.get(t) ?? map.get('-' + t)?.replace(/^-/, '') ?? all;
+}) : text);
+
+/** The answer first: is each effect significant, which mean is highest and which are at par with it. */
+function summaryCard(res) {
+  if (!Array.isArray(res.summary) || !res.summary.length) return '';
+  const map = cellMap(res), num = t => esc(map.get(t) ?? t), MAX = 6;
+  const line = (e, char) => {
+    const what = e.effect === 'Treatments' ? 'Treatments' : / x /.test(e.effect) ? `${e.effect} interaction` : e.effect;
+    let s = `<b>${esc(what)}</b>: <span class="sum-tag${e.level ? ' yes' : ''}">${e.level ? `significant at ${e.level}%` : 'not significant'}</span> <span class="muted">(${esc(e.p)})</span>`;
+    if (e.top) {
+      s += `. Highest mean: <b>${esc(e.top[0])}</b> (${num(e.top[1])})`;
+      if (e.par) {
+        const more = e.par.length - MAX;
+        s += e.par.length ? `, at par with ${e.par.slice(0, MAX).map(p => `${esc(p[0])} (${num(p[1])})`).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+          : ', above all the others';
+      }
+      if (e.cd) s += `. C.D. (5%) ${num(e.cd)}`;
+    } else if (!e.level && e.means) s += '. Its means do not differ at 5%';
+    return `<li>${s}.</li>`;
+  };
+  const block = c => {
+    const cv = c.cv.length ? `<p class="small muted">C.V. ${c.cv.map(([k, v]) => `${num(v)}%${k ? ` (${esc(k)})` : ''}`).join(', ')}</p>` : '';
+    return `${c.character ? `<h4>${esc(c.character)}</h4>` : ''}<ul>${c.effects.map(line).join('')}</ul>${cv}`;
+  };
+  const head = res.summary.slice(0, 3), rest = res.summary.slice(3);
+  return `<section class="summary-card" aria-labelledby="sumHead"><h3 id="sumHead">In short</h3>${head.map(block).join('')}${rest.length
+    ? `<details><summary>${rest.length} more character${rest.length > 1 ? 's' : ''}</summary>${rest.map(block).join('')}</details>` : ''}
+    ${res.summary.some(c => c.effects.some(e => e.top)) ? '<p class="small muted">“Highest” is not always best: for disease, lodging or cost, look for the lowest mean.</p>' : ''}</section>`;
+}
+/** What Copy all, CSV, Excel and Word write: the chosen decimals, and the title says so when the data is the example. */
+function exportResult() {
+  const res = shownResult(state.lastResult);
+  return isExample(state.lastFields || getValues()) ? { ...res, title: `${res.title} (example data)` } : res;
+}
+
 /** The character names of a several-character result (one tab each), or null. */
 const resultTabs = res => (Array.isArray(res.tabs) && res.tabs.length > 1 ? res.tabs : null);
 /** Index of the character a section belongs to (its heading starts with "<character>: "), or -1. */
@@ -2415,6 +2615,7 @@ function setupCharTabs(root) {
       copyBtn.title = k > 0 ? `Copy every ${tabs[k].textContent} table in one go` : 'Copy every table of every character in one go';
     }
     panel.setAttribute('aria-labelledby', 'ctab' + k);
+    panel.classList.toggle('one-char', k > 0);
     [...panel.children].forEach(el => { el.hidden = off(el, k); });
     if (toc) {                                       // the section chips follow the selected character
       const links = $$('a', toc);
@@ -2536,16 +2737,16 @@ function download(blob, name) {
 }
 function downloadCSV() {
   const q = raw => { const v = cellSafe(raw); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
-  let csv = q(state.lastResult.title) + '\n' + q(resultNotice(false)) + '\n\n';
-  state.lastResult.sections.forEach(s => {
+  const res = exportResult();
+  let csv = q(res.title) + '\n' + q(resultNotice(false)) + '\n\n';
+  res.sections.forEach(s => {
     if (s.type === 'table') csv += q(s.heading) + '\n' + [s.columns, ...s.rows].map(r => r.map(q).join(',')).join('\n') + '\n\n';
     else if (s.type === 'note') csv += q(s.text) + '\n\n';
   });
   download(new Blob(['﻿' + csv], { type: 'text/csv' }), state.current.id + '_results.csv');
   exportToast('CSV downloaded');
 }
-async function downloadXLSX() {
-  toast('Preparing Excel file…');
+async function chartImages() {
   const charts = [];
   for (const fig of $$('#out .chart')) {
     const i = +fig.dataset.i;
@@ -2555,8 +2756,26 @@ async function downloadXLSX() {
                     title: state.lastResult.sections[i].type === 'chart' ? c.title : '' });
     } catch (e) { /* a graph that cannot be rendered is left out; the tables still export */ }
   }
-  const r = await fetch('/api/export/xlsx', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ result: state.lastResult, charts, inputs: inputSummary(), module: state.current.name }) });
+  return charts;
+}
+async function exportFile(kind) {
+  const m = state.current;
+  const body = { result: exportResult(), inputs: inputSummary(), module: m.name, decimals: decimals() };
+  body.charts = await chartImages();
+  return fetch('/api/export/' + kind, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+}
+async function downloadDOCX() {
+  toast('Preparing Word file…');
+  const id = state.current.id;
+  let r;
+  try { r = await exportFile('docx'); } catch (e) { toast(NET_ERROR); return; }
+  if (!r.ok) { toast('Word export failed'); return; }
+  download(await r.blob(), id + '_results.docx');
+  exportToast('Word file downloaded');
+}
+async function downloadXLSX() {
+  toast('Preparing Excel file…');
+  const r = await exportFile('xlsx');
   if (!r.ok) { toast('Excel export failed'); return; }
   download(await r.blob(), `${state.current.id}_${fileStem(state.lastResult.title)}.xlsx`);
   exportToast('Excel file downloaded');
@@ -2618,7 +2837,7 @@ function printHeader(res) {
   });
   return `<div class="print-head">
     <div class="ph-brand"><span class="ph-logo"></span>SK Stat <span>· statistics for agricultural research</span></div>
-    <h1>${esc(res.title)}</h1>
+    <h1>${esc(res.title)}${isExample(state.lastFields || getValues()) ? ' (example data)' : ''}</h1>
     <p class="ph-meta">${esc(state.current.name)} · ${esc(state.current.group)} · ${esc(now)}</p>
     <table class="ph-inputs"><tbody>${rows.map(([l, v]) => `<tr><th>${esc(l)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
     <p class="ph-notice">${resultNotice(false)} Analysed with SK Stat v${esc(APP_VERSION)} (${esc(location.origin)}). How to cite: ${esc(location.origin)}/cite</p>
@@ -2793,6 +3012,8 @@ function bind() {
   document.addEventListener('click', e => {
     const t = e.target.closest('[data-feedback]');
     if (t) { e.preventDefault(); openFeedback(t.dataset.feedback); return; }
+    const ask = e.target.closest('[data-request]');
+    if (ask) { openFeedback('feature', `Please add: ${ask.dataset.request}`); return; }
     if (e.target.closest('#feedbackDlg [data-close]')) $('#feedbackDlg').close();
   });
   $('#feedbackForm').addEventListener('submit', sendFeedback);
@@ -2871,10 +3092,11 @@ function bind() {
         if (hadDraft) showDraftPill();
         toast('Restored');
       } });
-    } else if (act === 'clear-all') {
+    } else if (act === 'clear-all' || act === 'own-data') {
       const prev = getValues();
       clearAll(m);
       markStale();
+      if (act === 'own-data') $('textarea', card).focus();      // the button itself has just been hidden
       toast('Cleared.', { label: 'Undo', run: () => {
         if (state.current !== m) return;
         setValues(prev); $$('textarea', card).forEach(updateStatus); saveDraft(); toast('Restored');
@@ -2956,6 +3178,7 @@ function bind() {
     e.preventDefault();
     const target = document.getElementById(a.getAttribute('href').slice(1));
     if (!target) return;
+    if (!target.classList.contains('unfolded')) unfold(target);
     if (target.hidden) $('#ctab0')?.click();          // a character tab hides it: show All first
     const smooth = !matchMedia('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', block: 'start' });
@@ -2965,10 +3188,14 @@ function bind() {
   $('#out').addEventListener('click', e => {
     const b = e.target.closest('[data-act]');
     if (!b) return;
-    const res = state.lastResult;
+    const res = state.lastResult && shownResult(state.lastResult);
     const act = b.dataset.act;
     if (act === 'copy') copyText(tableTSV(res.sections[+b.dataset.i]), 'Table', tableHTML(res.sections[+b.dataset.i], false));
-    else if (act === 'copy-all') copyAll(res);
+    else if (act === 'copy-all') copyAll(exportResult());
+    else if (act === 'more') b.setAttribute('aria-expanded', String($('#moreActions').classList.toggle('open')));
+    else if (act === 'docx') downloadDOCX();
+    else if (act === 'unfold') unfold(b.closest('.sec'));
+    else if (act === 'decimals') setDecimals(+b.dataset.d);
     else if (act === 'share') confirmShareOnce(shareLink);
     else if (act === 'whatsapp') confirmShareOnce(() => shareWhatsApp(window.open('', '_blank')));
     else if (act === 'fix-transform') assumptionFix('transform');

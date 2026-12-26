@@ -155,14 +155,27 @@ def test_augmented_value_columns_each_give_their_own_result():
     one = lambda k: "\n".join(f"{b}\t{e}\t{v if k == 0 else f'{float(v) * 3 + 1:g}'}" for b, e, v in rows)
     for k, name in enumerate(("Yield", "Height")):
         assert _tables(multi, f"{name}: ") == _tables(run({"data": one(k)})), name
-    # a blank cell leaves that plot (a test entry, seen once) out of that character only
-    gap = two.splitlines()
-    once = [e for e in {r[1] for r in rows} if sum(r[1] == e for r in rows) == 1]
-    i = 1 + next(k for k, r in enumerate(rows) if r[1] == once[0])
-    gap[i] = "\t".join(gap[i].split("\t")[:3] + [""])
-    res = run({"data": "\n".join(gap)})
-    assert res.tabs == ["Yield", "Height"]
-    assert _tables(res, "Yield: ") == _tables(multi, "Yield: ")
+    # a blank cell leaves that plot (a test entry, seen once) out of that character only, wherever the plot is:
+    # the first row too, whose blank last value used to make the sheet look one column narrower
+    once = [k for k, r in enumerate(rows) if sum(x[1] == r[1] for x in rows) == 1]
+    for k in once:
+        gap = [r for j, r in enumerate(two.splitlines()[1:]) if j != k]
+        gap.insert(0, "\t".join(two.splitlines()[k + 1].split("\t")[:3] + [""]))
+        for text in ("\n".join(["Block\tEntry\tYield\tHeight"] + gap), "\n".join(gap)):
+            res = run({"data": text})
+            assert len(res.tabs) == 2
+            seen = [str(r[0]) for h, _, rs in _tables(res, f"{res.tabs[1]}: ") if h == "Adjusted means" for r in rs]
+            assert seen and rows[k][1] not in seen
+            first = [str(r[0]) for h, _, rs in _tables(res, f"{res.tabs[0]}: ") if h == "Adjusted means" for r in rs]
+            assert rows[k][1] in first
+
+
+def test_augmented_ignores_an_empty_last_column():
+    run, f = BY_ID["augmented"]["run"], _default("augmented")
+    want = run(f)
+    for pad in ("\t", "\t\t"):
+        res = run({"data": "\n".join(l + pad for l in f["data"].strip().splitlines())})
+        assert not res.tabs and _tables(res) == _tables(want)
 
 
 def test_augmented_single_column_unchanged():

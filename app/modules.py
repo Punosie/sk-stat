@@ -381,10 +381,12 @@ def _augmented(f):
 
 
 def _lattice(f):
-    names, sets = lattice.read_plots(f["data"])
+    names, sets, note = lattice.read_plots(f["data"])
     method = f.get("method", "lsd")
     if len(sets) == 1:
-        return lattice.alpha_lattice(sets[0], method)
+        res = lattice.alpha_lattice(sets[0], method)
+        res.sections.insert(0, {"type": "note", "heading": "Data", "text": note})
+        return res
     parts = []
     for name, recs in zip(names, sets):
         try:
@@ -396,6 +398,43 @@ def _lattice(f):
         f"Read as {len(parts)} characters, one value column each: {', '.join(names)}. Each character is analysed "
         "on its own, exactly as if pasted alone.")})
     return res
+
+
+_SUMMARY = re.compile(r"^(grand |over\s?all |general )?(means?|average|avg\.?|totals?|sum|c\.?\s?d\.?|c\.?\s?v\.?|s\.?\s?e\.?\s?(\(?[md]\)?)?\.?)"
+                      r"(\s*\(?\s*(5%?|1%?|%)\s*\)?)?$", re.I)
+
+
+def _check_gxe(text):
+    """Grids of genotypes by replications or environments: stop when something in them would be analysed as data and is
+    not: a Mean row or column, a heading of years, or a column of codes without a heading."""
+    grids = [[[c.strip() for c in _split(l)] for l in b.splitlines()] for b in re.split(r"\n[ \t]*\n+", text.replace("\r", "").strip("\n"))
+             if b.strip()]
+    fix = ("Put the genotype names in the first column and a heading row above it (Genotype, then one name per column), and leave "
+           "out means and totals.")
+    firsts = []
+    for grid in grids:
+        bad = next((c for c in grid[0] + [r[0] for r in grid] if _SUMMARY.match(c)), None)
+        if bad:
+            raise ValueError(f"'{bad}' would be analysed as if it were a genotype or an environment. Remove that row or column.")
+        if len(grid) < 3 or not all(longform._is_num(c) for r in grid for c in r if c.lower() not in longform.MISSING):
+            continue                                             # there are names, so nothing has to be guessed
+        whole = [[float(c).is_integer() if longform._is_num(c) else False for c in r] for r in grid]
+        body = [float(c) for r in grid[1:] for c in r if longform._is_num(c)]
+        years = [float(c) for c in grid[0] if longform._is_num(c)]
+        if len(years) > 1 and all(w and 1900 <= y <= 2100 for w, y in zip(whole[0], years)) and not all(1900 <= v <= 2100 for v in body):
+            raise ValueError(f"The first row looks like years, but would be analysed as a genotype. {fix}")
+        cols = [[r[j] if j < len(r) else "" for r in grid] for j in range(max(map(len, grid)))]
+        codes = [all(w[j] if j < len(w) else False for w in whole) for j in range(len(cols))]
+        if len(grids) == 1 and any(codes[j] and len(set(c)) <= len(c) / 2 for j, c in enumerate(cols)):
+            raise ValueError("One column holds codes that repeat (genotype, environment or replication numbers), but would be "
+                             "analysed as measurements. Add a heading row: Genotype, Environment, Replication, then the character.")
+        serial = codes[0] and len(set(cols[0])) == len(cols[0]) and (
+            sorted(float(c) for c in cols[0]) == list(range(int(min(map(float, cols[0]))), int(min(map(float, cols[0]))) + len(grid)))
+            or not all(codes[1:]))
+        firsts.append(cols[0] if serial else None)
+    if firsts and all(firsts):
+        raise ValueError(f"The first column holds whole numbers that look like genotype numbers, but would be analysed as "
+                         f"measurements. {fix}")
 
 
 def _gge(f):
@@ -1894,6 +1933,8 @@ def _accept_headings(m, run):
                 sheet = True        # the module's own reading reports the problem
             if sheet is not None:
                 return run(f)
+        if m["id"] in ("ammi", "gge"):
+            _check_gxe(f.get("data", ""))
         f = dict(f)
         found = None
         for fd in m["fields"]:

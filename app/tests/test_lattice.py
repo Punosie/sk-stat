@@ -257,7 +257,7 @@ def test_reading_the_sheet():
     for cols, head in ((["rep", "block", "gen", "yield"], ["Rep", "Block", "Entry", "Yield"]),
                        (["plot", "gen", "block", "rep", "yield"], ["Plot No.", "Genotype", "Inc. block", "Replicate", "Yield"])):
         text = "\n".join(["\t".join(head)] + ["\t".join(map(str, r)) for r in d[cols].itertuples(index=False)])
-        names, sets = lattice.read_plots(text)
+        names, sets, _ = lattice.read_plots(text)
         assert names == ["Yield"] and lattice.fit(sets[0])["f_reml"] == pytest.approx(base, abs=1e-9)
     plain = "\n".join(f"{r},{b},{g},{v}" for r, b, g, v in john())
     assert lattice.fit(lattice.read_plots(plain)[1][0])["f_reml"] == pytest.approx(base, abs=1e-9)

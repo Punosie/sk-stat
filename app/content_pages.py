@@ -104,7 +104,7 @@ CHANGELOG = [
         "also for unequal doses), ANCOVA, repeated measures, alpha lattice, AMMI and the GGE biplot.",
         "Field Layout can draw an alpha lattice plan.",
         "Dose response: the curve is now fitted until it no longer changes. Before this, estimates and standard errors "
-        "could differ from the exact fit in the fourth digit.",
+        "could differ from the exact fit in the fourth digit. Data that cannot settle the curve is now reported as such.",
         "D² analysis accepts characters in very different units, and its Wilks test keeps its accuracy with large values.",
         "Missing plots: with several missing plots, the SE(d) and C.D. are given separately for each kind of pair.",
         "Values such as “inf” are refused with the name of the cell. Several characters pasted as blocks may "

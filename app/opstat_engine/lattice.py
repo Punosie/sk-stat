@@ -28,6 +28,10 @@ PAIRWISE_UP_TO = 50          # more genotypes than this: letters from the averag
 
 
 # ---------------------------------------------------------------- reading the sheet
+_POSITION = re.compile(r"^(row|col|column|range|x|y)s?(\s*(no|number)\.?)?$", re.I)          # where the plot lies, not a measurement
+_TRIAL = re.compile(r"^(location|site|place|year|season|environment|env|trial)s?$", re.I)
+
+
 def _role(heading: str) -> str | None:
     words = set(re.findall(r"[a-z]+", heading.lower()))
     if words & {"block", "blocks", "blk", "iblock", "blockno"}:
@@ -37,8 +41,9 @@ def _role(heading: str) -> str | None:
     return "Genotype" if is_name_heading(heading) else None
 
 
-def read_plots(text: str) -> tuple[list[str], list[list[Record]]]:
-    """Rows of (replication, block, genotype, value ...) -> the character names and one list of records per character.
+def read_plots(text: str) -> tuple[list[str], list[list[Record]], str]:
+    """Rows of (replication, block, genotype, value ...) -> the character names, one list of records per character and a
+    note that says how the columns were read.
     With headings the columns may be in any order and a plot number column is left out. A blank replication or block
     cell repeats the one above it."""
     rows = []
@@ -54,12 +59,19 @@ def read_plots(text: str) -> tuple[list[str], list[list[Record]]]:
     roles = [_role(c) for c in first]
     where = {r: roles.index(r) for r in ROLES if r in roles}
     names: list[str] = []
+    left_out: list[int] = []
     if where:
         rows = rows[1:]
-        if len(where) < 3 and any(where[r] != j for j, r in enumerate(ROLES) if r in where):
+        if len(where) < 3:                      # guessing here could take the replications for the genotypes
             raise ValueError(f"No column heading was found for {' and '.join(r for r in ROLES if r not in where)}. {_LAYOUT}")
-        where = where if len(where) == 3 else {r: j for j, r in enumerate(ROLES)}
         values = [j for j, h in enumerate(first) if j not in where.values() and not is_serial_heading(h)]
+        left_out = [j for j in values if _POSITION.match(first[j].strip())]
+        for j in [j for j in values if _TRIAL.match(first[j].strip())]:
+            seen = {cells[j] for _, cells in rows if j < len(cells) and cells[j]}
+            if len(seen) > 1:
+                raise ValueError(f"The {first[j]} column holds {len(seen)} different names. Analyse one {first[j].lower()} at a time.")
+            left_out.append(j)
+        values = [j for j in values if j not in left_out]
         names = [first[j] or f"Character {k}" for k, j in enumerate(values, 1)]
     else:
         where = {r: j for j, r in enumerate(ROLES)}
@@ -68,7 +80,7 @@ def read_plots(text: str) -> tuple[list[str], list[list[Record]]]:
             float(first[3])
         except ValueError:
             if first[3].lower() not in MISSING_MARKS:                   # headings in other words
-                rows, names = rows[1:], [first[j] or f"Character {k}" for k, j in enumerate(values, 1)]
+                raise ValueError(f"The headings {', '.join(first[:3])} do not say which column is which. {_LAYOUT}") from None
     names = names or ([f"Character {k}" for k in range(1, len(values) + 1)] if len(values) > 1 else ["Value"])
     if not values:
         raise ValueError(f"No column of values was found. {_LAYOUT}")
@@ -76,13 +88,14 @@ def read_plots(text: str) -> tuple[list[str], list[list[Record]]]:
         names = [f"{n} ({k})" if names.count(n) > 1 else n for k, n in enumerate(names, 1)]
     if not rows:
         raise ValueError(f"The data has a heading row but no plots. {_LAYOUT}")
-    above = {"Replication": "", "Block": ""}
+    above, filled = {"Replication": "", "Block": ""}, 0
     out: list[list[Record]] = [[] for _ in values]
     for i, cells in rows:
         cells = cells + [""] * (len(first) - len(cells))
         if len(cells) > len(first):
             raise ValueError(f"Row {i} has {len(cells)} columns, but the first row has {len(first)}. {_LAYOUT}")
         key = {r: cells[where[r]] for r in ROLES}
+        filled += any(not key[r] for r in above)
         for r in above:
             above[r] = key[r] = key[r] or above[r]
         for r in ROLES:
@@ -93,7 +106,18 @@ def read_plots(text: str) -> tuple[list[str], list[list[Record]]]:
                 raise ValueError(f"Row {i}: no value for {key['Genotype']} in replication {key['Replication']} ({names[k]}). "
                                  "This analysis needs every plot: each genotype once in every replication.")
             out[k].append((key["Replication"], key["Block"], key["Genotype"], to_number(cells[j], i, j + 1)))
-    return names, out
+    counts = {r: len({rec[j] for rec in out[0]}) for j, r in enumerate(ROLES)}
+    if counts["Replication"] > counts["Genotype"]:
+        raise ValueError(f"The columns read as {counts['Replication']} replications of only {counts['Genotype']} genotypes, so they "
+                         f"are probably in another order. {_LAYOUT}")
+    blocks = len({(rec[0], rec[1]) for rec in out[0]})
+    note = (f"Read as {counts['Genotype']} genotypes (column {where['Genotype'] + 1}) in {counts['Replication']} replications (column "
+            f"{where['Replication'] + 1}) and {blocks} blocks (column {where['Block'] + 1}).")
+    if left_out:
+        note += f" Not analysed: {', '.join(first[j] for j in left_out)}."
+    if filled:
+        note += f" {filled} row{'s' if filled > 1 else ''} with an empty replication or block took the one above."
+    return names, out, note
 
 
 # ---------------------------------------------------------------- the design
@@ -460,7 +484,7 @@ def alpha_design(t: int, k: int, r: int, rng: np.random.Generator) -> list[list[
         return [rounds[i] for i in np.concatenate([rng.permutation(t - 1) for _ in range(-(-r // (t - 1)))])[:r]]
     best, key, good = None, None, 0
     for attempt in range(200):
-        make = from_field if field and cols <= s and attempt % 2 == 0 else from_search
+        make = from_field if field and cols <= s and k <= s ** need and attempt % 2 == 0 else from_search
         design = pairings() if k == 2 else build(*make())
         met = concurrence(design, t)
         np.fill_diagonal(met, 0)

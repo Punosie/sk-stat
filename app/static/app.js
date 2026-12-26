@@ -1268,11 +1268,12 @@ function showDraftPill() {
 let draftTimer;
 function saveDraft() {
   clearTimeout(draftTimer);
+  if (!state.current) return;                           // hiding the form fires a last change event
+  const m = state.current, vals = getValues();          // read now: the form may belong to another page in 300 ms
   draftTimer = setTimeout(() => {
-    const vals = getValues();
-    const d = defaults(state.current);
-    if (Object.keys(vals).every(k => vals[k] === d[k])) store.del(draftKey(state.current.id));
-    else store.set(draftKey(state.current.id), vals);
+    const d = defaults(m);
+    if (Object.keys(vals).every(k => vals[k] === d[k])) store.del(draftKey(m.id));
+    else store.set(draftKey(m.id), vals);
   }, 300);
 }
 

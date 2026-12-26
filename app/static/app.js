@@ -1468,9 +1468,13 @@ function fixButtons(sec) {
   if (!String(sec.heading).endsWith('Assumption checks')) return '';
   const vi = sec.columns.indexOf('Verdict');
   if (vi < 0 || !sec.rows.some(r => r[vi] === 'Check')) return '';
+  const id = (state.current || {}).id;
+  // the transformed values come back as one block, and a pooled analysis needs its empty rows between environments
+  const transform = id !== 'pooled', nonpar = !NO_NONPAR.includes(id);
+  if (!transform && !nonpar) return '';
   return `<div class="alert-actions assume-fix"><span class="muted small">A check failed. You could:</span>
-    <button type="button" class="mini" data-act="fix-transform">Try a transformation</button>
-    ${NO_NONPAR.includes((state.current || {}).id) ? '' : `<button type="button" class="mini" data-act="fix-nonpar">Use a non-parametric test</button>`}</div>`;
+    ${transform ? '<button type="button" class="mini" data-act="fix-transform">Try a transformation</button>' : ''}
+    ${nonpar ? '<button type="button" class="mini" data-act="fix-nonpar">Use a non-parametric test</button>' : ''}</div>`;
 }
 function carryTo(target, from, vals) {
   select(target);

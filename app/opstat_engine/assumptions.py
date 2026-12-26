@@ -68,17 +68,19 @@ def compute_checks(resid, groups, nonadditivity: tuple[float, float] | None = No
     """Rows [test, statistic, p, verdict] for residuals (any shape) and observations grouped by treatment."""
     resid = np.asarray(resid, float).ravel()
     groups = [np.asarray(g, float).ravel() for g in groups]
-    # none of the tests depends on origin or unit; in standard units large or tiny values cost them no digits
-    pool = np.concatenate(groups)
-    scale = float(np.std(pool))
-    if np.isfinite(scale) and scale > 0:
-        groups = [(g - pool.mean()) / scale for g in groups]
+    # differences this small are how the numbers are stored, not variation in the data
+    noise = 8 * np.finfo(float).eps * max((float(np.abs(g).max()) for g in groups if g.size), default=0.0)
     rows = []
     w, p = _safe(stats.shapiro, resid) if resid.size >= 3 else (float("nan"), float("nan"))
     rows.append(["Shapiro-Wilk W (normality of residuals)", w, p, _verdict(p)])
-    f, p = _safe(stats.levene, *groups, center="median") if len(groups) >= 2 else (float("nan"), float("nan"))
+    # with two replications both values are equally far from their median: Levene has nothing to compare
+    spread = [np.ptp(np.abs(g - np.median(g))) for g in groups if g.size]
+    if len(groups) >= 2 and max(spread, default=0.0) > noise:
+        f, p = _safe(stats.levene, *groups, center="median")
+    else:
+        f, p = float("nan"), float("nan")
     rows.append(["Levene F, median-centred (equal variances across treatments)", f, p, _verdict(p)])
-    if len(groups) >= 2 and all(len(g) >= 2 for g in groups):
+    if len(groups) >= 2 and all(len(g) >= 2 and np.ptp(g) > noise for g in groups):   # log(0) otherwise
         k, p = _safe(stats.bartlett, *groups)
     else:
         k, p = float("nan"), float("nan")

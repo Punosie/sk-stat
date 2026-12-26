@@ -7,12 +7,11 @@ pytestmark = pytest.mark.e2e
 
 @pytest.mark.parametrize("size", [(390, 844), (1366, 768)])
 def test_results_title_lands_below_the_top_bar(app_page, size):
+    app_page.emulate_media(reduced_motion="reduce")          # jump instead of a smooth scroll: nothing to wait for
     app_page.set_viewport_size({"width": size[0], "height": size[1]})
     app_page.evaluate("location.hash = 'splitsplit'")
     app_page.locator("#runBtn").click()
     expect(app_page.locator("#out h2")).not_to_be_empty()
-    app_page.wait_for_function(
-        """() => { const y = scrollY; return new Promise(r => setTimeout(() => r(y > 0 && y === scrollY), 150)); }""")
     title, bar = app_page.evaluate("""() => [document.querySelector('#out h2').getBoundingClientRect().top,
         document.querySelector('.topbar').getBoundingClientRect().bottom]""")
     assert bar <= title < size[1] / 2

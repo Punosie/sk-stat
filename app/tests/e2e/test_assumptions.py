@@ -36,3 +36,13 @@ def test_failed_check_offers_fixes_that_carry_the_data(app_page):
     expect(app_page.locator(".nav-item.active")).to_have_attribute("data-id", "kruskal")
     expect(app_page.locator("#formCard textarea[name=data]")).to_have_value(
         "10\t20\t30\n10.1\t20.2\t31\n9.9\t19.8\t29\n10.0\t20.1\t30.5\n10.05\t19.9\t120")
+
+
+def test_pooled_offers_no_fix_that_would_lose_its_environments(app_page):
+    open_module(app_page, "pooled")
+    box = app_page.locator("#formCard textarea[name=data]")
+    box.fill("10 11 10 11\n12 13 12 13\n14 15 14 90\n\n10 12 11 10\n13 12 13 14\n15 14 16 15")
+    analyse(app_page)
+    sec = app_page.locator("#out section", has=app_page.locator("h3", has_text="Assumption checks"))
+    expect(sec).to_contain_text("Check")
+    expect(sec.locator("[data-act=fix-transform], [data-act=fix-nonpar]")).to_have_count(0)
